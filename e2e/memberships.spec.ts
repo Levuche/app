@@ -1,0 +1,386 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
+import {
+  membershipText,
+  type MembershipTerms,
+} from '../src/lib/selling/memberships';
+import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
+import {
+  APP,
+  livePage,
+  MOCK,
+  newCreator,
+  setRole,
+  signInAs,
+  SITES,
+} from './live-page';
+
+// A membership (#346) from start to finish: a fan picks a tier and joins
+// (#382), opens the members area (#383), moves up, cancels and keeps it
+// (#384), and the creator sees and ends it in Selling > Members (#386).
+// Against the stand-in Buildbase (e2e/stand-in-memberships.mjs), on a
+// desktop and a phone. Skipped on a deployed preview. Every name and amount
+// here is made up.
+test.skip(
+  Boolean(process.env.E2E_BASE_URL),
+  'Needs the stand-in Buildbase server, a local database and the sites Worker.'
+);
+
+/** The stand-in's user behind a session (mock-buildbase.mjs). */
+const userIdOf = (session: string) =>
+  createHash('sha256').update(session).digest('hex').slice(0, 24);
+
+/** e2e-1's text hash in e2e.env, as seller-terms.spec.ts has it. */
+const E2E_1_TEXT =
+  'bd4cd930be4831ecf7249cb6475f53639e06f0ce947d72b0405d84f90e35ae4f';
+
+async function post(request: APIRequestContext, path: string, data: object) {
+  const answer = await request.post(`${MOCK}${path}`, { data });
+  expect(answer.ok(), path).toBe(true);
+  return answer.json();
+}
+
+/** The stand-in's prices are named by what they cost. */
+const price = (tier: number, period: 'month' | 'year', amount: number) => ({
+  variantId: `tier-${tier}-${period}`,
+  priceId: `usd-${amount}`,
+  amount,
+});
+const TERMS: MembershipTerms = {
+  trialDays: 7,
+  tiers: [
+    {
+      id: 't1',
+      name: 'Fan',
+      perks: ['A post a week'],
+      month: price(1, 'month', 500),
+      year: price(1, 'year', 5000),
+    },
+    {
+      id: 't2',
+      name: 'Friend',
+      perks: [],
+      month: price(2, 'month', 1500),
+    },
+  ],
+};
+
+/**
+ * A page that can sell, with a membership of two tiers on sale and three
+ * sections: for everyone, for all members and for the higher tier. As a Put
+ * on sale press and a publish leave it, made in the database, since no test
+ * agrees to the Seller terms (buy.spec.ts).
+ */
+async function selling(page: Page, request: APIRequestContext, name: string) {
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, name);
+  await post(request, '/e2e/seller', { workspaceId: id, state: 'ready' });
+  const { item } = await post(request, '/e2e/item', {
+    workspaceId: id,
+    title: 'Test club',
+    membership: {
+      trialDays: TERMS.trialDays,
+      tiers: TERMS.tiers.map(({ name, perks, month, year }) => ({
+        name,
+        month: month.amount,
+        ...(year ? { year: year.amount } : {}),
+        ...(perks.length ? { perks } : {}),
+      })),
+    },
+  });
+  const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
+  const { variantId, priceId, amount } = TERMS.tiers[0].month;
+  const blockId = `join-${randomUUID().slice(0, 8)}`;
+  const confirmation = randomUUID();
+  const blocks = [
+    {
+      id: blockId,
+      type: 'pricing-table',
+      props: {
+        title: 'Test club',
+        sell: { itemId: item._id, variantId, priceId },
+      },
+    },
+    ...Object.entries({
+      'For everyone': {},
+      'Only for members': { membersOnly: 'all' },
+      'Only for friends': { membersOnly: 't2' },
+    }).map(([text, props]) => ({
+      id: `text-${randomUUID().slice(0, 8)}`,
+      type: 'text-block',
+      props: { text, ...props },
+    })),
+  ];
+  const added = blocks.map(
+    (block) => `'$.pages[0].blocks[#]', json('${JSON.stringify(block)}')`
+  );
+  const legal = JSON.stringify({
+    contact: { email: 'seller@example.com', address: '1 Test Street' },
+    terms: 'https://seller.example/terms',
+    refund: 'https://seller.example/refund',
+  });
+  d1(
+    `INSERT INTO consents (id, site_id, user_id, kind, doc_slug, version,
+       text_hash, via)
+       SELECT '${randomUUID()}', id, '${userIdOf(creator)}', 'seller-terms',
+         'seller-terms', 'e2e-1', '${E2E_1_TEXT}', 'dashboard'
+       FROM sites WHERE workspace_id = '${id}';
+     INSERT INTO versions (site_id, number, snapshot, published_by)
+       SELECT site_id, 2,
+         json_set(json_insert(snapshot, ${added.join(', ')}),
+           '$.legal', json('${legal}')), 'e2e'
+       FROM versions WHERE site_id = ${site} AND number = 1;
+     INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id, membership)
+       VALUES ('${confirmation}', ${site}, '${blockId}', '${item._id}',
+       '${variantId}', '${priceId}', ${amount}, 'usd', 'membership',
+       '${'a'.repeat(64)}', 'e2e-1', 'e2e', '${membershipText(TERMS)}');
+     INSERT INTO version_sales (site_id, version, confirmation_id)
+       VALUES (${site}, 2, '${confirmation}');
+     UPDATE sites SET live_version = 2, selling_allowed = 1
+       WHERE id = ${site};
+     UPDATE ops_flags SET value = 1 WHERE name = 'selling';`
+  );
+  return {
+    id,
+    creator,
+    handle,
+    home: `${SITES}/${handle}`,
+    members: `${APP}/sites/${id}/selling/members`,
+    buy: `${SITES}/${handle}/buy/${blockId}`,
+  };
+}
+
+/** Signs a buyer in on a page with the link it emails them. */
+async function signInOn(
+  page: Page,
+  request: APIRequestContext,
+  { home, handle }: { home: string; handle: string },
+  email: string
+) {
+  await page.goto(`${home}/access`);
+  await page.getByLabel('Your email').fill(email);
+  await page.getByRole('button', { name: 'Email me a link' }).click();
+  let path = '';
+  await expect
+    .poll(async () => {
+      const sent = (await (await request.get(`${MOCK}/e2e/emails`)).json()) as {
+        to: { email: string };
+        text?: string;
+      }[];
+      const mail = sent.find(
+        (one) => one.to.email === email && one.text?.includes('/access/')
+      );
+      path = /\/[\w-]+\/access\/[0-9a-f]+/.exec(mail?.text ?? '')?.[0] ?? '';
+      return path;
+    })
+    .toContain(`/${handle}/access/`);
+  await page.goto(`${SITES}${path}`);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(`${home}/account`);
+}
+
+test('a fan joins, reads what members read, moves up and cancels; the creator sees them (#346)', async ({
+  page,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(20_000);
+  const sold = await selling(page, request, 'Test club page');
+  const { creator, home, buy, members } = sold;
+  const email = `fan-${randomUUID().slice(0, 8)}@example.com`;
+  // Kept with the help guides' pictures (ci.yml), to look at each screen at
+  // the sizes a review wants, in light and dark. Once, on the desktop run.
+  const shot = async (name: string) => {
+    if (info.project.name !== 'desktop') return;
+    const was = page.viewportSize();
+    for (const [width, colorScheme] of [
+      [320, 'light'],
+      [390, 'light'],
+      [390, 'dark'],
+      [1440, 'light'],
+      [1440, 'dark'],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+      // Nothing runs off the side of the screen.
+      expect
+        .soft(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `${name} at ${width} px`
+        )
+        .toBeLessThanOrEqual(width);
+      await page.screenshot({
+        path: join(
+          'test-results/help-pictures/memberships',
+          `${name}-${width}-${colorScheme}.png`
+        ),
+        fullPage: true,
+      });
+    }
+    await page.emulateMedia({ colorScheme: null });
+    if (was) await page.setViewportSize(was);
+  };
+
+  // The page shows its tiers, and never what only members see.
+  await page.context().clearCookies();
+  await page.goto(home);
+  const main = page.locator('main');
+  await expect(page.locator('body')).toContainText('For everyone');
+  await expect(page.locator('body')).toContainText('$5 a month');
+  expect(await page.content()).not.toContain('Only for');
+  await shot('page');
+  await page.goto(`${home}/members`);
+  await expect(page.locator('[data-members="closed"]')).toBeVisible();
+  expect(await page.content()).not.toContain('Only for');
+  await expectNoA11yViolations(page);
+  await shot('closed');
+
+  // Nothing starts without a tier and the yes to paying again.
+  await page.goto(buy);
+  await expect(main).toContainText('after 7 free days');
+  await expect(main).toContainText('Cancel any time');
+  await expectNoA11yViolations(page);
+  await shot('buy');
+  await page.getByLabel('Your name').fill('Test Fan');
+  await page.getByLabel('Your email').fill(email);
+  await page.getByRole('radio', { name: /Fan, by the month/ }).check();
+  await page.getByRole('checkbox', { name: /I agree to pay/ }).check();
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await page.getByRole('button', { name: /^Pay/ }).click();
+
+  // The order says when it's paid next, and where members go.
+  const part = page.locator('[data-order-membership]');
+  await expect(part).toContainText('It’s free until');
+  await expect(part).toContainText(
+    '$5 a month, plus any tax, until you cancel'
+  );
+  await expect(main).toContainText('Welcome in.');
+  await expectNoA11yViolations(page);
+  await shot('order');
+
+  // Signed in, the members area opens with this tier's sections only.
+  await signInOn(page, request, sold, email);
+  await shot('account');
+  await page.goto(`${home}/members`);
+  await expect(page.locator('[data-members="open"]')).toBeVisible();
+  await expect(page.locator('body')).toContainText('Only for members');
+  expect(await page.content()).not.toContain('Only for friends');
+  await expectNoA11yViolations(page);
+  await shot('area');
+
+  // Moving up says what it costs before it does it.
+  await page.getByRole('link', { name: 'Manage your membership' }).click();
+  await expect(page.locator('[data-membership="trial"]')).toBeVisible();
+  await expectNoA11yViolations(page);
+  await shot('membership');
+  await page.getByRole('button', { name: 'Switch to Friend' }).click();
+  await expect(page.locator('[data-charge-today]')).toHaveText('Nothing today');
+  await expectNoA11yViolations(page);
+  await shot('move');
+  await page.getByRole('button', { name: 'Switch to Friend' }).click();
+  await expect(page.locator('[data-member-note="moved"]')).toBeVisible();
+  await page.getByRole('link', { name: 'Open the members area' }).click();
+  await expect(page.locator('body')).toContainText('Only for friends');
+
+  // Cancelled, they keep it until it ends, and can take that back.
+  await page.getByRole('link', { name: 'Manage your membership' }).click();
+  await page
+    .getByRole('button', { name: 'Cancel at the end of this period' })
+    .click();
+  await expect(page.locator('[data-membership="ending"]')).toBeVisible();
+  await expect(page.locator('[data-member-note="cancelled"]')).toBeVisible();
+  await expectNoA11yViolations(page);
+  await shot('cancelled');
+  const mine = page.url();
+  await page.getByRole('button', { name: 'Keep my membership' }).click();
+  await expect(page.locator('[data-member-note="kept"]')).toBeVisible();
+  await expect(page.locator('[data-membership="trial"]')).toBeVisible();
+
+  // A refused card says so where they manage it, with a link to pay.
+  const orderId = new URL(mine).searchParams.get('order');
+  const stands = (fields: object) =>
+    post(request, '/e2e/membership', { orderId, ...fields });
+  await stands({
+    status: 'past_due',
+    latestInvoiceUrl: 'https://invoice.stripe.com/i/made-up',
+  });
+  await page.goto(mine);
+  await expect(page.locator('[data-payment-failed]')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
+    'href',
+    'https://invoice.stripe.com/i/made-up'
+  );
+  await expectNoA11yViolations(page);
+  await shot('refused');
+  await stands({ status: 'trialing', latestInvoiceUrl: null });
+
+  // The creator sees who joined and what they pay, and ends it.
+  await signInAs(page, creator);
+  await page.goto(members);
+  const row = page.locator('[data-member]');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Test Fan');
+  await expect(row).toContainText('Friend');
+  await expect(row).toContainText('$15 a month');
+  await expect(row.locator('[data-member-group="trial"]')).toBeVisible();
+  await expectNoA11yViolations(page, '[data-selling-screen]');
+  await shot('members');
+  await row.getByRole('button', { name: 'End Test Fan’s membership' }).click();
+  const sheet = page.getByRole('dialog', { name: 'End this membership?' });
+  await expectNoA11yViolations(page, '#member-end');
+  await shot('end');
+  // Its order says what was paid: nothing yet, so there's nothing to refund.
+  await sheet.getByRole('link', { name: 'their order' }).click();
+  await expect(page.locator('[data-order-refund]')).toContainText(
+    'Nothing has been paid yet'
+  );
+  await expect(page.locator('[data-order-sheet]')).toContainText(
+    '$5 each time'
+  );
+  await expectNoA11yViolations(page, '#order-sheet');
+  await shot('order-sheet');
+  await page.goto(members);
+  await row.getByRole('button', { name: 'End Test Fan’s membership' }).click();
+  await sheet.getByRole('button', { name: 'End it now' }).click();
+  await expect(row.locator('[data-member-group="ended"]')).toBeVisible();
+
+  // Ended, the members area is closed to them.
+  await page.context().clearCookies();
+  await signInOn(page, request, sold, email);
+  await page.goto(`${home}/members`);
+  await expect(page.locator('[data-members="closed"]')).toBeVisible();
+  expect(await page.content()).not.toContain('Only for');
+  await page.goto(mine);
+  await expect(page.locator('[data-membership="ended"]')).toBeVisible();
+  await expectNoA11yViolations(page);
+});
+
+test('only the owner and admins see a page’s members (#386)', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const { id, members } = await selling(page, request, 'Members by role');
+  for (const role of ['admin', 'editor', 'viewer'] as const) {
+    const teammate = newCreator();
+    await setRole(request, id, teammate, role);
+    await signInAs(page, teammate);
+    await page.goto(members);
+    if (role === 'admin') {
+      await expect(page.locator('[data-members]')).toBeVisible();
+      continue;
+    }
+    await expect(page.locator('[data-members]')).toHaveCount(0);
+    await expect(page.locator('[data-sub-menu-item="members"]')).toHaveCount(0);
+  }
+});

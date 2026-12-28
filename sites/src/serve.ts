@@ -103,6 +103,7 @@ import { hasStateCookie, STATE_QUERY } from '../../src/lib/page-state-names.ts';
 import {
   buyBlockId,
   buyPath,
+  pinnedMembership,
   pinnedService,
 } from '../../src/lib/selling/buy.ts';
 import { buyFormAction, type BuyView, versionSales } from './buy.ts';
@@ -115,6 +116,8 @@ import {
   membersSections,
   publicSnapshot,
 } from '../../src/lib/selling/members-only.ts';
+import type { MembershipTerms } from '../../src/lib/selling/memberships.ts';
+import type { ServiceTerms } from '../../src/lib/selling/services.ts';
 import {
   type AccountEnv,
   buyerAccountsOn,
@@ -514,6 +517,9 @@ export interface ForSale {
   choices?: string | null;
   /** A call's confirmed length in minutes (#369). */
   minutes?: number | null;
+  /** Custom work (#348) and a membership (#346), as confirmed. */
+  service?: ServiceTerms;
+  membership?: MembershipTerms;
 }
 
 /** What the page's head shows of the creator's own look (C17). */
@@ -2789,6 +2795,7 @@ const forSale = (
         // A call's length, as its press confirmed it (#369).
         ...(sale.minutes ? { minutes: sale.minutes } : {}),
         ...pinnedService(sale),
+        ...pinnedMembership(sale),
       },
     ])
   );

@@ -32,6 +32,9 @@ import { OPERATIONS, type OperationId } from './contract.ts';
 import { sellerTermsVersions } from './decisions.ts';
 import { feeRuleHash, readFeeRule } from './fees.ts';
 import { schemaProblems, shapeDifferences } from './schema-check.ts';
+import { readMember, readMovePreview } from './members.ts';
+import { readMembership } from './memberships.ts';
+import { readPaying } from './member-notices.ts';
 import { readService } from './services.ts';
 import { sellerTermsDoc, shownTerms } from './seller-terms-text.ts';
 import { readFreeTimes } from './times.ts';
@@ -432,6 +435,102 @@ test('a service reads with its packages, deposit, delivery time and questions (#
       },
     ],
   });
+});
+
+test('a membership is joined, moved, cancelled and kept as Buildbase answers it (#346)', async () => {
+  const { id, workspaceId } = await shop({
+    title: 'Fan club',
+    membership: {
+      trialDays: 7,
+      tiers: [
+        { name: 'Fan', month: 500, year: 5000, perks: ['A post a week'] },
+        { name: 'Friend', month: 1500 },
+      ],
+    },
+  });
+  const item = await getItem(id);
+  fits('items.get', item, 200);
+  const terms = readMembership(item.body);
+  assert.ok(terms, 'a page can sell it');
+  assert.equal(terms.trialDays, 7);
+  assert.deepEqual(
+    terms.tiers.map((one) => [one.name, one.month.amount, one.year?.amount]),
+    [
+      ['Fan', 500, 5000],
+      ['Friend', 1500, undefined],
+    ]
+  );
+  const key = { authorization: `Bearer ${API_TOKEN}` };
+  const { variantId, priceId } = terms.tiers[0].month;
+  const join = async (more = {}) => {
+    const bought = await checkout(id, { variantId, priceId, ...more });
+    const { order, token } = bought.body as Checkout;
+    const read = async () => {
+      const answer = await call(
+        'GET',
+        `/api/v1/guest/${STAND_IN_ORG}/orders/${order._id}`,
+        { headers: { 'x-order-token': token } }
+      );
+      return readMember(
+        answer.body,
+        { orderId: order._id, token },
+        workspaceId
+      );
+    };
+    // Nothing runs until it's paid.
+    assert.equal(await read(), null);
+    selling.finishCheckout(order._id, true);
+    const member = await read();
+    assert.ok(member);
+    return { member, read };
+  };
+  const { member, read } = await join();
+  assert.equal(member.status, 'trial');
+  assert.equal(member.opens, true);
+  assert.equal(member.welcome, 'Welcome in.');
+  assert.equal(member.nextCharge?.amount, 500);
+  const at = `/api/v1/server/commerce/subscriptions/${member.subscriptionId}`;
+  const one = await call('GET', at, { headers: key });
+  assert.equal(readPaying(one.body)?.status, 'trialing');
+
+  const friend = terms.tiers[1].month.variantId;
+  const said = await call('GET', `${at}/change-preview`, {
+    headers: key,
+    query: `variantId=${friend}`,
+  });
+  assert.deepEqual(readMovePreview(said.body, friend), {
+    dueNow: 0,
+    currency: 'usd',
+    amount: 1500,
+    from: null,
+  });
+  const press = (what: string, body = {}) =>
+    call('POST', `${at}/${what}`, { headers: key, body });
+  await press('change', { variantId: friend });
+  assert.equal((await read())?.variantId, friend);
+  await press('cancel', { mode: 'at_period_end' });
+  assert.equal((await read())?.status, 'ending');
+  await press('resume');
+  assert.equal((await read())?.status, 'trial');
+  await press('cancel', { mode: 'now' });
+  const over = await read();
+  assert.equal(over?.status, 'ended');
+  assert.equal(over.opens, false);
+
+  // By the year, for another year.
+  const { variantId: year, priceId: yearly } = terms.tiers[0].year!;
+  const again = await join({ variantId: year, priceId: yearly });
+  assert.equal(again.member.nextCharge?.amount, 5000);
+  const sold = await call(
+    'GET',
+    `/api/v1/public/workspaces/${workspaceId}/sales/subscriptions`,
+    { headers: session }
+  );
+  const { docs } = sold.body as { docs: { status: string }[] };
+  assert.deepEqual(
+    docs.map(({ status }) => status),
+    ['trialing', 'ended']
+  );
 });
 
 test('guest checkout has no field for a buyer’s answers (#348)', async () => {
@@ -1513,4 +1612,42 @@ test('who sells (#1554): asked only once turned on, checked, kept and stamped on
   );
   assert.equal(calls.includes('Made Up'), false);
   assert.match(calls, /save-seller-details/);
+});
+
+test('the creator’s calendar and meeting links read as Buildbase answers them (#265)', async () => {
+  const { workspaceId } = await shop();
+  const path = `/api/v1/public/workspaces/${workspaceId}/calendar-sync`;
+  fits('workspaces.calendarSync.list', await call('GET', path), 200);
+  // Nothing can be connected until a test says so.
+  const returnUrl = 'http://localhost:3100/back?tab=1';
+  const connect = () =>
+    call('POST', `${path}/google/connect`, { body: { returnUrl } });
+  assert.equal((await connect()).status, 409);
+  await call('POST', '/e2e/calendar-sync', {
+    body: { workspaceId, available: { google: true } },
+  });
+  assert.deepEqual((await connect()).body, {
+    url: `${returnUrl}&calendar_sync=connected`,
+  });
+  await call('PATCH', `${path}/google`, { body: { readBusy: false } });
+  const now = await call('GET', path);
+  fits('workspaces.calendarSync.list', now, 200);
+  const { connections } = now.body as {
+    connections: { readBusy: boolean; writeEvents: boolean }[];
+  };
+  assert.deepEqual(
+    connections.map((one) => [one.readBusy, one.writeEvents]),
+    [[false, true]]
+  );
+
+  const save = (body: unknown) => call('PUT', `${path}/meeting`, { body });
+  const saved = await save({
+    provider: 'link',
+    linkUrl: 'https://meet.example.com/room',
+  });
+  fits('workspaces.calendarSync.meeting.update', saved, 200);
+  const refused = await save({ provider: 'link', linkUrl: null });
+  fits('workspaces.calendarSync.meeting.update', refused, 422);
+  await call('DELETE', `${path}/google`);
+  assert.equal((await call('DELETE', `${path}/google`)).status, 404);
 });

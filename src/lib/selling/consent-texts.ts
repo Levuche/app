@@ -11,6 +11,12 @@
  */
 import { BUYER_SELLING_WORDS } from '../selling-copy.ts';
 import {
+  RENEWS_CONSENT,
+  RENEWS_WORDING_VERSION,
+  trialFor,
+} from './membership-buy.ts';
+import { type MembershipTerms, plansOf } from './memberships.ts';
+import {
   NEWS_CONSENT,
   NEWS_WORDING_VERSION,
   REMINDER_CONSENT,
@@ -29,6 +35,8 @@ import type { ServiceTerms } from './services.ts';
 
 const SELLER = '{seller}';
 const LATER = '{later}';
+const PRICE = '{price}';
+const DAYS = '{days}';
 
 /** The box for the seller's emails. */
 export const newsText = () => BUYER_SELLING_WORDS.checkout.news(SELLER);
@@ -50,6 +58,19 @@ export function cardText(terms: ServiceTerms): string {
 /** The box's words for custom work that starts now. */
 export const startText = () => BUYER_SELLING_WORDS.service.buy.start(SELLER);
 
+/** The membership box's words for one way the renewal is said. */
+const renewsWords = (price: string | null, days: number | string) =>
+  BUYER_SELLING_WORDS.membership.buy.agree(SELLER, price, days);
+
+/** The box for a membership's renewals, as its buy page words it. */
+export function renewsText(terms: MembershipTerms, noTrial = false): string {
+  const days = trialFor(terms, noTrial);
+  return renewsWords(
+    plansOf(terms).length === 1 ? PRICE : null,
+    days > 1 ? DAYS : days
+  );
+}
+
 /** One wording of a box, as the archive keeps it. */
 export interface BoxText {
   kind: BuyerConsentKind;
@@ -61,7 +82,8 @@ export interface BoxText {
  * Every wording a buyer can tick. The card box has three: one package with
  * a deposit names the amount left (`{later}`); several packages say "the
  * rest of the price", with "If my package takes a deposit" when only some
- * take one (laterCharge).
+ * take one (laterCharge). A membership's says its price when there is one to
+ * join at, and the free days when it has them.
  */
 export const BOX_TEXTS: readonly BoxText[] = [
   { kind: NEWS_CONSENT, version: NEWS_WORDING_VERSION, text: newsText() },
@@ -80,4 +102,11 @@ export const BOX_TEXTS: readonly BoxText[] = [
     version: CARD_WORDING_VERSION,
     text: cardWords(charge),
   })),
+  ...[PRICE, null].flatMap((price) =>
+    [0, 1, DAYS].map((days) => ({
+      kind: RENEWS_CONSENT,
+      version: RENEWS_WORDING_VERSION,
+      text: renewsWords(price, days),
+    }))
+  ),
 ];

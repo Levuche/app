@@ -43,6 +43,8 @@ export interface Member extends MemberOrder {
   nextCharge: { amount: number; date: string } | null;
   /** Where a failed payment is paid: the payment provider's own page. */
   payUrl: string | null;
+  /** It came with a free trial, used by now. */
+  trial: boolean;
   /** The variant it moves to when this period ends, and when. */
   moves: { variantId: string; date: string } | null;
   /** For members only: the creator's welcome, and their group's invite. */
@@ -228,6 +230,7 @@ export function readMember(
       next !== null && periodEnd && (status === 'trial' || status === 'active')
         ? { amount: next, date: periodEnd }
         : null,
+    trial: (minor(record(sub.recurring).trialDays) ?? 0) > 0,
     payUrl: status === 'payment-failed' ? https(sub.latestInvoiceUrl) : null,
     moves: status !== 'ending' && status !== 'ended' ? moves : null,
     ...note,

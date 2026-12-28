@@ -15,6 +15,7 @@ type HelpPlace = {
 export const SELLING_HELP: Record<SellingTab, HelpPlace> = {
   overview: { guide: 'selling', place: 'overview' },
   products: { guide: 'selling', place: 'products' },
+  codes: { guide: 'selling', place: 'discount-codes' },
   orders: { guide: 'selling', place: 'orders-and-refunds' },
   requests: { guide: 'selling', place: 'requests' },
   bookings: { guide: 'selling', place: 'bookings' },

@@ -6,7 +6,12 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { BOX_TEXTS, cardText, newsText } from './selling/consent-texts.ts';
+import {
+  BOX_TEXTS,
+  cardText,
+  newsText,
+  renewsText,
+} from './selling/consent-texts.ts';
 import { legalTextHash } from './selling/seller-terms-text.ts';
 import type { ServiceTier } from './selling/services.ts';
 import {
@@ -255,6 +260,12 @@ test('every wording of a buyer’s box is listed for the archive', async () => {
       texts.includes(cardText({ days: 7, tiers, questions: [] })),
       JSON.stringify(tiers)
     );
+  const month = { variantId: 'v1', priceId: 'p1', amount: 500 };
+  const one = { id: 'fan', name: 'Fan', perks: [], month };
+  for (const tiers of [[one], [one, { ...one, id: 'friend' }]])
+    for (const trialDays of [0, 1, 7])
+      for (const noTrial of [false, true])
+        assert.ok(texts.includes(renewsText({ trialDays, tiers }, noTrial)));
   // Each box names nobody: the hash is of Levuche's own sentence.
   for (const one of BOX_TEXTS) assert.match(one.text, /\{seller\}/);
   assert.equal(new Set(texts).size, texts.length);

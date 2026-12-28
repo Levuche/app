@@ -11,6 +11,7 @@ import {
   readSoldBy,
   soldByLine,
   standingOf,
+  readOrderMembership,
 } from './order.ts';
 
 const ORDER = 'a'.repeat(24);
@@ -385,4 +386,53 @@ test('the line says it as the SDK’s soldByName says it', () => {
       })
     );
   }
+});
+
+test('a membership’s order says when it’s paid next, or that it ends', () => {
+  const sub = (more: Record<string, unknown> = {}) =>
+    readOrderMembership({
+      status: 'active',
+      currency: 'usd',
+      amount: 500,
+      nextPeriodAmount: 500,
+      recurring: { interval: 'month' },
+      currentPeriodEnd: '2027-01-28T00:00:00.000Z',
+      ...more,
+    });
+  const none = { freeUntil: null, nextOn: null, endsOn: null, over: false };
+  const base = {
+    price: { amount: 500, currency: 'usd' },
+    period: 'month',
+    ...none,
+  };
+  const day = '2027-01-28T00:00:00.000Z';
+  assert.deepEqual(sub(), { ...base, nextOn: day });
+  assert.deepEqual(sub({ status: 'trialing', trialEnd: day }), {
+    ...base,
+    freeUntil: day,
+  });
+  // Cancelled in its trial: nothing is charged, so no price to come.
+  assert.deepEqual(
+    sub({ status: 'trialing', trialEnd: day, cancelAtPeriodEnd: true }),
+    { ...base, endsOn: day }
+  );
+  assert.deepEqual(sub({ status: 'ended', endedAt: day }), {
+    ...base,
+    endsOn: day,
+    over: true,
+  });
+  // A payment that was refused has no day it's sure to be paid on.
+  assert.deepEqual(sub({ status: 'past_due' }), base);
+  for (const wrong of [
+    null,
+    {},
+    { status: 'incomplete' },
+    { recurring: { interval: 'week' } },
+  ])
+    assert.equal(
+      wrong && Object.keys(wrong).length
+        ? sub(wrong)
+        : readOrderMembership(wrong),
+      null
+    );
 });

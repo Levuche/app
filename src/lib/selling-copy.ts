@@ -307,7 +307,7 @@ const NEEDS_A_FIX: Readonly<Record<SellingGateCode, FixLine>> = {
   },
   'call-place': {
     line: (section) =>
-      `${section}: buyers can’t tell where the call is yet. Add a meeting link, or a message with the place, to its product.`,
+      `${section}: buyers can’t tell where the call is yet. Add a meeting link, or a message with the place, to its product. Or set one link for every call in Bookings.`,
     fix: () => 'Open your products',
   },
   'free-countries': {
@@ -608,6 +608,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'What your page sells. Open a product to change it, add its files or put it on sale.',
       },
+      codes: {
+        name: 'Discount codes',
+        intro:
+          'Codes buyers type before they pay, for some money off. You choose how much, on what and until when.',
+      },
       orders: {
         name: 'Orders',
         intro:
@@ -682,6 +687,7 @@ export const CREATOR_SELLING_WORDS = {
           'Your sales, latest orders and payouts show here once your page can sell.',
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
+        codes: 'You can make discount codes once your page can sell.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
         requests:
           'Requests show here once your page can sell and a buyer orders a service.',
@@ -720,6 +726,138 @@ export const CREATOR_SELLING_WORDS = {
       setOn:
         'Tax is worked out and added at checkout for every sale. There’s nothing to choose here for now.',
       cantLoad: 'Can’t show your tax choice right now.',
+    },
+    /** Selling > Discount codes (#263). Not on a board. */
+    codes: {
+      cantLoad: 'Can’t show your discount codes right now.',
+      tryAgain: 'Try again',
+      readOnly: 'Only the owner and admins can change discount codes.',
+      first: {
+        title: 'Make your first discount code',
+        body: 'Choose what it takes off, then share it in a post or on your page.',
+        bodyReadOnly:
+          'No discount codes yet. The owner or an admin can make one.',
+      },
+      /** The buy page couldn't be told about a change. */
+      notInStep: {
+        title: 'Your buy pages may not ask for a code yet',
+        body: 'Your codes are saved, but we couldn’t bring your page up to date.',
+      },
+      title: 'Your codes',
+      make: 'New code',
+      standing: {
+        active: 'Active',
+        off: 'Off',
+        scheduled: 'Not started',
+        ended: 'Ended',
+        'used-up': 'Used up',
+      },
+      percent: (percent: string) => `${percent}% off`,
+      amount: (money: string) => `${money} off`,
+      on: {
+        all: 'every product',
+        /** An amount off, where the page's prices are in several currencies. */
+        currency: (currency: string) => `every product priced in ${currency}`,
+        one: (title: string) => title,
+        some: (count: number) =>
+          count === 1 ? '1 product' : `${count} products`,
+      },
+      used: (count: number, most: number | null) =>
+        most !== null
+          ? `used ${count} of ${most} times`
+          : count === 0
+            ? 'not used yet'
+            : count === 1
+              ? 'used once'
+              : `used ${count} times`,
+      once: 'one use for each buyer',
+      dates: {
+        startsAt: { ahead: 'Starts', past: 'Started' },
+        endsAt: { ahead: 'Ends', past: 'Ended' },
+      },
+      more: (code: string) => `More for ${code}`,
+      copy: 'Copy code',
+      copied: 'Code copied',
+      /** A link to a product's buy page with the code already typed in. */
+      copyLink: (title: string) => `Copy link to ${title}`,
+      copiedLink: 'Link copied',
+      copiedLinkDetail: 'The code is already typed in for whoever opens it.',
+      cantCopy: 'Couldn’t copy it. Select the code to copy it.',
+      edit: 'Change',
+      turnOff: 'Turn off',
+      turnOn: 'Turn on',
+      nowOff: 'Code turned off',
+      nowOn: 'Code turned on',
+      remove: 'Delete code',
+      removed: 'Code deleted',
+      removeTitle: (code: string) => `Delete ${code}?`,
+      removeBody:
+        'Nobody can use it any more. Orders made with it stay as they are.',
+      keep: 'Keep it',
+      failed: 'That didn’t save. Please try again.',
+      howTitle: 'How it works',
+      how: [
+        'A buyer types the code on the page where they pay, and sees the new price before they do.',
+        'The money off comes out of what you’d get. Shipping isn’t discounted.',
+        'Codes work on downloads, calls, services and things you ship. They don’t work on tips, free things, pay what you want or a service with a deposit.',
+      ],
+      form: {
+        newTitle: 'New discount code',
+        editTitle: (code: string) => `Change ${code}`,
+        code: 'Code',
+        codeHint: (least: number, most: number) =>
+          `${least} to ${most} letters and numbers, such as SUMMER. You can’t change it later.`,
+        codeProblem: (least: number, most: number) =>
+          `Use ${least} to ${most} letters and numbers. A dash can go between them.`,
+        takenProblem:
+          'You already have this code. Choose another, or change that one.',
+        refusedCode: 'This code can’t be used. Choose another.',
+        kind: 'What it takes off',
+        kinds: { percent: 'A percentage', amount: 'An amount of money' },
+        percent: 'Percent off',
+        percentHint: (least: string, most: string, left: string) =>
+          `From ${least} to ${most}. It works when at least ${left} is left to pay.`,
+        percentProblem: (least: string, most: string) =>
+          `Choose a whole number from ${least} to ${most}.`,
+        amount: (currency: string) => `Amount off (${currency})`,
+        amountHint: (left: string) =>
+          `It works when at least ${left} is left to pay.`,
+        amountProblem: 'Enter an amount in numbers, more than 0.',
+        currency: 'Currency',
+        items: 'What it works on',
+        itemChoices: {
+          all: 'Every product',
+          some: 'Only the products I pick',
+        },
+        itemsPick: 'Products',
+        itemsNone: 'You have no product a code works on yet.',
+        itemsLoading: 'Loading your products…',
+        itemsCantLoad: 'Can’t show your products right now.',
+        itemsProblem: (most: number) => `Pick from 1 to ${most} products.`,
+        untitled: 'A product with no name',
+        /** Picked for a code before, and it can't be used on it now. */
+        itemGone: 'The code doesn’t work on this any more',
+        uses: 'How many times it can be used',
+        usesHint: 'By all buyers together. Leave it empty for no limit.',
+        usesProblem: 'Enter a whole number, 1 or more, or leave it empty.',
+        once: 'Each buyer can use it once',
+        onceHint: 'By the email address they buy with.',
+        onceLaterHint:
+          'By the email address they buy with. Orders already made with it don’t count.',
+        starts: 'Starts',
+        startsHint: 'Leave it empty to start now.',
+        ends: 'Ends',
+        endsHint: 'Leave it empty to keep it going.',
+        endsProblem: 'Choose an end that’s still to come, after the start.',
+        dayProblem: 'Choose a day too, or clear the time.',
+        make: 'Make code',
+        save: 'Save changes',
+        cancel: 'Cancel',
+        failed: 'Your code wasn’t saved. Please try again.',
+        made: (code: string) => `${code} is ready`,
+        madeDetail: 'Share it, or copy a link that has it typed in.',
+        saved: 'Code saved',
+      },
     },
     /** Selling > Affiliates (app#1022): the page's own programs. */
     affiliates: {
@@ -995,6 +1133,81 @@ export const CREATOR_SELLING_WORDS = {
       count === 1
         ? 'One booking took a time that was already full. Move it or cancel it: the buyer is told by email.'
         : `${count} bookings took a time that was already full. Move or cancel them: each buyer is told by email.`,
+    /** The calendar and links of every call (#265). */
+    setup: {
+      title: 'Your calendar',
+      lead: 'Connect the calendar you use, so nobody books a call while you’re busy.',
+      names: {
+        google: 'Google Calendar',
+        microsoft: 'Outlook calendar',
+        zoom: 'Zoom',
+      },
+      connect: (name: string) => `Connect ${name}`,
+      connected: (name: string, as: string | null) =>
+        as ? `${name} is connected as ${as}.` : `${name} is connected.`,
+      broken: (name: string) =>
+        `${name} stopped working. Until you connect it again, buyers can book while you’re busy.`,
+      brokenZoom:
+        'Zoom stopped working. Connect it again, so your calls get their links.',
+      again: 'Connect again',
+      busy: 'Hide times when I’m busy',
+      busyHint: 'Buyers never see what’s in your calendar.',
+      write: 'Add booked calls to this calendar',
+      disconnect: (name: string) => `Disconnect ${name}`,
+      disconnectTitle: (name: string) => `Disconnect ${name}?`,
+      disconnectLine:
+        'Buyers will see times when you’re busy. Calls already in your calendar stay there.',
+      disconnectZoom:
+        'New calls won’t get a Zoom link. Calls already booked keep theirs.',
+      /** Back from the calendar's own page. */
+      answer: {
+        connected: 'Connected.',
+        denied: 'Nothing was connected. You can try again when you like.',
+        failed: 'That didn’t work, so nothing was connected. Try again.',
+      },
+      cantLoad: 'Can’t show your calendar and meeting links right now.',
+      retry: 'Try again',
+      meeting: {
+        title: 'Links for your calls',
+        lead: 'Buyers get the link on their order page once they’ve booked.',
+        choices: {
+          none: {
+            label: 'Each call has its own link or place',
+            hint: 'You add it to the call, under Products.',
+            first: undefined,
+          },
+          link: {
+            label: 'The same link for every call',
+            hint: 'Take the link off each call, or buyers see both.',
+            first: undefined,
+          },
+          google_meet: {
+            label: 'A new Google Meet link for each call',
+            hint: undefined,
+            first: 'Connect Google Calendar first.',
+          },
+          microsoft_teams: {
+            label: 'A new Teams link for each call',
+            hint: 'Needs a work or school account.',
+            first: 'Connect your Outlook calendar first.',
+          },
+          zoom: {
+            label: 'A new Zoom link for each call',
+            hint: undefined,
+            first: 'Connect Zoom first.',
+          },
+        },
+        link: 'Meeting link',
+        backup: 'Backup link',
+        backupHint: 'Buyers get this one if a new link can’t be made.',
+        missing: 'Add the link buyers join with.',
+        wrong: 'Paste the whole link. It starts with https://.',
+        save: 'Save',
+        saved: 'Saved.',
+        stopped:
+          'New calls get no link right now. Connect the account again, or choose another way.',
+      },
+    },
     feed: {
       title: 'Add your bookings to your calendar',
       lead: 'Your calendar app can read your bookings from a private address: the time, the call’s name and the buyer’s first name. In the app, choose to add a calendar by its address or URL and paste it. Most apps look for changes every few hours.',
@@ -1675,6 +1888,8 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** A deposit whose rest hasn't come in, or never will: "$45 of $90". */
     paidOf: (paid: Money, total: Money) => `${paid} of ${total}`,
+    /** A membership (#346): what's paid each month or year. */
+    eachTime: (amount: Money) => `${amount} each time`,
     noun: 'orders',
     download: 'Download as a spreadsheet',
     more: (n: number) =>
@@ -1699,6 +1914,8 @@ export const CREATOR_SELLING_WORDS = {
       paidOn: 'Paid on',
       money: 'Money',
       total: 'Buyer paid',
+      /** A discount code (#263): off the price before the buyer paid. */
+      discount: (code: string) => `Discount code ${code}`,
       fee: 'Levuche’s fee',
       yours: 'You get, before Stripe’s fees',
       refunded: 'Refunded',
@@ -1726,6 +1943,20 @@ export const CREATOR_SELLING_WORDS = {
       /** After cantRefund when no reason came back (#1040). */
       tryAgain: 'Try again in a moment.',
       nothingLeft: 'This order is fully refunded.',
+      /** A membership (#346): each month or year is a payment of its own. */
+      member: {
+        joined: 'Joined on',
+        payments: 'Payments',
+        reading: 'Reading the payments…',
+        cantRead: 'Can’t show the payments right now. Open this order again.',
+        /** Beside a payment's date. */
+        change: 'move to another tier',
+        back: (amount: Money) => `${amount} refunded`,
+        none: 'Nothing has been paid yet, so there’s nothing to refund. To stop the membership, end it in Members.',
+        all: 'The latest payment is fully refunded.',
+        refund: (amount: Money) =>
+          `This sends the latest payment, ${amount}, back to the member’s card. Their membership ends at once and their card isn’t charged again. It can’t be undone.`,
+      },
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
         'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
@@ -2267,6 +2498,9 @@ export const BUYER_SELLING_WORDS = {
   buyNote: {
     'not-sold-here': 'Not sold where you are.',
     'own-product': 'You can’t buy your own product.',
+    /** Joining twice with one email (#382). */
+    'already-member':
+      'You’re already a member here with this email. To see or change your membership, open Your purchases at the bottom of the page.',
     /** A second claim by the same email (#365), or one too soon after. */
     'claimed-already':
       'You’ve already claimed this. Check your email for the link, or try again in a few minutes.',
@@ -2319,7 +2553,51 @@ export const BUYER_SELLING_WORDS = {
   price: PRICE,
 
   /** A membership (#346), on its section and /buy. Not on a board. */
-  membership: MEMBERSHIP_LINES,
+  membership: {
+    ...MEMBERSHIP_LINES,
+    /** /buy for a membership (#382). Not on a board. */
+    buy: {
+      plans: 'Pick how you join',
+      plan: (tier: string, period: 'month' | 'year') =>
+        `${tier}, ${period === 'month' ? 'by the month' : 'by the year'}`,
+      trial: (days: number) =>
+        `You pay nothing today. Your card is charged after ${days === 1 ? 'a free day' : `${days} free days`}, and then every month or year, as you pick.`,
+      noTrial: 'You’ve had your free trial here.',
+      changed:
+        'The price or the free trial changed since you opened this page, so please read it again.',
+      paysToday: 'You pay today, and then every month or year, as you pick.',
+      stop: 'Cancel any time under Your purchases on this page, and you keep it until the time you paid for ends.',
+      /**
+       * The box to tick before joining. Changing it raises
+       * RENEWS_WORDING_VERSION (selling/membership-buy.ts).
+       */
+      agree: (
+        creator: string,
+        price: Money | null,
+        trialDays: number | string
+      ) =>
+        `I agree to pay ${creator} ${price ?? 'the price I pick, every month or every year'}, plus any tax${
+          trialDays
+            ? `, after ${trialDays === 1 ? 'a free day' : `${trialDays} free days`}`
+            : ''
+        }, until I cancel. My card is charged each time.`,
+      /** In place of "used only for this order". */
+      card: (creator: string) =>
+        `You pay ${creator} through Stripe, which keeps your card details for the payments you agree to. ${creator} and Levuche never see your full card number.`,
+    },
+    /** The order page of a membership. */
+    order: {
+      title: 'Your membership',
+      free: (day: string, price: Money) =>
+        `It’s free until ${day}. Then it’s ${price}, plus any tax, until you cancel.`,
+      next: (day: string, price: Money) =>
+        `Your next payment is on ${day}: ${price}, plus any tax.`,
+      ends: (day: string) => `It ends on ${day} and won’t renew.`,
+      over: 'It has ended.',
+      open: 'Open the members area',
+      manage: 'See, change or cancel your membership',
+    },
+  },
 
   /** A service (#348), on its section and /buy. Not on a board. */
   service: {
@@ -2518,6 +2796,37 @@ export const BUYER_SELLING_WORDS = {
           : `Shipping: ${list}.`,
       policy: 'Shipping and returns policy',
     },
+    /** A discount code (#263). Not on a board. */
+    code: {
+      open: 'Have a discount code?',
+      label: 'Discount code',
+      apply: 'Apply',
+      /** The price at the top once a code counts. */
+      price: (pay: Money, code: string) => `${pay} with ${code}`,
+      off: (code: string, off: Money, pay: Money, before: Money) =>
+        `${code} takes ${off} off. You pay ${pay} instead of ${before}.`,
+      offShipped: (code: string, off: Money, pay: Money, before: Money) =>
+        `${code} takes ${off} off. You pay ${pay} instead of ${before}, plus shipping.`,
+      /** The price moved since the page last said it. */
+      changed:
+        'The price with your code is shown here. Check it, then continue.',
+      /** Nothing is picked yet, so nothing can be worked out. */
+      later: 'Pick what you want above, then press Apply to see the new price.',
+      cantCheck:
+        'We can’t check this code right now. You can still continue: if it works, the new price shows before you pay.',
+      refused: {
+        unknown: 'That code doesn’t work here. Check it, or go on without it.',
+        'not-started': 'That code hasn’t started yet.',
+        ended: 'That code has ended.',
+        'used-up': 'That code is used up.',
+        'used-by-you':
+          'You’ve used that code already. If you left a payment unfinished, you can use it again in about 30 minutes.',
+        'other-product': 'That code is for something else.',
+        'too-much':
+          'That code takes too much off this, so it can’t be used here.',
+        deposit: 'Codes don’t work on something paid with a deposit.',
+      },
+    },
     /** The seller's contact, above Levuche's small print. Not on a board yet. */
     contact: (creator: string) => ({
       before: `Questions? Write to ${creator} at`,
@@ -2623,6 +2932,8 @@ export const BUYER_SELLING_WORDS = {
   /** The order page, themed as the creator. */
   order: {
     number: (order: string) => `Order ${order}`,
+    /** The discount code it was paid with (#263). Not on a board. */
+    code: (code: string, off: Money) => `${code} took ${off} off.`,
     confirming: {
       title: 'Confirming your payment',
       body: 'This takes a few seconds. The page refreshes by itself.',
@@ -3052,6 +3363,12 @@ export const MEMBER_EMAIL_WORDS = {
     body: (title: string, day: string, price: string) =>
       `Your yearly membership renews on ${day}: ${title}. Your card is charged that day: ${price}. Cancel before then and you won’t be charged.`,
   },
+  /** Once a year to someone who pays by the month. */
+  'each-year': {
+    subject: (seller: string) => `You’re still a member of ${seller}`,
+    body: (title: string, day: string, price: string) =>
+      `A reminder we send once a year: you pay for ${title}, at ${price}, until you cancel. Your next payment is on ${day}.`,
+  },
   cancelled: {
     subject: (seller: string) => `Your membership with ${seller} won’t renew`,
     body: (title: string, day: string) =>
@@ -3069,8 +3386,9 @@ export const MEMBER_EMAIL_WORDS = {
   },
   moved: {
     subject: (seller: string) => `Your membership with ${seller} changed`,
-    body: (title: string, price: string, day: string) =>
-      `You’re now on ${title}, for ${price}. The next payment is on ${day}.`,
+    // No day: a move that waited starts as its first month is charged.
+    body: (title: string, price: string) =>
+      `You’re now on ${title}, for ${price}.`,
   },
   manage: 'See, change or cancel your membership, signed in with this email:',
   look: 'See what you’ve bought, signed in with this email:',

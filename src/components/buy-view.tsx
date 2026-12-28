@@ -9,11 +9,13 @@ import {
   type SiteTheme,
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
+import { BuyCode } from '@/components/buy-code';
 import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { REMINDER_FIELD } from '@/lib/selling/buyer-news';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import { CODE_FIELD, type CodeBox, codeIn } from '@/lib/selling/codes';
 import type {
   ServiceInvalid,
   ServiceSummary,
@@ -21,6 +23,12 @@ import type {
 } from '@/lib/selling/service-buy';
 import { NONCE_FIELD } from '@/lib/selling/buy-nonce';
 import { NEWS_FIELD } from '@/lib/selling/buyer-news';
+import {
+  type MembershipInvalid,
+  type MembershipSummary,
+  NO_TRIAL_FIELD,
+  SEEN_FIELD,
+} from '@/lib/selling/membership-buy';
 import { ANSWERS_KEPT_DAYS } from '@/lib/selling/service-progress';
 import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
@@ -86,7 +94,9 @@ export function BuyView({
   call,
   news = false,
   remind = false,
+  code,
   service,
+  membership,
   home,
   theme,
   footer,
@@ -134,6 +144,7 @@ export function BuyView({
     /** A group session's places, more than the time has left. */
     places?: boolean;
     service?: ServiceInvalid;
+    membership?: MembershipInvalid;
   };
   /** A call (#370): its free times, or the time picked. */
   call?: CallView;
@@ -142,6 +153,8 @@ export function BuyView({
    * creator's questions.
    */
   service?: ServiceSummary;
+  /** A membership (#382): its plans, how it renews and the box. */
+  membership?: MembershipSummary;
   /** A tip (#361): "Your tip" and the optional message box. */
   tip?: boolean;
   /**
@@ -158,6 +171,8 @@ export function BuyView({
    * own under the news one, unticked too.
    */
   remind?: boolean;
+  /** Ask for a discount code (#263), and say what the one typed does. */
+  code?: CodeBox;
   /** The creator's page, for Back to the page. */
   home: string;
   theme?: SiteTheme;
@@ -274,7 +289,9 @@ export function BuyView({
                   : (ship?.quantity ?? undefined)
               }
               left={ship?.left ?? service?.left}
-              deliveryLine={rules ?? ship?.line ?? service?.deliveryLine}
+              deliveryLine={
+                rules ?? ship?.line ?? service?.deliveryLine ?? membership?.line
+              }
               country={
                 ship
                   ? {
@@ -318,6 +335,12 @@ export function BuyView({
                       euConsent: invalid?.service?.card,
                     }
                   : {}),
+                ...(membership
+                  ? {
+                      variant: invalid?.membership?.variant,
+                      euConsent: invalid?.membership?.agree,
+                    }
+                  : {}),
               }}
               // ui's one required box (CARD_FIELD): the card, starting now
               // for a buyer who could cancel, or both.
@@ -334,9 +357,9 @@ export function BuyView({
                     ]
                       .filter(Boolean)
                       .join(' ')
-                  : undefined
+                  : membership?.agree
               }
-              choices={service?.choices}
+              choices={service?.choices ?? membership?.choices}
               deposit={service?.deposit}
               questions={
                 tip && state === 'open'
@@ -371,7 +394,10 @@ export function BuyView({
               backHref={home}
               retryHref={retry ?? action}
               smallPrint={
-                <span className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2">
+                  {code && state === 'open' && !claim ? (
+                    <BuyCode code={code} />
+                  ) : null}
                   {/* ui's box always starts empty. One the buyer ticked
                       comes back as they left it, drawn here like ui's:
                       the small print is inside its form, right under. */}
@@ -413,6 +439,17 @@ export function BuyView({
                       autoComplete="off"
                     />
                   ) : null}
+                  {membership ? (
+                    <input
+                      type="hidden"
+                      name={SEEN_FIELD}
+                      value={membership.seen}
+                      autoComplete="off"
+                    />
+                  ) : null}
+                  {membership?.noTrial ? (
+                    <input type="hidden" name={NO_TRIAL_FIELD} value="yes" />
+                  ) : null}
                   {service ? (
                     <span>
                       {BUYER_SELLING_WORDS.service.buy.declined(seller)}
@@ -428,7 +465,9 @@ export function BuyView({
                   ) : null}
                   {claim ? null : (
                     <span data-card-use="">
-                      {BUYER_SELLING_WORDS.checkout.card(seller)}
+                      {membership
+                        ? BUYER_SELLING_WORDS.membership.buy.card(seller)
+                        : BUYER_SELLING_WORDS.checkout.card(seller)}
                     </span>
                   )}
                   {contact ? (
@@ -439,7 +478,7 @@ export function BuyView({
                       ? BUYER_SELLING_WORDS.claim.hosted(seller)
                       : BUYER_SELLING_WORDS.checkout.hosted(seller).line}
                   </span>
-                </span>
+                </div>
               }
               labels={{
                 ...(note
@@ -485,6 +524,7 @@ function PickTime({
   const tz = call.zone;
   const { from } = pick;
   const ref = refIn(action);
+  const code = codeIn(action);
   const at = (choice: { from?: string; day?: string; slot?: string }) =>
     timesHref(action, { tz, ...choice });
   return (
@@ -521,8 +561,12 @@ function PickTime({
         slotHref={(slot) => at({ slot })}
         zoneAction={action}
         // A form that asks drops its address's own query, so an affiliate's
-        // code (app#1024) goes along as a field.
-        zoneFields={{ from, ...(ref ? { ref } : {}) }}
+        // code (app#1024) and a discount code (#263) go along as fields.
+        zoneFields={{
+          from,
+          ...(ref ? { ref } : {}),
+          ...(code ? { [CODE_FIELD]: code } : {}),
+        }}
         earlierHref={pick.earlier ? at({ from: pick.earlier }) : undefined}
         laterHref={pick.later ? at({ from: pick.later }) : undefined}
       />

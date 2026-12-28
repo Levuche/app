@@ -36,6 +36,11 @@
 // books only one still free, held by Buildbase while the buyer pays. A free
 // call has no payment and lands on its order page, where the booking is.
 //
+// A discount code (#263) is asked for only while the page has one that
+// works, or an address brings one (`?code=`). Apply posts `code_check=1`,
+// which only draws the form again with the new price; the press checks it
+// once more and sends it along (codes.ts).
+//
 // However often a form is pressed, it's one order: each carries a mark of
 // its own (src/lib/selling/buy-nonce.ts), from which the press makes the
 // checkout's Idempotency-Key. Buildbase then answers a second press with
@@ -102,8 +107,27 @@ import {
 } from '../../src/lib/selling/service-buy.ts';
 import { serviceOrderStore } from '../../src/lib/selling/service-orders.ts';
 import { productPriceWords } from '../../src/lib/selling/service-words.ts';
-import { MEMBERSHIP_TYPE } from '../../src/lib/selling/memberships.ts';
-import { serviceOf } from '../../src/lib/selling/services.ts';
+import {
+  type MembershipInvalid,
+  type MembershipSummary,
+  membershipSummary,
+  type MembershipValues,
+  pickedIn,
+  readMembershipForm,
+  RENEWS_CONSENT,
+  RENEWS_WORDING_VERSION,
+} from '../../src/lib/selling/membership-buy.ts';
+import {
+  MEMBERSHIP_TYPE,
+  membershipOf,
+} from '../../src/lib/selling/memberships.ts';
+import {
+  memberExtrasOn,
+  type MemberExtrasEnv,
+} from '../../src/lib/selling/member-extras.ts';
+import { buyerAccountsSecret } from '../../src/lib/selling/buyer-access.ts';
+import { membershipsOfEmail } from './members.ts';
+import { serviceOf, tierOf } from '../../src/lib/selling/services.ts';
 import {
   allSoldOut,
   canShip,
@@ -117,6 +141,21 @@ import {
   type ShipView,
   shipView,
 } from '../../src/lib/selling/ship-buy.ts';
+import {
+  CODE_APPLY,
+  CODE_FIELD,
+  CODE_SEEN,
+  type CodeBox,
+  type CodeCheck,
+  type CodeLine,
+  cleanCode,
+  codeRefusedAt,
+  codeTyped,
+  fullCode,
+  takesCodes,
+  withCode,
+  withoutCode,
+} from '../../src/lib/selling/codes.ts';
 import {
   isShipped,
   readRates,
@@ -149,6 +188,7 @@ import {
   cardText,
   newsText,
   reminderText,
+  renewsText,
   startText,
 } from '../../src/lib/selling/consent-texts.ts';
 import {
@@ -160,7 +200,11 @@ import {
 } from '../../src/lib/selling/order-origins.ts';
 import { recordBuyerConsent } from '../../src/lib/selling/records.ts';
 import { sellerOf } from '../../src/lib/selling/seller-rows.ts';
-import { readKillSwitch, sellingOpen } from '../../src/lib/selling/switches.ts';
+import {
+  discountCodesOn,
+  readKillSwitch,
+  sellingOpen,
+} from '../../src/lib/selling/switches.ts';
 import {
   cleanTipMessage,
   prefilledAmount,
@@ -190,17 +234,21 @@ import {
 } from '../../src/lib/selling/times.ts';
 import { siteName } from '../../src/lib/sharing.ts';
 import { countryName } from '../../src/lib/stats-words.ts';
+import { checkCode, drawCode, forgetCodes, visitorNetwork } from './codes.ts';
 import type { RateLimit } from './forms.ts';
 import { buyersBase, type Located, type SitesConfig } from './locate.ts';
 import { withoutQueries } from './log.ts';
 import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
-export interface BuyEnv extends OrderMetadataEnv, MailFromSellerEnv {
+export interface BuyEnv
+  extends OrderMetadataEnv, MailFromSellerEnv, MemberExtrasEnv {
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
   /** "on" where a page's own affiliates are switched on (app#1018). */
   OWNER_AFFILIATES?: string;
+  /** "on" where creators' discount codes are switched on (#263). */
+  DISCOUNT_CODES?: string;
   /**
    * The org key (`<orgId>:<secret>`), a Worker secret: it reads items and
    * starts guest checkouts, so its API role creates marketplace_orders.
@@ -312,6 +360,8 @@ export interface BuyView {
     message?: string;
     /** A service's package and answers (#395), as sent. */
     service?: ServiceValues;
+    /** A membership's plan (#382), as sent. */
+    membership?: MembershipValues;
     /** They ticked the box for the seller's emails: drawn as they left it. */
     news?: true;
   };
@@ -331,6 +381,8 @@ export interface BuyView {
     places?: boolean;
     /** A service's package or answers that can't be taken (#395). */
     service?: ServiceInvalid;
+    /** A membership's plan or its box (#382). */
+    membership?: MembershipInvalid;
   };
   /** A call (#370): its free times, or the time picked. */
   call?: CallView;
@@ -339,6 +391,8 @@ export interface BuyView {
    * creator's questions, as its press confirmed them.
    */
   service?: ServiceSummary;
+  /** A membership (#382): its plans, how it renews and the box. */
+  membership?: MembershipSummary;
   /** The section sells a tip (#361): "Your tip" and the message box. */
   tip?: boolean;
   /** Something shipped (#400): its options, how many, country and shipping. */
@@ -347,6 +401,18 @@ export interface BuyView {
   news?: boolean;
   /** The box for one reminder if they don't finish paying (#279). */
   remind?: boolean;
+  /** The box for a discount code (#263), and what the code does. */
+  code?: CodeBox;
+}
+
+/** What a form's code is checked against (#263). */
+interface CodesAsked {
+  /** Null while nothing is picked; 'deposit' for what takes no code. */
+  line: CodeLine | 'deposit' | null;
+  /** False when the page has no code: an address with one isn't asked about. */
+  any: boolean;
+  /** What shipping costs once a code takes this much off; none, not shipped. */
+  ships?: (off: number) => ShipView;
 }
 
 /** What serve.ts answers with. */
@@ -356,7 +422,14 @@ export type BuyAnswer =
   /** Refused before anything was read: a status and nothing drawn. */
   | { kind: 'refused'; status: number }
   /** The buy page, drawn for this buyer alone. */
-  | { kind: 'page'; status: number; view: BuyView; cookies?: string[] }
+  | {
+      kind: 'page';
+      status: number;
+      view: BuyView;
+      cookies?: string[];
+      /** An open form that asks for a code, before it says what it does. */
+      codes?: CodesAsked;
+    }
   /** On to pay. `cookies` keep the form for the way back (kept-form.ts). */
   | { kind: 'pay'; location: string; cookies?: string[] };
 
@@ -385,13 +458,22 @@ export async function versionSales(
   return new Map(results.map(({ blockId, ...card }) => [blockId, card]));
 }
 
-/** The page's own switch (sites.selling_allowed): staff haven't turned it off. */
-async function sellingAllowed(db: D1Database, siteId: string) {
+/**
+ * The page's own row: its switch (sites.selling_allowed, staff haven't
+ * turned it off), and whether it has a discount code that works (#263).
+ */
+async function readSite(db: D1Database, siteId: string) {
   const row = await db
-    .prepare('SELECT selling_allowed AS allowed FROM sites WHERE id = ?1')
+    .prepare(
+      `SELECT selling_allowed AS allowed, codes_until AS codesUntil
+       FROM sites WHERE id = ?1`
+    )
     .bind(siteId)
-    .first<{ allowed: 0 | 1 }>();
-  return row?.allowed === 1;
+    .first<{ allowed: 0 | 1; codesUntil: string | null }>();
+  return {
+    allowed: row?.allowed === 1,
+    hasCodes: (row?.codesUntil ?? '') > new Date().toISOString(),
+  };
 }
 
 /**
@@ -472,6 +554,7 @@ export function forgetBuyReads() {
   items.clear();
   shippings.clear();
   freeTimes.clear();
+  forgetCodes();
 }
 
 /** How long a read is kept, in milliseconds. */
@@ -480,26 +563,62 @@ function keepFor(env: Pick<BuyEnv, 'BUY_ITEM_CACHE_SECONDS'>) {
   return Number.isFinite(seconds) ? Math.max(0, seconds) * 1000 : 60000;
 }
 
-/** One read of Buildbase's public API, with the org key's session. */
+/**
+ * One read of Buildbase's public API, with the org key's session; with a
+ * `body`, one it takes as a POST.
+ */
 async function publicGet(
   key: OrgKey,
   path: string,
+  body?: unknown,
   retry = true
 ): Promise<Response> {
   const answer = await fetch(`${key.server}/api/v1/public${path}`, {
     headers: {
       'x-session-id': await sessionFor(key),
       accept: 'application/json',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
+    ...(body === undefined
+      ? {}
+      : { method: 'POST', body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   // A session that ended early: exchange the key again, once.
   if (answer.status === 401 && retry) {
     session = null;
-    return publicGet(key, path, false);
+    return publicGet(key, path, body, false);
   }
   return answer;
 }
+
+/** What a buyer's code does to a line, asked of Buildbase (codes.ts). */
+const codeOn = (
+  { request, env, siteId }: Pick<BuyAsk, 'request' | 'env' | 'siteId'>,
+  key: OrgKey,
+  code: string,
+  line: CodeLine | 'deposit' | null
+): Promise<CodeCheck | 'later' | null> | CodeCheck | 'later' => {
+  if (!code) return { refusal: 'unknown' };
+  if (line === null) return 'later';
+  if (line === 'deposit') return { refusal: 'deposit' };
+  return checkCode({
+    siteId,
+    code,
+    line,
+    keep: keepFor(env),
+    // As many as presses to buy, counted apart from them, and for all pages
+    // together: every page's checks share one limit at Buildbase.
+    mayAsk: async () =>
+      !env.BUY_LIMITER ||
+      (
+        await env.BUY_LIMITER.limit({
+          key: `code:${visitorNetwork(request.headers.get('CF-Connecting-IP') ?? '')}`,
+        })
+      ).success,
+    send: (path, body) => publicGet(key, path, body),
+  });
+};
 
 /**
  * Where and how a seller ships (#400): the countries the item type allows
@@ -670,15 +789,47 @@ export async function serveBuy(ask: BuyAsk): Promise<BuyAnswer> {
   let sent: ReturnType<typeof readForm> | undefined;
   /** The posted form, read once however often it's asked for. */
   const formOnce = (most?: number) => (sent ??= readForm(ask.request, most));
-  const answer = await answerBuy(ask, formOnce);
-  if (answer.kind !== 'page') return answer;
+  const answered = await answerBuy(ask, formOnce);
+  if (answered.kind !== 'page') return answered;
+  const { codes, ...answer } = answered;
   if (answer.view.state === 'open' && !answer.view.call?.pick) {
     const form = await (ask.request.method === 'POST'
       ? formOnce()
       : formLeft(ask));
-    const token = orgOf(ask.env)!.token;
+    const key = orgOf(ask.env)!;
+    const { token } = key;
     // The mark it had while that's fresh, so a press sent before counts.
     const mark = await readNonce(token, form?.get(NONCE_FIELD));
+    if (codes && !answer.view.code) {
+      // What the box held wins over the address, also when it was emptied.
+      const typed = codeTyped(
+        form ? form.get(CODE_FIELD) : ask.url.searchParams.get(CODE_FIELD)
+      );
+      const code = cleanCode(typed);
+      let found: Awaited<ReturnType<typeof codeOn>> = null;
+      if (typed) {
+        // Only from an address, so nobody's link makes this ask Buildbase
+        // about a page that has no code at all.
+        found =
+          codes.any || form
+            ? await codeOn(ask, key, code, codes.line)
+            : { refusal: 'unknown' };
+        // Back from a payment page: the last use may be held by this very
+        // buyer's checkout, and only the next press can tell.
+        if (
+          ask.request.method !== 'POST' &&
+          mark?.round === 0 &&
+          found &&
+          found !== 'later' &&
+          'refusal' in found &&
+          found.refusal === 'used-up'
+        )
+          found = null;
+      }
+      answer.view = typed
+        ? drawCode(answer.view, code || typed, found, codes)
+        : { ...answer.view, code: { value: '' } };
+    }
     const nonce = mark?.round === 0 ? mark.nonce : await newNonce(token);
     return { ...answer, view: { ...answer.view, nonce } };
   }
@@ -718,7 +869,10 @@ const keptAt = (url: URL, site: Located, blockId: string) => ({
 });
 
 async function answerBuy(
-  {
+  asking: BuyAsk,
+  formOnce: (most?: number) => ReturnType<typeof readForm>
+): Promise<BuyAnswer> {
+  const {
     request,
     url,
     env,
@@ -728,9 +882,7 @@ async function answerBuy(
     snapshot,
     policies,
     blockId,
-  }: BuyAsk,
-  formOnce: (most?: number) => ReturnType<typeof readForm>
-): Promise<BuyAnswer> {
+  } = asking;
   const post = request.method === 'POST';
   if (post && !fromThisSite(request, url))
     return { kind: 'refused', status: 403 };
@@ -738,14 +890,16 @@ async function answerBuy(
   // Only a section in the live version: one in the draft is never for sale.
   const section = publishedSellingBlock(snapshot.pages, blockId);
   if (!section) return { kind: 'missing' };
-  const [sales, allowed, killSwitchOn] = await Promise.all([
+  const [sales, { allowed, hasCodes }, killSwitchOn] = await Promise.all([
     versionSales(env.DB, siteId, version),
-    sellingAllowed(env.DB, siteId),
+    readSite(env.DB, siteId),
     readKillSwitch(env.DB),
   ]);
   const sale = sales.get(blockId) ?? null;
   // Custom work (#395): everything its press confirmed.
   const service = serviceOf(sale);
+  // A membership (#382): the tiers, prices and trial its press confirmed.
+  const membership = membershipOf(sale);
   // Where the buyer is, from their connection.
   const place = buyerPlaceOf(
     url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
@@ -762,7 +916,34 @@ async function answerBuy(
   // form's own address, so a press, a mistake drawn again and a cancelled
   // payment all keep it.
   const ref = visitRef(env, url);
-  const action = withRef(path, ref);
+  // Whether this takes a discount code (#263): something with one price,
+  // paid at once.
+  const takesCode =
+    discountCodesOn({
+      SELLING: env.SELLING,
+      DISCOUNT_CODES: env.DISCOUNT_CODES,
+    }) &&
+    sale !== null &&
+    sale.typeKey !== TIP_TYPE &&
+    // Not yet: its first payment may be a free trial's.
+    !membership &&
+    !isClaim(sale) &&
+    takesCodes({ mode: sale.priceMode ?? 'fixed' }) &&
+    !service?.tiers.every((one) => one.depositBps !== null);
+  // A code the address brings stays on it, so a call's times keep it.
+  const linkCode = takesCode ? cleanCode(url.searchParams.get(CODE_FIELD)) : '';
+  let asksCode = takesCode && (hasCodes || linkCode !== '');
+  // So does one typed on a call's form, or its box emptied.
+  const typedOnCall =
+    takesCode && post && sale.typeKey === CALL_TYPE
+      ? (await formOnce())?.get(CODE_FIELD)
+      : null;
+  const action = withCode(
+    withRef(path, ref),
+    typeof typedOnCall === 'string'
+      ? cleanCode(codeTyped(typedOnCall))
+      : linkCode
+  );
   // The order page (#191), on the address the buyer is on: the same as the
   // site's base, but for the local and test servers' plain http.
   const orderPath = `${path.slice(0, -`/buy/${blockId}`.length)}/order`;
@@ -811,11 +992,11 @@ async function answerBuy(
       ...(state === 'open' && mayRemind ? { remind: true } : {}),
       ...extra,
     };
-    const priced = {
+    const priced: BuyView = {
       ...built,
       priceLine: built.price
         ? productPriceWords(
-            { ...built.price, service },
+            { ...built.price, service, ...(membership ? { membership } : {}) },
             BUYER_SELLING_WORDS.price
           )
         : '',
@@ -832,21 +1013,57 @@ async function answerBuy(
           }
         : {}),
     };
+    if (membership && built.price)
+      priced.membership = membershipSummary(
+        membership,
+        built.price.currency,
+        BUYER_SELLING_WORDS.membership,
+        built.seller,
+        built.values?.membership ?? pickedIn(url, membership)
+      );
     // A group session's price is for each place, said beside it (#370).
     if (built.call?.places && priced.priceLine && !isClaim(sale))
       priced.priceLine = BUYER_SELLING_WORDS.call.each(priced.priceLine);
     const amount = buyAmount(built.price, built.values?.amount);
     return amount ? { ...priced, amount } : priced;
   };
+  /** The shipped pick that was drawn last (#400), once it's whole. */
+  let shipLine: CodeLine | null = null;
+  let shipsAt: ((off: number) => ShipView) | undefined;
+  /** What a code comes off: what the form drawn says is bought. */
+  const codeLine = (extra: Partial<BuyView>): CodesAsked['line'] => {
+    if (!sale || extra.ship) return shipLine;
+    const { itemId, currency } = sale;
+    if (!service)
+      return {
+        itemId,
+        currency,
+        variantId: sale.variantId,
+        priceId: sale.priceId,
+        amount: sale.amount,
+        quantity: extra.call?.places?.value ?? 1,
+      };
+    const tier = tierOf(service, extra.values?.service?.variant || null);
+    return tier && tierLine(tier, { itemId, currency });
+  };
   const page = (
     state: BuyView['state'],
     read: { live: LiveItem; buy: BuyItem } | null,
     status = 200,
     extra: Partial<BuyView> = {}
-  ): BuyAnswer => ({
+  ): Extract<BuyAnswer, { kind: 'page' }> => ({
     kind: 'page',
     status,
     view: view(state, read, extra),
+    ...(state === 'open' && asksCode && !extra.call?.pick
+      ? {
+          codes: {
+            line: codeLine(extra),
+            any: hasCodes,
+            ...(extra.ship ? { ships: shipsAt } : {}),
+          },
+        }
+      : {}),
   });
 
   // After a free claim (#365): "Check your email", drawn from nothing the
@@ -868,9 +1085,6 @@ async function answerBuy(
     { env: { SELLING: env.SELLING }, killSwitchOn }
   );
   const key = orgKey(env);
-  // A membership (#346) can't be joined here yet: the page can't show its
-  // tiers, its trial and how it renews before the buyer pays.
-  if (sale?.typeKey === MEMBERSHIP_TYPE) return page('not-taking-orders', null);
   if (!open || !key || !sale)
     return page(open && key ? 'not-on-sale' : 'not-taking-orders', null);
 
@@ -922,6 +1136,13 @@ async function answerBuy(
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
+  // A membership (#382) is seen and cancelled under Your purchases: where
+  // buyers can't sign in, nobody could stop paying.
+  if (
+    sale.typeKey === MEMBERSHIP_TYPE &&
+    !buyerAccountsSecret(env as unknown as Record<string, unknown>)
+  )
+    return page('not-taking-orders', read);
   // Something shipped (#400): what it can be sent with, and a page that
   // ships says how in its own Shipping and returns policy.
   const shipped = isShipped(sale.typeKey);
@@ -1029,18 +1250,40 @@ async function answerBuy(
     pick: ShipPick,
     problem: Parameters<typeof shipView>[4] = {},
     gone: string | null = null
-  ) =>
-    shipped
-      ? {
-          ship: shipView(
-            shipFacts(gone, mine),
-            pick,
-            BUYER_SELLING_WORDS.checkout.ship,
-            countryName,
-            problem
-          ),
-        }
-      : {};
+  ) => {
+    if (!shipped) return {};
+    // Shipping goes by what's paid for the goods, so a code can end free
+    // shipping: said here, as Buildbase works it out for the payment page.
+    const shipsFor = (off: number) =>
+      shipView(
+        { ...shipFacts(gone, mine), off },
+        pick,
+        BUYER_SELLING_WORDS.checkout.ship,
+        countryName,
+        problem
+      );
+    const ship = shipsFor(0);
+    if (asksCode) {
+      shipsAt = shipsFor;
+      // At the price just drawn, whatever the address said before.
+      const whole = checkShipPress(shipFacts(gone, true), {
+        ...pick,
+        seen: ship.seen,
+      });
+      shipLine =
+        'order' in whole
+          ? {
+              itemId: sale.itemId,
+              currency: sale.currency,
+              variantId: whole.order.variantId,
+              priceId: whole.order.priceId,
+              amount: whole.order.amount,
+              quantity: whole.order.quantity,
+            }
+          : null;
+    }
+    return { ship };
+  };
   // A preset's link (`?amount=`, #361) only fills the box in: the press
   // posts what the box holds, and that is checked again below.
   if (!post) {
@@ -1057,6 +1300,9 @@ async function answerBuy(
       const typed = service
         ? readServiceForm(left, service, start).values
         : null;
+      const joining =
+        membership &&
+        readMembershipForm(left, membership, sale.currency).values;
       // Their package can be picked again, even the last one.
       const { live, buy } = read!;
       const stock =
@@ -1069,6 +1315,7 @@ async function answerBuy(
           ...(amount ? { amount } : {}),
           ...(message ? { message } : {}),
           ...(typed ? { service: typed } : {}),
+          ...(joining ? { membership: joining } : {}),
         },
         ...drawShip(
           shipped ? readShipPick(left, read!.buy.ship!, null) : NOTHING_PICKED
@@ -1097,6 +1344,8 @@ async function answerBuy(
   // done, and nothing is counted, kept or sent to Buildbase.
   if (claim && honeypotFilled(form)) return { kind: 'pay', location: claimed };
   const buyer = buyerOf(form);
+  // A code typed while the page still had one is answered, not dropped.
+  asksCode ||= takesCode && codeTyped(form.get(CODE_FIELD)) !== '';
   const pick = shipped
     ? readShipPick(form, read!.buy.ship!, url.searchParams.get(SEEN_PRICE))
     : NOTHING_PICKED;
@@ -1145,20 +1394,52 @@ async function answerBuy(
   // the press confirmed. What a package costs is never read from the form.
   const asked = service ? readServiceForm(form, service, start) : null;
   const askedBack = asked ? { service: asked.values } : {};
+  // A membership (#382): the plan, checked against what the press confirmed.
+  const joined = membership
+    ? readMembershipForm(form, membership, sale.currency)
+    : null;
+  const joinedBack = joined ? { membership: joined.values } : {};
   /** Everything typed, for a form drawn again. */
   const typedBack = {
     ...buyer.values,
     ...amountBack,
     ...messageBack,
     ...askedBack,
+    ...joinedBack,
   };
+  // Apply (#263): the form again with what the code does. Nothing else is
+  // checked, counted or sent to Buildbase's checkout.
+  if (asksCode && form.get(CODE_APPLY) === '1')
+    return (
+      gone ??
+      page('open', read, 200, {
+        values: typedBack,
+        ...drawShip(pick),
+        ...slotBack(),
+      })
+    );
+  // A code on a form drawn before codes were switched off: the form again at
+  // the whole price, before it's asked for on the payment page.
+  if (
+    !asksCode &&
+    (form.get(CODE_SEEN) || codeTyped(form.get(CODE_FIELD)) !== '')
+  )
+    return (
+      gone ??
+      page('open', read, 200, {
+        values: typedBack,
+        ...drawShip(pick),
+        ...slotBack(),
+      })
+    );
   if (
     buyer.invalid.name ||
     buyer.invalid.email ||
     places === null ||
     'invalid' in amount ||
     'invalid' in message ||
-    (asked && 'invalid' in asked)
+    (asked && 'invalid' in asked) ||
+    (joined && 'invalid' in joined)
   )
     return (
       gone ??
@@ -1170,6 +1451,9 @@ async function answerBuy(
           ...('invalid' in message ? { message: true } : {}),
           ...(places === null ? { places: true } : {}),
           ...(asked && 'invalid' in asked ? { service: asked.invalid } : {}),
+          ...(joined && 'invalid' in joined
+            ? { membership: joined.invalid }
+            : {}),
         },
         ...(shipped
           ? drawShip(pick, shipProblem(checkShipPress(shipFacts(), pick)))
@@ -1284,6 +1568,28 @@ async function answerBuy(
     if ('kind' in again) return again;
     ordered = again.order;
   }
+  // One membership here for each person (#382), and one free trial: whoever
+  // had theirs reads that they pay today before they go on.
+  if (membership && joined) {
+    const has = await membershipsOfEmail({
+      key,
+      workspaceId: read!.live.seller.id,
+      email: buyer.values.email,
+      ip,
+    });
+    if (!has) return page('busy', read, 503);
+    if (has.member) return page('already-member', read, 409);
+    const { noTrial, ...rest } = joined.values;
+    const pays =
+      memberExtrasOn(env) && has.hadTrial && membership.trialDays > 0;
+    if (pays !== (noTrial === true))
+      return page('open', read, 200, {
+        values: {
+          ...typedBack,
+          membership: { ...rest, ...(pays ? { noTrial: true as const } : {}) },
+        },
+      });
+  }
   // The picked package went between the form and the press (#395).
   if (asked && read!.buy.stock[asked.tier.variantId] === 0)
     gone = read!.buy.soldOut
@@ -1296,7 +1602,9 @@ async function answerBuy(
   // the press confirmed.
   const bought = asked
     ? { ...asked.tier, amount: asked.tier.amount }
-    : { ...sale, amount: amount.amount };
+    : joined
+      ? joined.plan
+      : { ...sale, amount: amount.amount };
 
   // The times again too (#370), past what's kept. One that isn't free, or
   // has too little room, may be held by this same press, so Buildbase is
@@ -1318,6 +1626,56 @@ async function answerBuy(
         invalid: { places: true },
         ...slotBack(free.remaining),
       });
+  }
+
+  // The discount code (#263), checked on what's bought now. One that can't
+  // be used, or that takes less off than the page last said, draws the form
+  // again; when nobody can say, Buildbase's checkout decides. It decides on
+  // one that's used up too: its last use may be held by this same press.
+  const typedCode = asksCode ? codeTyped(form.get(CODE_FIELD)) : '';
+  const code = cleanCode(typedCode);
+  /** The form again, with what its code does now. */
+  const codeBack = (
+    found: Awaited<ReturnType<typeof codeOn>>,
+    status: number,
+    changed = false
+  ): BuyAnswer => {
+    const again = page('open', read, status, {
+      values: typedBack,
+      ...drawShip(pick),
+      ...slotBack(),
+    });
+    return {
+      ...again,
+      view: drawCode(again.view, code || typedCode, found, {
+        ships: shipsAt,
+        changed,
+      }),
+    };
+  };
+  if (typedCode) {
+    const found = await codeOn(
+      asking,
+      key,
+      code,
+      asked
+        ? tierLine(asked.tier, sale)
+        : {
+            itemId: sale.itemId,
+            currency: sale.currency,
+            variantId: ordered?.variantId ?? bought.variantId,
+            priceId: ordered?.priceId ?? bought.priceId,
+            amount: ordered?.amount ?? bought.amount,
+            quantity: ordered?.quantity ?? places,
+          }
+    );
+    if (found && found !== 'later') {
+      const seen = form.get(CODE_SEEN);
+      if ('refusal' in found) {
+        if (found.refusal !== 'used-up') return gone ?? codeBack(found, 422);
+      } else if (typeof seen === 'string' && seen && found.pay > Number(seen))
+        return gone ?? codeBack(found, 200, true);
+    }
   }
 
   // Only now, with everything else passed, the affiliate's click: a wrong
@@ -1350,6 +1708,7 @@ async function answerBuy(
     priceId: ordered?.priceId ?? bought.priceId,
     quantity: ordered?.quantity ?? places,
     ...(slot ? { slotStart: slot } : {}),
+    ...(joined?.values.noTrial ? { skipTrial: true } : {}),
     // In minor units: the price, or the buyer's own for pay what
     // you want. A free claim sends none: its price is free.
     // A shipped product's is one unit's price, as confirmed, and a
@@ -1367,6 +1726,7 @@ async function answerBuy(
     buyerIp: ip,
     ...(buyerCountry ? { buyerIpCountry: buyerCountry } : {}),
     ...(referral ? { referral } : {}),
+    ...(code ? { couponCode: fullCode(siteId, code) } : {}),
     ...(mailFrom ? { mailFrom } : {}),
     // The Buildbase that takes `metadata` is the one that takes this.
     ...(orderMetadataOn(env)
@@ -1380,7 +1740,7 @@ async function answerBuy(
   // made from the whole body too, less what it was told may differ. Before it
   // can be told, a press from another network is a checkout of its own.
   const pressAfter = (paid: string | null) =>
-    pressKey(mark, form, {
+    pressKey(mark, withoutCode(form), {
       blockId,
       itemId: sale.itemId,
       ...Object.fromEntries(
@@ -1465,6 +1825,13 @@ async function answerBuy(
     console.error(
       `A checkout was refused (${answer.status} ${String(body?.code ?? '')})`
     );
+    // The code stopped working since it was checked, or this buyer has used
+    // it, which only Buildbase knows.
+    const codeRefused = code ? codeRefusedAt(problems) : null;
+    if (codeRefused) {
+      forgetCodes();
+      return codeBack({ refusal: codeRefused }, 422);
+    }
     // None left, as the reads above already said, and none of it this press's.
     if (gone && (refusal === 'slot-taken' || refusal === 'sold-out'))
       return gone;
@@ -1612,6 +1979,27 @@ async function answerBuy(
     return page('not-taking-orders', read, 502);
   }
   await keep();
+  // The buyer's yes to being charged until they cancel (#382). With no
+  // record of it nobody may be charged again, so the checkout then ends
+  // unpaid, by itself.
+  if (membership && joined)
+    try {
+      await recordBuyerConsent(env, {
+        orderId: typeof done.order?._id === 'string' ? done.order._id : '',
+        siteId,
+        sellerId: await sellerId(),
+        blockId,
+        itemId: sale.itemId,
+        kind: RENEWS_CONSENT,
+        wordingVersion: RENEWS_WORDING_VERSION,
+        text: renewsText(membership, joined.values.noTrial),
+      });
+    } catch (error) {
+      console.error(
+        `A member's yes was not kept (${error instanceof Error ? error.name : 'unknown'})`
+      );
+      return page('busy', read, 503, { values: typedBack });
+    }
   // The buyer's answers (#395), before they go on to pay: with nowhere else
   // to keep them, an order whose answers were lost is one the creator
   // couldn't do. The checkout then ends unpaid, by itself.
@@ -1742,6 +2130,22 @@ async function sendReceiptAgain(
     return true;
   }
 }
+
+/** A service's package as a code is checked on it; none on a deposit. */
+const tierLine = (
+  tier: NonNullable<ReturnType<typeof tierOf>>,
+  { itemId, currency }: { itemId: string; currency: string }
+): CodeLine | 'deposit' =>
+  tier.depositBps === null
+    ? {
+        itemId,
+        currency,
+        variantId: tier.variantId,
+        priceId: tier.priceId,
+        amount: tier.amount,
+        quantity: 1,
+      }
+    : 'deposit';
 
 /** What a checked press says to draw again; nothing when it was fine. */
 const shipProblem = (checked: ReturnType<typeof checkShipPress>) =>

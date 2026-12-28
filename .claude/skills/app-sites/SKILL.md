@@ -427,6 +427,17 @@ held by `form-action`.
   `buyer_consents`. Never start a checkout that saves a card without it,
   and raise `CARD_WORDING_VERSION` when its words change. The same box
   carries a UK buyer's yes to start now (`start-now`).
+- A membership (#382, `docs/SITES.md` "Memberships") is never joined without
+  the same box's yes to being charged again (`renews`). Raise
+  `RENEWS_WORDING_VERSION` when its words change, and take the price and the
+  free days from Buildbase's item, never from the form.
+- A discount code (#263, `sites/src/codes.ts`) is asked for only on
+  something with one price, paid at once, and only while the page has a code
+  (`sites.codes_until`). Send Buildbase `fullCode(siteId, code)` and show
+  people `shownCode`: codes are one list for all of Buildbase, so each page's
+  start with its own hidden letters. The check is only for show; the checkout
+  decides, and `codeRefusedAt` reads its answer. A new product type that
+  takes codes says what they come off in `codeLine`.
 - Every order started on `/buy` gets an `order_origins` row in `keep()`
   (`docs/SITES.md` "Where an order came from"). A new way out of the press
   that has an order calls `keep()` first, and nothing in it but a service's

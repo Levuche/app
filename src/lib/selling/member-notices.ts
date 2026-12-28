@@ -22,6 +22,7 @@ import { MEMBER_EMAIL_WORDS } from '../selling-copy.ts';
 import { askToSend, emailTaken } from '../transactional-email.ts';
 import { sellingDb, type SellingEnv } from './db.ts';
 import { senderName } from './mail-from.ts';
+import { memberExtrasOn, type MemberExtrasEnv } from './member-extras.ts';
 import { type MailSettings, mailDay } from './service-mails.ts';
 
 /**
@@ -44,9 +45,12 @@ export const isMemberEvent = (name: string): name is MemberEventName =>
   Object.hasOwn(EVENT_KINDS, name);
 
 export type MailKind =
-  (typeof EVENT_KINDS)[MemberEventName] | 'trial-ends' | 'year-ends';
+  | (typeof EVENT_KINDS)[MemberEventName]
+  | 'trial-ends'
+  | 'year-ends'
+  | 'each-year';
 /** `money-back`: end it when its money went back. `page-gone`: since when. */
-export type NoticeKind = MailKind | 'money-back' | 'page-gone';
+export type NoticeKind = MailKind | 'money-back' | 'page-gone' | 'second';
 
 const DAY = 86_400_000;
 /** Before a free trial is charged: a week for a long one. */
@@ -54,7 +58,12 @@ export const TRIAL_DAYS = 3;
 export const LONG_TRIAL_DAYS = 7;
 const LONG_TRIAL = 14;
 /** Before a yearly membership renews. */
-export const YEAR_DAYS = 21;
+export const YEAR_DAYS = 30;
+/**
+ * How long after the day the yearly note to a monthly member may still go:
+ * a refused card or a change of mind that week doesn't cost them the note.
+ */
+const YEAR_NOTE_DAYS = 30;
 /** How long a page may be off before its members stop paying. */
 export const PAGE_GONE_DAYS = 7;
 /** An email later than this says something that's over. */
@@ -114,6 +123,7 @@ export interface Paying {
   price: { amount: number; currency: string };
   /** What the next payment is, once a move that waits has happened. */
   next: number;
+  startedAt: string | null;
   periodEnd: string | null;
   trialEnd: string | null;
   trialDays: number | null;
@@ -162,6 +172,7 @@ export function readPaying(value: unknown): Paying | null {
     yearly: recurring.interval === 'year',
     price: { amount, currency },
     next: minor(pending.amount) ?? minor(sub.nextPeriodAmount) ?? amount,
+    startedAt: timeOf(sub.createdAt),
     periodEnd: timeOf(sub.currentPeriodEnd),
     trialEnd: timeOf(sub.trialEnd),
     trialDays: minor(recurring.trialDays),
@@ -182,6 +193,7 @@ function applies(kind: MailKind, one: Paying): boolean {
     case 'renewed':
       return one.status === 'active' && !!one.periodEnd;
     case 'year-ends':
+    case 'each-year':
       return one.status === 'active' && !!one.periodEnd && !one.ending;
     // Ended at once instead: its own email says so. While a payment is
     // refused, the card may still be charged for this period.
@@ -222,10 +234,11 @@ export function memberEmail(kind: MailKind, one: Paying, link: string | null) {
     'trial-ends': () => words['trial-ends'].body(one.title, day, next),
     renewed: () => words.renewed.body(one.title, day),
     'year-ends': () => words['year-ends'].body(one.title, day, next),
+    'each-year': () => words['each-year'].body(one.title, day, next),
     cancelled: () => words.cancelled.body(one.title, day),
     kept: () => words.kept.body(one.title, day, next),
     ended: () => words.ended.body(one.title),
-    moved: () => words.moved.body(one.title, price, day),
+    moved: () => words.moved.body(one.title, price),
   };
   return {
     subject: words[kind].subject(seller),
@@ -242,8 +255,10 @@ export function memberEmail(kind: MailKind, one: Paying, link: string | null) {
 /** `refused`: this address gets nothing from Buildbase, today or tomorrow. */
 type Result = 'done' | 'again' | 'refused';
 
+type MemberEnv = SellingEnv & MemberExtrasEnv;
+
 interface Work {
-  env: SellingEnv;
+  env: MemberEnv;
   settings: MailSettings;
 }
 
@@ -333,6 +348,7 @@ async function tell(
       ...memberEmail(kind, one, link),
       fromName: senderName(one.seller || MEMBER_EMAIL_WORDS.someone),
       ...(contact ? { replyTo: contact } : {}),
+      ...(memberExtrasOn(work.env) ? { mandatory: true as const } : {}),
     },
     `member-${id}`,
     work.settings.fetchFn
@@ -368,7 +384,9 @@ async function end(
  * Stops the payments of a member whose money went back: at once when their
  * latest payment was given back in full or lost in a dispute, and at the
  * end of the period while a dispute is open. A part of it given back, an
- * older payment or the price of a move changes nothing.
+ * older renewal or the price of a move changes nothing. The first payment
+ * is the order itself: Buildbase takes the access back with it, for good, so
+ * nobody goes on paying after that.
  */
 async function moneyBack(work: Work, one: Paying): Promise<Result> {
   if (one.status === 'ended') return 'done';
@@ -384,7 +402,8 @@ async function moneyBack(work: Work, one: Paying): Promise<Result> {
   const [paid, refunded] = [minor(latest?.amount), minor(latest?.refunded)];
   const dispute = record(order.dispute);
   if (dispute.outcome === 'lost') return end(work, one, 'now');
-  if (paid && refunded && refunded >= paid) {
+  const whole = order.paymentStatus === 'refunded';
+  if (whole || (paid && refunded && refunded >= paid)) {
     // A refund still on its way can fail: until it's settled, only the
     // next payment is stopped.
     const waits =
@@ -404,7 +423,11 @@ const act = (work: Work, id: string, kind: NoticeKind, one: Paying) =>
     ? moneyBack(work, one)
     : kind === 'page-gone'
       ? Promise.resolve<Result>('done')
-      : tell(work, id, kind, one);
+      : kind === 'second'
+        ? one.ending || one.status === 'ended'
+          ? Promise.resolve<Result>('done')
+          : end(work, one, 'at_period_end')
+        : tell(work, id, kind, one);
 
 /** Writes the row first; false when it's there already. */
 async function claim(
@@ -465,7 +488,7 @@ export function readMemberEvent(
  * the daily job, so Buildbase never has to send the event again.
  */
 export async function takeMemberEvent(
-  env: SellingEnv,
+  env: MemberEnv,
   settings: MailSettings,
   parsed: unknown,
   now = new Date()
@@ -508,7 +531,7 @@ export interface MemberNight {
   reminded: number;
   /** Reminders Buildbase doesn't send to that address. */
   refused: number;
-  /** Set to end because their page is gone. */
+  /** Set to end: their page is gone, or it's a person's older one of two. */
   ended: number;
   /** Left over from events, and done now. */
   finished: number;
@@ -518,8 +541,23 @@ export interface MemberNight {
 
 const inDays = (at: string | null, days: number, now: Date) => {
   const left = at ? Date.parse(at) - now.getTime() : -1;
-  return left > 0 && left <= days * DAY;
+  // A day's grace: the job runs once a day, and never later than said.
+  return left > 0 && left <= (days + 1) * DAY;
 };
+
+/** The day a membership turned a year or more old, for some days after. */
+function yearDay(one: Paying, now: Date): string | null {
+  if (!one.startedAt) return null;
+  const began = new Date(one.startedAt);
+  for (const year of [now.getUTCFullYear(), now.getUTCFullYear() - 1]) {
+    if (year <= began.getUTCFullYear()) return null;
+    const day = new Date(began);
+    day.setUTCFullYear(year);
+    if (day <= now && now.getTime() - day.getTime() <= YEAR_NOTE_DAYS * DAY)
+      return day.toISOString();
+  }
+  return null;
+}
 
 /** The reminder a membership is due now, if any. */
 export function reminderOf(one: Paying, now: Date): MailKind | null {
@@ -532,11 +570,10 @@ export function reminderOf(one: Paying, now: Date): MailKind | null {
     )
       ? 'trial-ends'
       : null;
-  return one.status === 'active' &&
-    one.yearly &&
-    inDays(one.periodEnd, YEAR_DAYS, now)
-    ? 'year-ends'
-    : null;
+  if (one.status !== 'active' || !one.periodEnd) return null;
+  if (one.yearly)
+    return inDays(one.periodEnd, YEAR_DAYS, now) ? 'year-ends' : null;
+  return yearDay(one, now) ? 'each-year' : null;
 }
 
 /** The days off counted for a page that's live again start over. */
@@ -559,8 +596,8 @@ async function clearBack(env: SellingEnv) {
 
 /**
  * Which of these workspaces' pages members can't open any more. A few days
- * off is a break, and a deleted page can be brought back; longer, and
- * nobody goes on paying for it.
+ * off is a break; longer, and nobody goes on paying for it. A deleted page
+ * counts at once.
  */
 async function gonePages(
   env: SellingEnv,
@@ -572,13 +609,18 @@ async function gonePages(
   for (let at = 0; at < workspaceIds.length; at += 50) {
     const some = workspaceIds.slice(at, at + 50);
     const { results } = await env.DB.prepare(
-      `SELECT id, workspace_id AS workspaceId FROM sites
+      `SELECT id, workspace_id AS workspaceId, status FROM sites
        WHERE status != 'live'
        AND workspace_id IN (${some.map((_, i) => `?${i + 1}`).join(', ')})`
     )
       .bind(...some)
-      .all<{ id: string; workspaceId: string }>();
+      .all<{ id: string; workspaceId: string; status: string }>();
     for (const site of results) {
+      // Nobody can open their membership on a deleted page to cancel it.
+      if (site.status === 'deleted') {
+        gone.add(site.workspaceId);
+        continue;
+      }
       const id = `page:${site.id}`;
       await claim(env, id, 'page-gone', site.id, now);
       const since = await selling
@@ -590,6 +632,36 @@ async function gonePages(
     }
   }
   return gone;
+}
+
+/**
+ * People who pay twice on one page, by finishing two checkouts opened side
+ * by side: all but the membership they joined last.
+ */
+export function secondOnes(all: readonly Paying[]): Set<string> {
+  const last = new Map<string, Paying>();
+  const older = new Set<string>();
+  for (const one of all) {
+    if (one.ending || !one.email || !one.startedAt) continue;
+    const who = `${one.workspaceId} ${one.email.toLowerCase()}`;
+    const other = last.get(who);
+    if (!other) last.set(who, one);
+    else if (other.startedAt! > one.startedAt) older.add(one.id);
+    else {
+      older.add(other.id);
+      last.set(who, one);
+    }
+  }
+  return older;
+}
+
+/** Ends one of them when its paid time does, once: they may keep both. */
+async function endSecond(work: Work, one: Paying, now: Date) {
+  const id = `second:${one.id}`;
+  if (!(await claim(work.env, id, 'second', one.id, now))) return false;
+  if ((await end(work, one, 'at_period_end')) !== 'done') return false;
+  await finish(work.env, id, now);
+  return true;
 }
 
 /** The memberships of one status; `whole` is false when some are missing. */
@@ -648,7 +720,13 @@ async function leftovers(work: Work, now: Date, night: MemberNight) {
 async function remind(work: Work, one: Paying, now: Date, night: MemberNight) {
   const kind = reminderOf(one, now);
   if (!kind || night.reminded >= NIGHT_EMAILS) return;
-  const day = (kind === 'trial-ends' ? one.trialEnd : one.periodEnd)!;
+  const day = (
+    kind === 'trial-ends'
+      ? one.trialEnd
+      : kind === 'each-year'
+        ? yearDay(one, now)
+        : one.periodEnd
+  )!;
   const id = `${kind}:${one.id}:${day.slice(0, 10)}`;
   if (!(await claim(work.env, id, kind, one.id, now))) return;
   const result = await tell(work, id, kind, one);
@@ -659,7 +737,7 @@ async function remind(work: Work, one: Paying, now: Date, night: MemberNight) {
 
 /** The daily job's part. Counts only in what it answers. */
 export async function runMemberNight(
-  env: SellingEnv,
+  env: MemberEnv,
   settings: MailSettings,
   now = new Date()
 ): Promise<MemberNight> {
@@ -696,9 +774,13 @@ export async function runMemberNight(
       [...new Set(all.map((one) => one.workspaceId))],
       now
     );
+    const twice = secondOnes(all);
     for (const one of all)
       try {
-        if (!gone.has(one.workspaceId)) await remind(work, one, now, night);
+        if (twice.has(one.id) && (await endSecond(work, one, now)))
+          night.ended += 1;
+        else if (!gone.has(one.workspaceId))
+          await remind(work, one, now, night);
         else if (
           !one.ending &&
           (await end(work, one, 'at_period_end')) === 'done'

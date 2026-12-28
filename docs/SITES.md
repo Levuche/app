@@ -917,6 +917,11 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
+- Optional `DISCOUNT_CODES`: `on` takes creators' discount codes on `/buy`
+  ([SELLING.md](SELLING.md#discount-codes-263)). Set it in the app Worker too.
+- Optional `MEMBERSHIP_EXTRAS`: `on` asks Buildbase for no second free trial
+  of a membership ([below](#memberships)), only once Buildbase takes it
+  ([DEPLOY.md](DEPLOY.md)). Set it in the app Worker too.
 - Optional `BUYER_EMAILS`: `on` asks buyers about the seller's emails
   ([below](#emails-from-the-seller-279)) and sends what creators write to
   them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
@@ -1135,8 +1140,27 @@ membership has been on sale, `withMembershipDraft`
 retires it, so nobody new can join it and Buildbase goes on charging the
 members it has.
 
-The buy page doesn't take a membership yet: it says that the page isn't
-taking orders.
+**Joining on `/buy`** (#382, `src/lib/selling/membership-buy.ts`). The page
+lists each tier by the month and the year at the prices the press confirmed,
+with the one its Join link was on picked (`?plan=<variant id>`), says when
+the card is charged and how to stop, and needs one ticked box: the yes to
+being charged again. `buyer_consents` keeps that yes as `renews`, with the
+version and hash of its words; `RENEWS_WORDING_VERSION` goes up when the
+words change. Only the tier and period are read from the form: the price and
+the free days are Buildbase's. What the form showed of both is posted back
+(`terms-seen`): when it isn't what the page has now, the form is drawn again,
+unticked, and says so. Discount codes aren't taken. Where buyers can't sign in
+(`BUYER_ACCOUNTS`), nobody can join, since nobody could cancel.
+
+Before a checkout, the Worker looks at the memberships this email has on the
+page (`membershipsOfEmail`). One that still runs stops a second
+(`already-member`). Someone who had their free trial here sees the form again
+saying that they pay today, and their next press sends `skipTrial`, once
+`MEMBERSHIP_EXTRAS` is `on`; until then they get the trial again. If the memberships
+can't be read, nothing starts and the page says it's busy.
+
+The order page says when the membership is paid next, links to the members
+area and to the member's own membership, and shows its welcome.
 
 **Sections for members** (#383). A section's `membersOnly` says who sees it:
 `all` members, or a tier's id for that tier and every tier that costs as

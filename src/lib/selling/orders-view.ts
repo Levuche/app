@@ -70,6 +70,8 @@ export interface OrderWords {
   money: (amount: number, currency: string) => string;
   /** What came in of a price that hasn't been paid in full. */
   paidOf: (paid: string, total: string) => string;
+  /** What a membership's member pays each month or year (#346). */
+  eachTime: (amount: string) => string;
 }
 
 /**
@@ -77,15 +79,26 @@ export interface OrderWords {
  * deposit whose rest hasn't come in, or never will (#1482).
  */
 export const buyerPaid = (
-  order: Pick<SaleDetail, 'paid' | 'total' | 'currency'>,
-  words: Pick<OrderWords, 'money' | 'paidOf'>
+  order: Pick<SaleDetail, 'paid' | 'total' | 'currency' | 'renews'>,
+  words: Pick<OrderWords, 'money' | 'paidOf' | 'eachTime'>
 ) =>
-  order.paid < order.total
-    ? words.paidOf(
-        words.money(order.paid, order.currency),
-        words.money(order.total, order.currency)
-      )
-    : words.money(order.total, order.currency);
+  order.renews
+    ? words.eachTime(words.money(order.total, order.currency))
+    : order.paid < order.total
+      ? words.paidOf(
+          words.money(order.paid, order.currency),
+          words.money(order.total, order.currency)
+        )
+      : words.money(order.total, order.currency);
+
+/** The seller's part, before Stripe's fees; of a membership, each time. */
+export const sellerGets = (
+  order: Pick<SaleDetail, 'sellerAmount' | 'currency' | 'renews'>,
+  words: Pick<OrderWords, 'money' | 'eachTime'>
+) => {
+  const amount = words.money(order.sellerAmount, order.currency);
+  return order.renews ? words.eachTime(amount) : amount;
+};
 
 /** Everything an order can be found by. */
 export function orderTexts(order: SaleDetail, words: OrderWords): string[] {
@@ -106,6 +119,7 @@ export function orderTexts(order: SaleDetail, words: OrderWords): string[] {
     words.money(order.total, order.currency),
     words.money(order.paid, order.currency),
     words.money(order.sellerAmount, order.currency),
+    order.discount?.code ?? '',
     order.currency,
     day,
     Number.isNaN(when.getTime())
@@ -197,6 +211,9 @@ export function ordersCsv(
       'Amount',
       'Refunded',
       'You get, before Stripe’s fees',
+      // Last, so a sheet made from an older download keeps its columns.
+      'Discount code',
+      'Discount',
     ],
     ...orders.map((order) => [
       order.id,
@@ -213,9 +230,13 @@ export function ordersCsv(
       order.buyer.email ?? '',
       words.standing(order.standing),
       order.currency.toUpperCase(),
-      words.money(order.paid, order.currency),
+      order.renews
+        ? buyerPaid(order, words)
+        : words.money(order.paid, order.currency),
       words.money(order.refunded, order.currency),
-      words.money(order.sellerAmount, order.currency),
+      sellerGets(order, words),
+      order.discount?.code ?? '',
+      order.discount ? words.money(order.discount.off, order.currency) : '',
     ]),
   ]);
 }

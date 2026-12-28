@@ -12,6 +12,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from 'react';
@@ -37,7 +38,7 @@ import { type RefundRace, refundWhatIsLeft } from '@/lib/selling/refund-race';
 import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
 import { ORDER_HELP } from '@/lib/selling/help-places';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
-import { buyerPaid, orderNumber } from '@/lib/selling/orders-view';
+import { buyerPaid, orderNumber, sellerGets } from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { ResendReceipt } from './order-receipt';
@@ -195,7 +196,7 @@ export function OrdersTable({
                           {buyerPaid(row, ORDER_WORDS)}
                         </TableCell>
                         <TableCell label={WORDS.columns.yours} numeric>
-                          {money(row.sellerAmount, row.currency)}
+                          {sellerGets(row, ORDER_WORDS)}
                         </TableCell>
                         <TableCell
                           label={WORDS.columns.status}
@@ -309,6 +310,10 @@ function OrderSheet({
             if (read) setKept(read);
             onRefunded();
           }}
+          onRead={(next) => {
+            const read = readSaleDetail(next);
+            if (read) setKept(read);
+          }}
           onChanged={(next) => {
             const read = readSaleDetail(next);
             if (read) setKept(read);
@@ -326,6 +331,7 @@ function OrderDetail({
   detail,
   message,
   onRefunded,
+  onRead,
   onChanged,
 }: {
   workspaceId: string;
@@ -333,6 +339,8 @@ function OrderDetail({
   detail: SaleDetail;
   message: string | null;
   onRefunded: (sale: SaleView) => void;
+  /** The order read on its own, payments and all. */
+  onRead: (sale: SaleView) => void;
   /** A parcel was made or moved (#401): the order as it now stands. */
   onChanged: (sale: SaleView) => void;
 }) {
@@ -350,6 +358,20 @@ function OrderDetail({
   const [raced, setRaced] = useState<RefundRace | null>(null);
   // The whole press, which may be several refunds in a row.
   const [sending, setSending] = useState(false);
+  // A membership's payments (#346), which the list leaves out: what can go
+  // back is its latest one.
+  const unread = detail.renews && !detail.paymentsRead;
+  const [unreadable, setUnreadable] = useState(false);
+  const ask = useEffectEvent(() =>
+    sales.get(workspaceId, detail.id).catch(() => null)
+  );
+  const took = useEffectEvent((sale: SaleView | null) => {
+    if (sale) onRead(sale);
+    else setUnreadable(true);
+  });
+  useEffect(() => {
+    if (unread && ready) void ask().then((sale) => took(sale));
+  }, [unread, ready]);
   const cur = detail.currency;
   const left = money(detail.refundable, cur);
   // The hook's own word on a race, should the order not read again.
@@ -451,6 +473,17 @@ function OrderDetail({
         <section className={section}>
           <h3 className={head}>{WORDS.sheet.money}</h3>
           <dl className={sums}>
+            {detail.discount ? (
+              <>
+                <dt
+                  className="[overflow-wrap:anywhere]"
+                  data-order-discount={detail.discount.code}
+                >
+                  {WORDS.sheet.discount(detail.discount.code)}
+                </dt>
+                <dd className={sum}>−{money(detail.discount.off, cur)}</dd>
+              </>
+            ) : null}
             <dt>{WORDS.sheet.total}</dt>
             <dd className={sum}>{buyerPaid(detail, ORDER_WORDS)}</dd>
             {/* Before the fee and the seller's part, which are what's left. */}
@@ -461,13 +494,55 @@ function OrderDetail({
               </>
             ) : null}
             <dt>{WORDS.sheet.fee}</dt>
-            <dd className={sum}>{money(detail.appFee, cur)}</dd>
+            <dd className={sum}>
+              {detail.renews
+                ? WORDS.eachTime(money(detail.appFee, cur))
+                : money(detail.appFee, cur)}
+            </dd>
             <dt className="font-semibold">{WORDS.sheet.yours}</dt>
             <dd className={`${sum} font-semibold`}>
-              {money(detail.sellerAmount, cur)}
+              {sellerGets(detail, ORDER_WORDS)}
             </dd>
           </dl>
-          {detail.refunds.length ? (
+          {detail.renews ? (
+            <div data-order-payments className="flex flex-col gap-2">
+              <h4 className="text-app-body border-lv-line m-0 mt-2 border-t pt-3 font-semibold">
+                {WORDS.sheet.member.payments}
+              </h4>
+              {unread ? (
+                <p role="status" className={hint}>
+                  {unreadable
+                    ? WORDS.sheet.member.cantRead
+                    : WORDS.sheet.member.reading}
+                </p>
+              ) : detail.payments.length ? (
+                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                  {detail.payments.toReversed().map((one) => (
+                    <li key={one.id} className="flex justify-between gap-4">
+                      <span>
+                        {one.at ? <LocalTime iso={one.at} /> : null}
+                        {one.kind === 'change' ? (
+                          <span className={`${hint} block`}>
+                            {WORDS.sheet.member.change}
+                          </span>
+                        ) : null}
+                        {one.refunded ? (
+                          <span className={`${hint} block`}>
+                            {WORDS.sheet.member.back(money(one.refunded, cur))}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="tabular-nums">
+                        {money(one.amount, cur)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={hint}>{WORDS.sheet.member.none}</p>
+              )}
+            </div>
+          ) : detail.refunds.length ? (
             <>
               <h4 className="text-app-body border-lv-line m-0 mt-2 border-t pt-3 font-semibold">
                 {WORDS.sheet.refundsMade}
@@ -515,7 +590,9 @@ function OrderDetail({
                 WORDS.sheet.noEmail
               )}
             </dd>
-            <dt className="font-semibold">{WORDS.sheet.paidOn}</dt>
+            <dt className="font-semibold">
+              {detail.renews ? WORDS.sheet.member.joined : WORDS.sheet.paidOn}
+            </dt>
             <dd className="m-0">
               <LocalTime iso={detail.at} />
             </dd>
@@ -537,8 +614,20 @@ function OrderDetail({
                 : WORDS.sheet.racedAll(money(race.refunded, cur))}
             </p>
           ) : null}
-          {detail.refundable <= 0 ? (
-            <p className={hint}>{WORDS.sheet.nothingLeft}</p>
+          {unread ? (
+            <p className={hint}>
+              {unreadable
+                ? WORDS.sheet.member.cantRead
+                : WORDS.sheet.member.reading}
+            </p>
+          ) : detail.refundable <= 0 ? (
+            <p className={hint}>
+              {!detail.renews
+                ? WORDS.sheet.nothingLeft
+                : detail.payments.length
+                  ? WORDS.sheet.member.all
+                  : WORDS.sheet.member.none}
+            </p>
           ) : !sellerMayRefund({ shape: detail.shape } as Pick<
               SaleView,
               'shape'
@@ -564,7 +653,9 @@ function OrderDetail({
             <div className="flex flex-col gap-3" data-order-refund-confirm>
               <p className="m-0">
                 {!detail.ship
-                  ? WORDS.sheet.refundLead(left)
+                  ? detail.renews
+                    ? WORDS.sheet.member.refund(left)
+                    : WORDS.sheet.refundLead(left)
                   : detail.ship.standing === 'to-ship'
                     ? WORDS.sheet.refundUnsent(left)
                     : WORDS.sheet.refundSent(left)}

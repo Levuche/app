@@ -19,6 +19,7 @@ on:
         options:
           - row-counts
           - archive-legal
+          - fill-sellers
       target:
         description: Which database (production runs from main only)
         required: true
