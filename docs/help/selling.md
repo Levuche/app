@@ -289,7 +289,13 @@ they don't in time.
 
 **End** stops someone's membership when the period they paid for ends, or
 right away. Ending it gives no money back: to do that, refund their order in
-**Orders** as well.
+**Orders** as well. When you refund someone's latest payment in full, their
+membership ends by itself.
+
+Members get an email when a free trial starts and before it's charged, when
+their membership renews, changes or ends, and three weeks before a yearly
+one renews. If you delete your page, or it's offline for more than a week,
+memberships stop renewing.
 
 ## Emails to buyers
 

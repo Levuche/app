@@ -135,6 +135,9 @@ the reminders of unpaid checkouts. `0105_cancellations.sql` is for
 `cancellations`, what creators cancelled within 14 days of paying Levuche
 ([SITES.md](SITES.md#cancelling-within-14-days)): Buildbase ids only, and
 kept when the page is removed for good, as a payment's record.
+`0106_memberships.sql` adds what a Membership's sale card showed, and
+`0107_member_notices.sql` is for `member_notices`, what a membership's
+events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385)).
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
 addresses a page holds and its reports:
@@ -184,6 +187,7 @@ addresses a page holds and its reports:
 | `buyer_emails`           | email a creator wrote to buyers (#279): subject, message, seller's name, who it was for (`audience`), where it stands, when it may start                                                                                                                                                                                                 |
 | `buyer_email_recipients` | copy of one: the order, or the sign-up (`person`), that said yes and when, where it stands, tries, and a one-way hash of page and address once sent; its id is the stop link's code; no address or name                                                                                                                                  |
 | `buyer_email_stops`      | buyer who asked a page to stop, by that hash, and when                                                                                                                                                                                                                                                                                   |
+| `member_notices`         | email about a membership, or end to ask Buildbase for (#385): its event or day, the kind, Buildbase's subscription, when, tries and when it was done; no address                                                                                                                                                                         |
 | `checkout_reminders`     | unpaid checkout whose buyer asked for one reminder (#279): the order, when they asked, where it stands, tries, and the same hash once sent; its id is the stop link's code; no address                                                                                                                                                   |
 | `ops_flags`              | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                                                                                                                                                    |
 | `selling_switches`       | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                                                                                                                                                             |
@@ -308,7 +312,9 @@ may read them, and no agent tool does. Purging a deleted site deletes them
 and the delivered files. The daily job deletes answers 180 days after
 delivery or a refund, and the whole row of a checkout nobody paid after 2
 days. `service_mails` (0083) says which email went for which order, and
-nothing else.
+nothing else. `member_notices` (0107) says which email about a membership
+went, or which end is still to be asked for: ids, one word and times. The
+daily job deletes a row after 90 days.
 
 `buyer_emails`, `buyer_email_recipients` and `buyer_email_stops` (0065) hold
 no buyer's address or name: a copy names an order, and the address is read
@@ -341,7 +347,7 @@ Form entries get their own table in a later migration.
 
 The tables that grow with orders (`SELLING_TABLES` in
 `src/lib/selling/db.ts`: `order_origins`, `buyer_consents`, `selling_events`,
-`tip_messages`, `service_orders`, `order_answers`, `service_mails` and the `buyer_email*`
+`tip_messages`, `service_orders`, `order_answers`, `service_mails`, `member_notices` and the `buyer_email*`
 ones and `checkout_reminders` today) may get a database of their own when this one grows large. So
 that the move is small, the two groups are kept apart from now on:
 

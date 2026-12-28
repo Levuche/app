@@ -3020,6 +3020,69 @@ export const MEMBER_WORDS = {
 } as const;
 
 /**
+ * Emails to a member about what they pay (#385), sent for the creator.
+ * Buildbase sends the receipt of the first payment and everything about a
+ * payment that failed; these are the rest. Plain text. Not on a board. The
+ * days before a charge and these words wait for a lawyer's look
+ * (docs/SELLING.md).
+ */
+export const MEMBER_EMAIL_WORDS = {
+  /** When Buildbase gives no name for the page. */
+  someone: 'the page you joined',
+  each: (price: Money, yearly: boolean) =>
+    `${price} a ${yearly ? 'year' : 'month'}`,
+  trial: {
+    subject: (seller: string) => `Your free trial with ${seller} has started`,
+    body: (title: string, day: string, price: string) =>
+      `Your free trial of ${title} has started. It’s free until ${day}. Then it’s ${price}, charged to your card, until you cancel. Cancel before ${day} and you pay nothing.`,
+  },
+  'trial-ends': {
+    subject: (seller: string) => `Your free trial with ${seller} ends soon`,
+    body: (title: string, day: string, price: string) =>
+      `Your free trial of ${title} ends on ${day}. Then it’s ${price}, charged to your card, until you cancel. Cancel before ${day} and you pay nothing.`,
+  },
+  renewed: {
+    subject: (seller: string) => `Your membership with ${seller} renewed`,
+    body: (title: string, day: string) =>
+      `Your membership renewed: ${title}. It’s paid until ${day}.`,
+  },
+  'paid-again': {
+    subject: (seller: string) => `Your payment to ${seller} went through`,
+    body: (title: string, day: string) =>
+      `Your payment went through this time, so you keep your membership: ${title}. It’s paid until ${day}.`,
+  },
+  'year-ends': {
+    subject: (seller: string) => `Your year with ${seller} renews soon`,
+    body: (title: string, day: string, price: string) =>
+      `Your yearly membership renews on ${day}: ${title}. It’s ${price}, charged to your card that day. Cancel before then and you won’t be charged.`,
+  },
+  cancelled: {
+    subject: (seller: string) => `Your membership with ${seller} won’t renew`,
+    body: (title: string, day: string) =>
+      `Your membership won’t renew: ${title}. It ends on ${day}, and you won’t be charged again.`,
+  },
+  kept: {
+    subject: (seller: string) => `Your membership with ${seller} goes on`,
+    body: (title: string, day: string, price: string) =>
+      `Your membership goes on: ${title}. The next payment is on ${day}, at ${price}.`,
+  },
+  ended: {
+    subject: (seller: string) => `Your membership with ${seller} has ended`,
+    body: (title: string) =>
+      `Your membership has ended: ${title}. You won’t be charged again.`,
+  },
+  moved: {
+    subject: (seller: string) => `Your membership with ${seller} changed`,
+    body: (title: string, price: string, day: string) =>
+      `You’re now on ${title}. It’s ${price}, and the next payment is on ${day}.`,
+  },
+  receipt: 'Your receipt:',
+  manage: 'See, change or cancel your membership, signed in with this email:',
+  look: 'See what you’ve bought, signed in with this email:',
+  soldBy: (seller: string) => `Sold by ${seller}. Sent by Levuche for them.`,
+} as const;
+
+/**
  * A page's own affiliate program on the page itself (app#1018), read by
  * anyone before they sign in: only what the program and the fans' terms say.
  */
