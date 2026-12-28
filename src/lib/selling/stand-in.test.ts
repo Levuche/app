@@ -1514,3 +1514,41 @@ test('who sells (#1554): asked only once turned on, checked, kept and stamped on
   assert.equal(calls.includes('Made Up'), false);
   assert.match(calls, /save-seller-details/);
 });
+
+test('the creator’s calendar and meeting links read as Buildbase answers them (#265)', async () => {
+  const { workspaceId } = await shop();
+  const path = `/api/v1/public/workspaces/${workspaceId}/calendar-sync`;
+  fits('workspaces.calendarSync.list', await call('GET', path), 200);
+  // Nothing can be connected until a test says so.
+  const returnUrl = 'http://localhost:3100/back?tab=1';
+  const connect = () =>
+    call('POST', `${path}/google/connect`, { body: { returnUrl } });
+  assert.equal((await connect()).status, 409);
+  await call('POST', '/e2e/calendar-sync', {
+    body: { workspaceId, available: { google: true } },
+  });
+  assert.deepEqual((await connect()).body, {
+    url: `${returnUrl}&calendar_sync=connected`,
+  });
+  await call('PATCH', `${path}/google`, { body: { readBusy: false } });
+  const now = await call('GET', path);
+  fits('workspaces.calendarSync.list', now, 200);
+  const { connections } = now.body as {
+    connections: { readBusy: boolean; writeEvents: boolean }[];
+  };
+  assert.deepEqual(
+    connections.map((one) => [one.readBusy, one.writeEvents]),
+    [[false, true]]
+  );
+
+  const save = (body: unknown) => call('PUT', `${path}/meeting`, { body });
+  const saved = await save({
+    provider: 'link',
+    linkUrl: 'https://meet.example.com/room',
+  });
+  fits('workspaces.calendarSync.meeting.update', saved, 200);
+  const refused = await save({ provider: 'link', linkUrl: null });
+  fits('workspaces.calendarSync.meeting.update', refused, 422);
+  await call('DELETE', `${path}/google`);
+  assert.equal((await call('DELETE', `${path}/google`)).status, 404);
+});

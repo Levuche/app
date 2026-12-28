@@ -57,9 +57,10 @@ details changed, or its new status, such as **On sale**.
 
 **New call** asks for its name, its price and your time zone, then opens the
 rest: how long a call is, the hours you take them, and whether buyers can
-cancel or move one. A price of 0 makes it a free call. Under **What a buyer gets**, add the meeting link, or a
-message with the place. Only people who book see it, and a call can't go on
-sale without one.
+cancel or move one. A price of 0 makes it a free call. Under **What a buyer
+gets**, add the meeting link, or a message with the place. Only people who
+book see it. A call can't go on sale without one, unless you set a link for
+every call in **Bookings**.
 
 Buyers pick from your free times, shown in their own time zone with yours
 beside it, then pay. The time is held for them while they do, and nobody
@@ -243,6 +244,17 @@ moves or is cancelled.
 If a booking took a time that was already full, the screen says so at the
 top. Move it or cancel it. This can happen when someone pays just after
 their held time ran out.
+
+**Links for your calls** says how buyers join. Leave it on each call's own
+link or place, or paste one link that every call uses. Where your page
+offers it, you can also connect Google Calendar, Outlook or Zoom, and each
+call gets a new link of its own. Add a backup link too: buyers get it if a
+new one can't be made. Buyers see the link on their order page.
+
+**Your calendar**, where your page offers it, connects your Google or
+Outlook calendar. Buyers then don't see times when you're busy, and booked
+calls are added to it. You can turn either off, or disconnect it. Buyers
+never see what's in your calendar.
 
 **Add your bookings to your calendar** makes a private address your own
 calendar app can read. Copy it, then add a calendar by address (or URL) in

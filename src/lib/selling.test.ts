@@ -141,6 +141,27 @@ test('what an item gives buyers, as its seller reads it (#357)', async () => {
   await assert.rejects(() => source.contents(newWorkspace(), id));
 });
 
+test('whether every call gets a link from the creator’s own setting (#265)', async () => {
+  const workspaceId = newWorkspace();
+  await helper('/e2e/seller', { workspaceId, state: 'ready' });
+  assert.equal(await source.callLinks(workspaceId), false);
+  const answering = (body: unknown, status = 200) =>
+    buildbaseSelling({
+      serverUrl: 'https://buildbase.example',
+      sessionId: 'made-up-session',
+      fetchFn: async () => Response.json(body, { status }),
+    });
+  const view = {
+    available: { google: false, microsoft: false, zoom: false },
+    connections: [],
+    meeting: { provider: 'link', linkUrl: 'https://meet.example.com/room' },
+  };
+  assert.equal(await answering(view).callLinks(workspaceId), true);
+  // An answer it can't use, or none, is never a yes.
+  await assert.rejects(() => answering({}).callLinks(workspaceId));
+  await assert.rejects(() => answering(view, 503).callLinks(workspaceId));
+});
+
 test('readContents: a variant takes the benefits it names, or all', () => {
   const body = {
     variants: [
