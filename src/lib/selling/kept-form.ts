@@ -14,6 +14,7 @@
  * again leads to the same checkout.
  */
 import { HONEYPOT_FIELD } from './buy.ts';
+import { CODE_APPLY, CODE_SEEN } from './codes.ts';
 import { CARD_FIELD, SERVICE_FORM_BYTES } from './service-buy.ts';
 
 /** On the buy page's address: draw the form as it was left. */
@@ -27,8 +28,17 @@ const PART = 3500;
 /** Long answers take more than one; past this the form isn't kept. */
 export const MOST_PARTS = 4;
 
-/** Never drawn again: the card's yes, a new press, and the bots' field. */
-const LEFT_OUT = new Set([CARD_FIELD, HONEYPOT_FIELD, 'refresh']);
+/**
+ * Never drawn again: the card's yes, a new press, the bots' field, and what
+ * a discount code came to, which is worked out again (#263).
+ */
+const LEFT_OUT = new Set([
+  CARD_FIELD,
+  HONEYPOT_FIELD,
+  'refresh',
+  CODE_APPLY,
+  CODE_SEEN,
+]);
 
 const through = (
   data: Uint8Array<ArrayBuffer>,

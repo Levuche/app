@@ -323,6 +323,12 @@ export const FlagIcon = (p: IconProps) => (
     <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
   </Svg>
 );
+export const TagIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12.6 3.5H5A1.5 1.5 0 0 0 3.5 5v7.6a1.5 1.5 0 0 0 .44 1.06l6.9 6.9a1.5 1.5 0 0 0 2.12 0l7.6-7.6a1.5 1.5 0 0 0 0-2.12l-6.9-6.9a1.5 1.5 0 0 0-1.06-.44Z" />
+    <path d="M8 8h.01" />
+  </Svg>
+);
 export const StoreIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5V20h16V9.5M9 20v-5h6v5" />

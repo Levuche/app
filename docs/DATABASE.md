@@ -135,6 +135,9 @@ the reminders of unpaid checkouts. `0105_cancellations.sql` is for
 `cancellations`, what creators cancelled within 14 days of paying Levuche
 ([SITES.md](SITES.md#cancelling-within-14-days)): Buildbase ids only, and
 kept when the page is removed for good, as a payment's record.
+`0106_discount_codes.sql` is for `sites.codes_until`, until when the page
+has a discount code that works (#263; null for none): the codes themselves
+are Buildbase's ([SELLING.md](SELLING.md#discount-codes-263)).
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
 addresses a page holds and its reports:

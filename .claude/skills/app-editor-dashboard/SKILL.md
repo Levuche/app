@@ -1112,6 +1112,11 @@ condition inside it.
   private calendar address (`setBookingFeed`,
   `sell`, refuses an agent's token). Its menu row shows only once Buildbase
   has the `call` type,
+  Selling > Discount codes (#263, `selling/codes/`): our own screen on
+  Buildbase's codes, since the SDK's hook reads one page and hides why a
+  save was refused. `seeSales` reads it, `sell` changes it, and after each
+  change `keepCodesInStep` tells the buy page whether to ask for a code.
+  Its menu row shows only with `DISCOUNT_CODES` on,
   **team** (#434: "N people" from `memberNames`, the person's role and what
   each role does, `SiteSettingButton tab="users"`: Buildbase's own members
   screen does invite, roles, remove, seats and invitations, themed by the

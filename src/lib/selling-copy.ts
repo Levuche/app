@@ -549,6 +549,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'What your page sells. Open a product to change it, add its files or put it on sale.',
       },
+      codes: {
+        name: 'Discount codes',
+        intro:
+          'Codes buyers type before they pay, for some money off. You choose how much, on what and until when.',
+      },
       orders: {
         name: 'Orders',
         intro:
@@ -618,6 +623,7 @@ export const CREATOR_SELLING_WORDS = {
           'Your sales, latest orders and payouts show here once your page can sell.',
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
+        codes: 'You can make discount codes once your page can sell.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
         requests:
           'Requests show here once your page can sell and a buyer orders a service.',
@@ -655,6 +661,138 @@ export const CREATOR_SELLING_WORDS = {
       setOn:
         'Tax is worked out and added at checkout for every sale. There’s nothing to choose here for now.',
       cantLoad: 'Can’t show your tax choice right now.',
+    },
+    /** Selling > Discount codes (#263). Not on a board. */
+    codes: {
+      cantLoad: 'Can’t show your discount codes right now.',
+      tryAgain: 'Try again',
+      readOnly: 'Only the owner and admins can change discount codes.',
+      first: {
+        title: 'Make your first discount code',
+        body: 'Choose what it takes off, then share it in a post or on your page.',
+        bodyReadOnly:
+          'No discount codes yet. The owner or an admin can make one.',
+      },
+      /** The buy page couldn't be told about a change. */
+      notInStep: {
+        title: 'Your buy pages may not ask for a code yet',
+        body: 'Your codes are saved, but we couldn’t bring your page up to date.',
+      },
+      title: 'Your codes',
+      make: 'New code',
+      standing: {
+        active: 'Active',
+        off: 'Off',
+        scheduled: 'Not started',
+        ended: 'Ended',
+        'used-up': 'Used up',
+      },
+      percent: (percent: string) => `${percent}% off`,
+      amount: (money: string) => `${money} off`,
+      on: {
+        all: 'every product',
+        /** An amount off, where the page's prices are in several currencies. */
+        currency: (currency: string) => `every product priced in ${currency}`,
+        one: (title: string) => title,
+        some: (count: number) =>
+          count === 1 ? '1 product' : `${count} products`,
+      },
+      used: (count: number, most: number | null) =>
+        most !== null
+          ? `used ${count} of ${most} times`
+          : count === 0
+            ? 'not used yet'
+            : count === 1
+              ? 'used once'
+              : `used ${count} times`,
+      once: 'one use for each buyer',
+      dates: {
+        startsAt: { ahead: 'Starts', past: 'Started' },
+        endsAt: { ahead: 'Ends', past: 'Ended' },
+      },
+      more: (code: string) => `More for ${code}`,
+      copy: 'Copy code',
+      copied: 'Code copied',
+      /** A link to a product's buy page with the code already typed in. */
+      copyLink: (title: string) => `Copy link to ${title}`,
+      copiedLink: 'Link copied',
+      copiedLinkDetail: 'The code is already typed in for whoever opens it.',
+      cantCopy: 'Couldn’t copy it. Select the code to copy it.',
+      edit: 'Change',
+      turnOff: 'Turn off',
+      turnOn: 'Turn on',
+      nowOff: 'Code turned off',
+      nowOn: 'Code turned on',
+      remove: 'Delete code',
+      removed: 'Code deleted',
+      removeTitle: (code: string) => `Delete ${code}?`,
+      removeBody:
+        'Nobody can use it any more. Orders made with it stay as they are.',
+      keep: 'Keep it',
+      failed: 'That didn’t save. Please try again.',
+      howTitle: 'How it works',
+      how: [
+        'A buyer types the code on the page where they pay, and sees the new price before they do.',
+        'The money off comes out of what you’d get. Shipping isn’t discounted.',
+        'Codes work on downloads, calls, services and things you ship. They don’t work on tips, free things, pay what you want or a service with a deposit.',
+      ],
+      form: {
+        newTitle: 'New discount code',
+        editTitle: (code: string) => `Change ${code}`,
+        code: 'Code',
+        codeHint: (least: number, most: number) =>
+          `${least} to ${most} letters and numbers, such as SUMMER. You can’t change it later.`,
+        codeProblem: (least: number, most: number) =>
+          `Use ${least} to ${most} letters and numbers. A dash can go between them.`,
+        takenProblem:
+          'You already have this code. Choose another, or change that one.',
+        refusedCode: 'This code can’t be used. Choose another.',
+        kind: 'What it takes off',
+        kinds: { percent: 'A percentage', amount: 'An amount of money' },
+        percent: 'Percent off',
+        percentHint: (least: string, most: string, left: string) =>
+          `From ${least} to ${most}. It works when at least ${left} is left to pay.`,
+        percentProblem: (least: string, most: string) =>
+          `Choose a whole number from ${least} to ${most}.`,
+        amount: (currency: string) => `Amount off (${currency})`,
+        amountHint: (left: string) =>
+          `It works when at least ${left} is left to pay.`,
+        amountProblem: 'Enter an amount in numbers, more than 0.',
+        currency: 'Currency',
+        items: 'What it works on',
+        itemChoices: {
+          all: 'Every product',
+          some: 'Only the products I pick',
+        },
+        itemsPick: 'Products',
+        itemsNone: 'You have no product a code works on yet.',
+        itemsLoading: 'Loading your products…',
+        itemsCantLoad: 'Can’t show your products right now.',
+        itemsProblem: (most: number) => `Pick from 1 to ${most} products.`,
+        untitled: 'A product with no name',
+        /** Picked for a code before, and it can't be used on it now. */
+        itemGone: 'The code doesn’t work on this any more',
+        uses: 'How many times it can be used',
+        usesHint: 'By all buyers together. Leave it empty for no limit.',
+        usesProblem: 'Enter a whole number, 1 or more, or leave it empty.',
+        once: 'Each buyer can use it once',
+        onceHint: 'By the email address they buy with.',
+        onceLaterHint:
+          'By the email address they buy with. Orders already made with it don’t count.',
+        starts: 'Starts',
+        startsHint: 'Leave it empty to start now.',
+        ends: 'Ends',
+        endsHint: 'Leave it empty to keep it going.',
+        endsProblem: 'Choose an end that’s still to come, after the start.',
+        dayProblem: 'Choose a day too, or clear the time.',
+        make: 'Make code',
+        save: 'Save changes',
+        cancel: 'Cancel',
+        failed: 'Your code wasn’t saved. Please try again.',
+        made: (code: string) => `${code} is ready`,
+        madeDetail: 'Share it, or copy a link that has it typed in.',
+        saved: 'Code saved',
+      },
     },
     /** Selling > Affiliates (app#1022): the page's own programs. */
     affiliates: {
@@ -1589,6 +1727,8 @@ export const CREATOR_SELLING_WORDS = {
       paidOn: 'Paid on',
       money: 'Money',
       total: 'Buyer paid',
+      /** A discount code (#263): off the price before the buyer paid. */
+      discount: (code: string) => `Discount code ${code}`,
       fee: 'Levuche’s fee',
       yours: 'You get, before Stripe’s fees',
       refunded: 'Refunded',
@@ -2388,6 +2528,37 @@ export const BUYER_SELLING_WORDS = {
           : `Shipping: ${list}.`,
       policy: 'Shipping and returns policy',
     },
+    /** A discount code (#263). Not on a board. */
+    code: {
+      open: 'Have a discount code?',
+      label: 'Discount code',
+      apply: 'Apply',
+      /** The price at the top once a code counts. */
+      price: (pay: Money, code: string) => `${pay} with ${code}`,
+      off: (code: string, off: Money, pay: Money, before: Money) =>
+        `${code} takes ${off} off. You pay ${pay} instead of ${before}.`,
+      offShipped: (code: string, off: Money, pay: Money, before: Money) =>
+        `${code} takes ${off} off. You pay ${pay} instead of ${before}, plus shipping.`,
+      /** The price moved since the page last said it. */
+      changed:
+        'The price with your code is shown here. Check it, then continue.',
+      /** Nothing is picked yet, so nothing can be worked out. */
+      later: 'Pick what you want above, then press Apply to see the new price.',
+      cantCheck:
+        'We can’t check this code right now. You can still continue: if it works, the new price shows before you pay.',
+      refused: {
+        unknown: 'That code doesn’t work here. Check it, or go on without it.',
+        'not-started': 'That code hasn’t started yet.',
+        ended: 'That code has ended.',
+        'used-up': 'That code is used up.',
+        'used-by-you':
+          'You’ve used that code already. If you left a payment unfinished, you can use it again in about 30 minutes.',
+        'other-product': 'That code is for something else.',
+        'too-much':
+          'That code takes too much off this, so it can’t be used here.',
+        deposit: 'Codes don’t work on something paid with a deposit.',
+      },
+    },
     /** The seller's contact, above Levuche's small print. Not on a board yet. */
     contact: (creator: string) => ({
       before: `Questions? Write to ${creator} at`,
@@ -2493,6 +2664,8 @@ export const BUYER_SELLING_WORDS = {
   /** The order page, themed as the creator. */
   order: {
     number: (order: string) => `Order ${order}`,
+    /** The discount code it was paid with (#263). Not on a board. */
+    code: (code: string, off: Money) => `${code} took ${off} off.`,
     confirming: {
       title: 'Confirming your payment',
       body: 'This takes a few seconds. The page refreshes by itself.',
