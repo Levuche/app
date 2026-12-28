@@ -11,6 +11,11 @@
 // session, and a creator's own session is never read.
 import type { D1Database } from '@cloudflare/workers-types';
 import type { AccessView, AccountView } from '@/components/page-account-view';
+import type {
+  MembershipView,
+  MembersView,
+} from '@/components/page-members-view';
+import type { PageSnapshot } from '../../src/lib/db.ts';
 import {
   ACCESS_PATH,
   accessCookie,
@@ -47,6 +52,14 @@ import {
   readForm,
 } from './buy.ts';
 import type { RateLimit } from './forms.ts';
+import {
+  MEMBERS_PATH,
+  membersArea,
+  type MembersAsk,
+  MEMBERSHIP_PATH,
+  membershipPage,
+  soldHere,
+} from './members.ts';
 
 export interface AccountEnv extends BuyEnv {
   /** "on" where buyers can sign in on creators' pages (#381). */
@@ -74,14 +87,22 @@ export const isAccountPath = (path: string) =>
   path === ACCESS_PATH ||
   path === ACCOUNT_PATH ||
   path === `${ACCOUNT_PATH}/sign-out` ||
+  path === MEMBERS_PATH ||
+  path === MEMBERSHIP_PATH ||
   new RegExp(`^${ACCESS_PATH}/[0-9a-f]{1,1000}$`).test(path);
 
 /** The addresses on a page's host that take a POST. */
 export const isAccountPost = (pathname: string) =>
-  /\/(access(\/[0-9a-f]{1,1000})?|account\/sign-out)$/.test(pathname);
+  /\/(access(\/[0-9a-f]{1,1000})?|account\/(sign-out|membership))$/.test(
+    pathname
+  );
 
 export type AccountAnswer =
-  | { kind: 'page'; status: number; view: AccessView | AccountView }
+  | {
+      kind: 'page';
+      status: number;
+      view: AccessView | AccountView | MembersView | MembershipView;
+    }
   /** On to another step, with the cookie it sets or clears. */
   | { kind: 'go'; location: string; cookie?: string }
   | { kind: 'refused'; status: number }
@@ -146,7 +167,11 @@ async function readBought({ env, key, siteId, base, email }: Asked, at = 1) {
     page: String(at),
     limit: String(BOUGHT_PER_PAGE),
   });
-  return boughtFrom(answer, { workspaceId, orderPath: pathTo(base, 'order') });
+  return boughtFrom(answer, {
+    workspaceId,
+    orderPath: pathTo(base, 'order'),
+    membershipPath: pathTo(base, MEMBERSHIP_PATH),
+  });
 }
 
 /** The page's programs this email shares it through. */
@@ -165,6 +190,9 @@ async function readShares({ env, key, siteId, email }: Asked) {
   return read.some((one) => one === null) ? null : read.flatMap((one) => one!);
 }
 
+/** Signing in from the members area goes back to it. */
+const TO_MEMBERS = `?to=${MEMBERS_PATH}`;
+
 /** A path below the page's address, as its forms and links post to it. */
 const pathTo = (base: string, path: string) =>
   `${new URL(base).pathname.replace(/\/+$/, '')}/${path}`;
@@ -174,7 +202,12 @@ const pathTo = (base: string, path: string) =>
  * and only a few an hour. Runs after the answer was sent, and logs what
  * went wrong without the address.
  */
-async function emailLink(asked: Asked, secret: string, seller: string) {
+async function emailLink(
+  asked: Asked,
+  secret: string,
+  seller: string,
+  members: boolean
+) {
   const { env, key, siteId, base, email } = asked;
   const [bought, shares] = await Promise.all([
     readBought(asked),
@@ -189,7 +222,7 @@ async function emailLink(asked: Asked, secret: string, seller: string) {
     buyerAccessEmail({
       to: email,
       creator: name,
-      link: `${base}/${ACCESS_PATH}/${token}`,
+      link: `${base}/${ACCESS_PATH}/${token}${members ? TO_MEMBERS : ''}`,
     }),
     `buyer-access-${crypto.randomUUID()}`,
     'buyer-access-mail-failed'
@@ -197,8 +230,10 @@ async function emailLink(asked: Asked, secret: string, seller: string) {
 }
 
 /**
- * The answer to `/access`, `/access/<link>`, `/account` and
- * `/account/sign-out` on one page; null where buyers can't sign in.
+ * The answer to `/access`, `/access/<link>`, `/account`,
+ * `/account/membership`, `/account/sign-out` and `/members` on one page;
+ * null where buyers can't sign in, and for `/members` on a page that never
+ * sold a membership.
  */
 export async function serveAccount({
   request,
@@ -210,6 +245,7 @@ export async function serveAccount({
   path,
   name,
   app,
+  sections,
   later,
 }: {
   request: Request;
@@ -226,6 +262,10 @@ export async function serveAccount({
   name: string;
   /** The app's address, where a fan sets up being paid. */
   app: string;
+  /** The page's members-only sections that `opens` lets through. */
+  sections: (
+    opens: (who: string) => boolean
+  ) => Promise<PageSnapshot['blocks']>;
   later: (work: Promise<unknown>) => void;
 }): Promise<AccountAnswer | null> {
   const secret = secretOf(env);
@@ -241,6 +281,7 @@ export async function serveAccount({
   const accessPath = pathTo(base, ACCESS_PATH);
   const accountPath = pathTo(base, ACCOUNT_PATH);
   const cookie = accessCookie(request.headers.get('Cookie'), base);
+  let toMembers = url.searchParams.get('to') === MEMBERS_PATH;
   const access = async (
     state: AccessView['state'],
     more: Partial<AccessView> = {},
@@ -252,6 +293,7 @@ export async function serveAccount({
       view: 'access',
       state,
       action: accessPath,
+      ...(toMembers ? { fields: { to: MEMBERS_PATH } } : {}),
       sharing: affiliates && (await programsOf(env.DB, siteId)).length > 0,
       ...more,
     },
@@ -263,6 +305,54 @@ export async function serveAccount({
       ? said
       : null;
   };
+
+  /** Too many looks from one visitor at what Buildbase has to be asked. */
+  const tooMany = async (limiter: RateLimit | undefined, what: string) =>
+    !!limiter &&
+    !(await limiter.limit({ key: `${what}:${siteId}:${ip}` })).success;
+
+  if (path === MEMBERS_PATH || path === MEMBERSHIP_PATH) {
+    const forMembers = path === MEMBERS_PATH;
+    if (post && forMembers) return { kind: 'refused', status: 405 };
+    const sold = await soldHere(env, siteId);
+    // No membership was ever on sale here: an address like any other.
+    if (!sold.tiers.length) return null;
+    const said = await signedIn();
+    const workspaceId = await workspaceOf(env.DB, siteId);
+    const paths = {
+      home: `${pages}/`,
+      signIn: `${accessPath}${TO_MEMBERS}`,
+      account: accountPath,
+      membership: pathTo(base, MEMBERSHIP_PATH),
+      members: pathTo(base, MEMBERS_PATH),
+    };
+    if (!said && !forMembers) return { kind: 'go', location: accessPath };
+    if (
+      said &&
+      (await tooMany(post ? env.BUY_LIMITER : env.DOWNLOAD_LIMITER, 'members'))
+    )
+      return { kind: 'slow' };
+    const asked: MembersAsk | null =
+      said && workspaceId
+        ? { env, key, siteId, workspaceId, email: said.email, ip }
+        : null;
+    if (forMembers || !asked)
+      return {
+        kind: 'page',
+        ...(await membersArea({ asked, sold, sections, paths })),
+      };
+    const form = post ? await readForm(request, 1024) : null;
+    if (post && !form) return { kind: 'refused', status: 400 };
+    return membershipPage({
+      asked,
+      sold,
+      url,
+      form,
+      // A path, as every link and form there: it goes on to the page's own
+      // domain where it has one.
+      paths: { ...paths, home: pathTo(base, '') },
+    });
+  }
 
   if (path === `${ACCOUNT_PATH}/sign-out`) {
     if (!post) return { kind: 'go', location: accountPath };
@@ -284,12 +374,7 @@ export async function serveAccount({
         location: accessPath,
         ...(cookie ? { cookie: setAccessCookie(null, base) } : {}),
       };
-    if (
-      env.DOWNLOAD_LIMITER &&
-      !(await env.DOWNLOAD_LIMITER.limit({ key: `account:${siteId}:${ip}` }))
-        .success
-    )
-      return { kind: 'slow' };
+    if (await tooMany(env.DOWNLOAD_LIMITER, 'account')) return { kind: 'slow' };
     const at = pageNumber(url);
     const asked = { env, key, siteId, base, email: said.email };
     const [bought, shares] = await Promise.all([
@@ -328,11 +413,13 @@ export async function serveAccount({
         email: said.email,
         continueAction: `${accessPath}/${token}`,
       });
+    toMembers =
+      (await readForm(request, 1024))?.get('to') === MEMBERS_PATH || toMembers;
     if (!(await spendLink(env.DB, secret, siteId, token, said.until)))
       return access('expired', {}, 410);
     return {
       kind: 'go',
-      location: accountPath,
+      location: toMembers ? pathTo(base, MEMBERS_PATH) : accountPath,
       cookie: setAccessCookie(
         await sealAccess(secret, 'cookie', siteId, said.email),
         base
@@ -342,7 +429,11 @@ export async function serveAccount({
 
   if (!post) {
     // Someone signed in goes straight to their purchases.
-    if (await signedIn()) return { kind: 'go', location: accountPath };
+    if (await signedIn())
+      return {
+        kind: 'go',
+        location: toMembers ? pathTo(base, MEMBERS_PATH) : accountPath,
+      };
     return access('form');
   }
   if (
@@ -350,7 +441,9 @@ export async function serveAccount({
     !(await env.ACCESS_LIMITER.limit({ key: `${siteId}:${ip}` })).success
   )
     return { kind: 'slow' };
-  const typed = (await readForm(request, 2048))?.get('email');
+  const form = await readForm(request, 2048);
+  toMembers = form?.get('to') === MEMBERS_PATH;
+  const typed = form?.get('email');
   const email = buyerEmail(typed);
   if (!email)
     return access(
@@ -362,7 +455,7 @@ export async function serveAccount({
       422
     );
   later(
-    emailLink({ env, key, siteId, base, email }, secret, name).catch(
+    emailLink({ env, key, siteId, base, email }, secret, name, toMembers).catch(
       (error: unknown) =>
         console.error(
           'A buyer’s link was not sent',

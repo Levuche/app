@@ -629,6 +629,16 @@ newNonce(token)`; without it the form is only drawn again. A read that says
   `withMembershipDraft` retires it (`membership-draft.ts`), since members
   still pay it. Match a member to a tier by `variant.optionValues.tier`,
   never by the order's first line: that stays as bought after a switch.
+- Members-only sections (`membersOnly`, #383) are taken out in
+  `versionSnapshot` and `drawPreview` (`publicSnapshot`). A new read of
+  `versions.snapshot` for a visitor must go through one of them. Only
+  `accountAnswer` reads `wholeSnapshot`, for `/members`.
+- `/members` and `/account/membership` (`sites/src/members.ts`): access is
+  `givesAccess` on the order's holdings, never the subscription's status,
+  and Buildbase out of reach is `busy`, never "not a member". Changes go by
+  an order of the signed-in email; a buyer's cancel is `at_period_end`.
+- A move's `dueNow` falls by the second, so confirm takes the agreed amount
+  or less, not only the same.
 - ui's table has no `sell` on the section. `blockInfo` in `blocks.ts` adds
   it; read a block's settings there, not from ui, or a save drops the pick.
 

@@ -110,6 +110,12 @@ import { ACCOUNT_PATH } from '../../src/lib/selling/buyer-access.ts';
 import { carryRef, visitRef } from './owner-affiliates.ts';
 import { INDEXNOW_KEY } from './search-engines.ts';
 import {
+  hasMembersOnly,
+  MEMBERS_ONLY,
+  membersSections,
+  publicSnapshot,
+} from '../../src/lib/selling/members-only.ts';
+import {
   type AccountEnv,
   buyerAccountsOn,
   isAccountPath,
@@ -117,6 +123,10 @@ import {
   serveAccount,
 } from './account.ts';
 import type { AccessView, AccountView } from '@/components/page-account-view';
+import type {
+  MembershipView,
+  MembersView,
+} from '@/components/page-members-view';
 import {
   type FanTerms,
   programsShown,
@@ -414,7 +424,7 @@ export interface Renderer {
     look?: PageLook;
     /** The page's name, as its buyers know it. */
     name: string;
-    view: AccessView | AccountView;
+    view: AccessView | AccountView | MembersView | MembershipView;
     /** Where the page's own pages are: its own domain when it has one. */
     pages: string;
     /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
@@ -749,16 +759,26 @@ async function pageLook(
 }
 
 /** A published version's snapshot. */
-export async function versionSnapshot(
-  db: D1Database,
-  siteId: string,
-  number: number
-) {
+async function wholeSnapshot(db: D1Database, siteId: string, number: number) {
   const row = await db
     .prepare('SELECT snapshot FROM versions WHERE site_id = ?1 AND number = ?2')
     .bind(siteId, number)
     .first<{ snapshot: string }>();
   return row ? (JSON.parse(row.snapshot) as SiteSnapshot) : null;
+}
+
+/**
+ * A version as visitors get it: with no members-only section in it (#383),
+ * so nothing drawn, linked, listed or answered from it can show one. The
+ * members area alone reads the whole one (accountAnswer).
+ */
+export async function versionSnapshot(
+  db: D1Database,
+  siteId: string,
+  number: number
+) {
+  const whole = await wholeSnapshot(db, siteId, number);
+  return whole && publicSnapshot(whole);
 }
 
 /** How many versions back a page's sitemap date is looked for. */
@@ -794,7 +814,7 @@ async function datedPages(
   const versions = results.map(({ snapshot, at }) => ({
     at,
     said: new Map(
-      (JSON.parse(snapshot) as SiteSnapshot).pages.map((page) => [
+      publicSnapshot(JSON.parse(snapshot) as SiteSnapshot).pages.map((page) => [
         page.id,
         { page, wording: pageWording(page) },
       ])
@@ -833,6 +853,7 @@ export async function listedSites(
        AND (SELECT count(*) FROM json_each(v.snapshot, '$.pages') p,
          json_each(p.value, '$.blocks') b
          WHERE json_extract(p.value, '$.hidden') = 0
+         AND json_extract(b.value, '$.props.${MEMBERS_ONLY}') IS NULL
          AND EXISTS (SELECT 1 FROM json_tree(b.value, '$.props') t
            WHERE t.type = 'text' AND t.value != '')) >= ${LISTED_SECTIONS}
        AND NOT EXISTS (SELECT 1 FROM site_domains d WHERE d.site_id = s.id
@@ -1150,6 +1171,22 @@ async function accountAnswer(
     path: site.path,
     name,
     app,
+    // Read again, whole, only for a member whose tier opens them.
+    sections: async (opens) => {
+      const whole =
+        liveVersion === null
+          ? null
+          : await wholeSnapshot(env.DB, siteId, liveVersion);
+      if (!whole || !hasMembersOnly(whole)) return [];
+      return membersSections(
+        state.liveReadAt
+          ? await (
+              await import('../../src/lib/live-refresh.ts')
+            ).withLiveReads(env.DB, siteId, whole)
+          : whole,
+        opens
+      );
+    },
     later,
   });
   if (!outcome) return null;
@@ -2615,7 +2652,8 @@ async function drawPreview(
   const found = await previewByCode(env.DB, at.handle, at.code, now);
   if (!found) return missing('none');
   if (found.kind === 'ended') return missing('preview-ended');
-  const snapshot = found.draft;
+  // A preview link is for anyone who has it: no members-only section.
+  const snapshot = publicSnapshot(found.draft);
   const stateLink = how.url.searchParams.has(STATE_QUERY);
   const stateTools =
     stateLink || hasStateCookie(how.cookie)

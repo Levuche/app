@@ -1129,6 +1129,36 @@ members it has.
 The buy page doesn't take a membership yet: it says that the page isn't
 taking orders.
 
+**Sections for members** (#383). A section's `membersOnly` says who sees it:
+`all` members, or a tier's id for that tier and every tier that costs as
+much or more (`src/lib/selling/members-only.ts`). `versionSnapshot` and a
+preview link take such sections out as they read the page, so nothing after
+them can show, link or answer for one: not the page, its head, its sitemap,
+a form's send or a copied look. Only `accountAnswer` reads the whole version,
+for `/members`. An uploaded picture in one keeps its open address
+(`/files/<id>`), and the editor says so.
+
+**The members area**, `/members` (`sites/src/members.ts`), is there once the
+page has had a membership on sale, also while the page is paused. A buyer
+signs in as for `/account`. Buildbase's list of that email's orders from
+this page's workspace gives the membership orders, and each order is read by
+its token. It opens when the order gives `access` to `levuche_members` of
+this workspace now (`givesAccess`), never by the subscription's status: that
+access lasts through a trial, a failed payment's days and a cancelled period
+already paid for, and ends with a refund. A course opens the same way with
+its own resource type. The tier comes from every Put on sale press the page
+kept (`soldTiers`), so a member of a changed or removed tier keeps their
+place. When Buildbase can't be read, the page answers 503 and says to try
+again, never that someone isn't a member.
+
+**A member's own membership**, `/account/membership?order=<id>` (#384):
+cancel at the end of the period, keep it, move to another tier of the same
+period, take back a move that waits, and pay a failed payment. The forms post
+an order's id, looked for among the signed-in email's own orders; the
+subscription is read from that order, never taken from the browser. A move
+shows what is charged today first and goes ahead only at that amount or
+less. Nothing here is kept, indexed or logged with an email.
+
 ## The order page
 
 After paying, Buildbase sends the buyer to `/order` on the page's

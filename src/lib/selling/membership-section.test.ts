@@ -10,7 +10,14 @@ import { joinHref, membershipPlans, planPrice } from './membership-words.ts';
 import { type MembershipTerms, plansOf } from './memberships.ts';
 
 const { PricingTable } = await import('@levuche/ui');
-const { keepAppOwned, savedProps, sellsProduct } = await import('../blocks.ts');
+const {
+  keepAppOwned,
+  readyProps,
+  savedProps,
+  sellsProduct,
+  settingsProblems,
+  takesMembersOnly,
+} = await import('../blocks.ts');
 const { noScriptProblems } = await import('../../test/no-script.ts');
 const { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } =
   await import('../selling-copy.ts');
@@ -85,6 +92,33 @@ test('a save keeps the picked membership, as it does any product', () => {
     title: 'Join us',
     sell: SELL,
   });
+});
+
+test('a section meant for members stays so through a save', () => {
+  const type = 'text-block';
+  const stored = { text: 'Hello', membersOnly: 'all' };
+  assert.deepEqual(savedProps(type, stored), stored);
+  // Everyone again is the setting left out; a value that says nobody knows
+  // whom is refused, never saved as everyone.
+  assert.deepEqual(savedProps(type, { text: 'Hello', membersOnly: null }), {
+    text: 'Hello',
+  });
+  assert.equal(savedProps(type, { text: 'Hello', membersOnly: '' }), null);
+  assert.equal(savedProps(type, { text: 'Hello', membersOnly: {} }), null);
+  // An agent can't set it: who sees a section is the creator's to say.
+  assert.equal(settingsProblems(type, { membersOnly: 'all' }).length, 1);
+  assert.equal(takesMembersOnly(type), true);
+  for (const other of [
+    'creator-header',
+    'form-section',
+    'locked-link',
+    'booking-card',
+    'pricing-table',
+    'pack-row',
+  ])
+    assert.equal(takesMembersOnly(other), false, other);
+  // Nothing drawn gets the setting.
+  assert.deepEqual(readyProps(type, stored).props, { text: 'Hello' });
 });
 
 test('how a membership’s price reads', () => {
