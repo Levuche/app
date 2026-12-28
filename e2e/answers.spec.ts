@@ -110,7 +110,9 @@ test('the owner searches, pages, downloads and deletes answers', async ({
   await expect(main.locator('[data-answer]')).toHaveCount(10);
   await expect(page).toHaveURL(/state=.*page=2/);
   const download = page.waitForEvent('download');
-  await main.getByRole('link', { name: 'Download these as CSV' }).click();
+  await main
+    .getByRole('link', { name: 'Download these as a spreadsheet' })
+    .click();
   const csv = readFileSync(await (await download).path(), 'utf8');
   const lines = csv.replace(/^﻿/, '').trim().split('\r\n');
   expect(lines[0]).toBe('Sent at (UTC),Section,Page,Name,Email,Message');

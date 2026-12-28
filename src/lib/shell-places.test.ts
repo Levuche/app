@@ -66,7 +66,7 @@ test('Reports and pauses is /staff and a report, not the other team screens', ()
 test("the top bar names the screens that aren't a page's", () => {
   assert.equal(screenTitle('/'), 'Your pages');
   assert.equal(screenTitle('/new'), 'Make a page');
-  assert.equal(screenTitle('/agents/requests/4'), 'AI agents');
+  assert.equal(screenTitle('/agents/requests/4'), 'AI assistants');
   assert.equal(screenTitle('/staff/leads/new'), 'Leads');
   assert.equal(screenTitle('/staff'), 'Reports and pauses');
   assert.equal(screenTitle(`/sites/${id}`), '');

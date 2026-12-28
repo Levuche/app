@@ -41,7 +41,11 @@ export const DESIGN_FOLDS = [
     title: 'Every section',
     about: 'One shadow, card, button and badge look',
   },
-  { name: 'custom-style', title: 'Custom style', about: 'Your own CSS' },
+  {
+    name: 'custom-style',
+    title: 'Custom style',
+    about: 'Your own code (advanced)',
+  },
 ] as const;
 
 export type DesignFold = (typeof DESIGN_FOLDS)[number]['name'];

@@ -76,7 +76,7 @@ export async function AppShell({
       ? [
           {
             key: 'agents',
-            label: 'AI agents',
+            label: 'AI assistants',
             href: '/agents',
             icon: <BotIcon />,
           },

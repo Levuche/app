@@ -25,7 +25,7 @@ test('Ask an AI agent walks through the steps and remembers them', async ({
   await openButton(page).click();
   await expect(sheet(page)).toBeVisible();
   await expect(
-    sheet(page).getByRole('heading', { name: 'Ask an AI agent' })
+    sheet(page).getByRole('heading', { name: 'Ask an AI assistant' })
   ).toBeVisible();
   // The first step, open: the server's address to copy.
   await expect(sheet(page).locator('[data-ask-agent-mcp]')).toHaveText(
@@ -52,7 +52,7 @@ test('Ask an AI agent walks through the steps and remembers them', async ({
   await page.reload();
   // The phone's icon button says it in its name, the wider bar in words.
   await expect(openButton(page)).toHaveAccessibleName(
-    /^Ask an AI agent.*2 of 4$/
+    /^Ask an AI assistant.*2 of 4$/
   );
   await openButton(page).click();
   await expect(

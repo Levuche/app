@@ -78,7 +78,7 @@ test('signing in goes back to the page it started from', async ({ page }) => {
   await page.goto('/agents');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'AI agents' })
+    page.getByRole('heading', { level: 1, name: 'AI assistants' })
   ).toBeVisible();
   await expect(page).toHaveURL(/\/agents$/);
 });
@@ -97,10 +97,9 @@ test('a session shows the app and account menu', async ({ page, context }) => {
   ).toBeVisible();
   // The AI agents screen, with agents on in the e2e build: a place in the
   // menu beside the account (app#839).
-  await expect(page.getByRole('link', { name: 'AI agents' })).toHaveAttribute(
-    'href',
-    '/agents'
-  );
+  await expect(
+    page.getByRole('link', { name: 'AI assistants' })
+  ).toHaveAttribute('href', '/agents');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   // Levuche's own Terms and Privacy policy are a tap away in the app (#699).
   for (const [name, path] of [
@@ -124,9 +123,9 @@ test('the AI agents screen keeps what agents may do without asking', async ({
   await context.addCookies([signedIn]);
   await page.goto('/');
   await openMore(page);
-  await page.getByRole('link', { name: 'AI agents' }).click();
+  await page.getByRole('link', { name: 'AI assistants' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'AI agents' })
+    page.getByRole('heading', { level: 1, name: 'AI assistants' })
   ).toBeVisible();
   // Every group asks until the creator chooses; buying always asks.
   const live = page.getByRole('group', { name: 'Your live page' });

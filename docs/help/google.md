@@ -69,7 +69,7 @@ page you add later.
 ## If something goes wrong
 
 - **"That isn't Google's HTML tag."** Choose **HTML tag** in Search Console,
-  not the HTML file or the DNS record, and copy all of it.
+  not one of the other ways it offers, and copy all of it.
 - **Google can't verify the page.** Check that your page is live and that the
   address in Search Console is the one in **Settings**, starting with
   https://. Then choose **Verify** again.

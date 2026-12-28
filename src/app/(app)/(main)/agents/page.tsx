@@ -33,7 +33,7 @@ import { waitingRequests } from '@/lib/waiting-requests';
 import { AgentSettings } from './agent-settings';
 import { ConnectedAgentsButton } from './connected-agents-button';
 
-export const metadata: Metadata = { title: 'AI agents' };
+export const metadata: Metadata = { title: 'AI assistants' };
 export const dynamic = 'force-dynamic';
 
 type Props = {
@@ -57,10 +57,10 @@ export default async function AgentsPage({ searchParams }: Props) {
   if (isGuest(user))
     return (
       <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-6 p-4 md:p-6">
-        <ScreenHeader title="AI agents">
+        <ScreenHeader title="AI assistants">
           <p className="text-lv-text-2 m-0 basis-full md:basis-auto">
-            An agent you connect, like Claude or ChatGPT, can build your page’s
-            draft whenever you ask.
+            An assistant you connect, like Claude or ChatGPT, can build your
+            page’s draft whenever you ask.
           </p>
         </ScreenHeader>
         <GuestFirst words={GUEST_WORDS.agents} href={await guestSaveHref()} />
@@ -115,12 +115,12 @@ export default async function AgentsPage({ searchParams }: Props) {
 
   return (
     <main className="font-app mx-auto flex w-full max-w-180 flex-1 flex-col gap-6 p-4 md:p-6">
-      <ScreenHeader title="AI agents">
+      <ScreenHeader title="AI assistants">
         <div className="flex basis-full flex-col gap-2 md:basis-auto">
           <p className="text-lv-text-2 m-0">
-            An agent you connect, like Claude or ChatGPT, can build your page’s
-            draft whenever you ask. Choose here what it may do beyond the draft
-            without asking you first.
+            An assistant you connect, like Claude or ChatGPT, can build your
+            page’s draft whenever you ask. Choose here what it may do beyond the
+            draft without asking you first.
           </p>
           <ConnectedAgentsButton />
         </div>
@@ -134,13 +134,13 @@ export default async function AgentsPage({ searchParams }: Props) {
 
       <section aria-labelledby="agents-may" className="flex flex-col gap-3">
         <h2 id="agents-may" className="text-app-heading m-0 font-semibold">
-          What agents may do
+          What your assistants may do
         </h2>
         <p className="text-lv-text-2 m-0">
-          With “Ask me each time”, the agent gives you a link to look over what
-          it wants to do, and nothing happens until you confirm it here. Your
-          choice covers every page you can change, including pages you run with
-          other people.
+          With “Ask me each time”, the assistant gives you a link to look over
+          what it wants to do, and nothing happens until you confirm it here.
+          Your choice covers every page you can change, including pages you run
+          with other people.
         </p>
         <AgentSettings
           settings={{
@@ -151,19 +151,19 @@ export default async function AgentsPage({ searchParams }: Props) {
           }}
         />
         <p data-agent-selling-always className="text-lv-text-2 m-0">
-          {GROUP_TEXT.selling.name}: an agent always asks first.{' '}
+          {GROUP_TEXT.selling.name}: an assistant always asks first.{' '}
           {GROUP_TEXT.selling.covers}
         </p>
       </section>
 
       <section aria-labelledby="agents-recent" className="flex flex-col gap-3">
         <h2 id="agents-recent" className="text-app-heading m-0 font-semibold">
-          What agents asked for
+          What your assistants asked for
         </h2>
         {recent.length === 0 ? (
           <p data-agent-requests-empty className="text-lv-text-2 m-0">
-            Nothing yet. When an agent asks to do something beyond your draft,
-            it shows here.
+            Nothing yet. When an assistant asks to do something beyond your
+            draft, it shows here.
           </p>
         ) : (
           <>
@@ -171,13 +171,19 @@ export default async function AgentsPage({ searchParams }: Props) {
               query={{ ...query, state }}
               base={BASE}
               search={{
-                label: 'Search what agents asked for',
+                label: 'Search what your assistants asked for',
                 placeholder: 'Search requests',
               }}
               filters={{ label: 'Show requests', items: filters }}
             />
-            <Table label="What agents asked for" stack data-agent-requests>
-              <TableCaption>What agents asked for, newest first</TableCaption>
+            <Table
+              label="What your assistants asked for"
+              stack
+              data-agent-requests
+            >
+              <TableCaption>
+                What your assistants asked for, newest first
+              </TableCaption>
               <TableHeader>
                 <TableRow>
                   <TableHead>Request</TableHead>

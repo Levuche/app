@@ -39,6 +39,26 @@
   ],
   "allow": [
     {
+      "path": "docs/help/own-domain.md",
+      "words": ["TXT", "CNAME", "TTL", "DNS"],
+      "why": "What these are called at the company people bought their domain from. The guide says what each one does."
+    },
+    {
+      "path": "docs/help/ai-agents.md",
+      "words": ["MCP", "agents"],
+      "why": "The names of a menu in some AI apps and of a list on the screen where they're disconnected."
+    },
+    {
+      "path": "docs/help/brand.md",
+      "words": ["CSS"],
+      "why": "Someone who writes it has to know which code it is."
+    },
+    {
+      "path": "docs/help/editing.md",
+      "words": ["RSS"],
+      "why": "What the link is called where people upload their podcast."
+    },
+    {
       "path": "src/lib/size-steps.ts",
       "words": ["Medium"],
       "why": "Here Medium is a size."

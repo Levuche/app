@@ -92,11 +92,11 @@ test('away from a page, Save my page keeps the newest page, and what waits for a
 
   // AI agents (#1264): the reason and the way on, with no choices to make.
   await expect(first).toContainText(
-    'Save your page first, then connect an agent.'
+    'Save your page first, then connect an AI assistant.'
   );
   await expect(first.getByRole('link')).toHaveAttribute('href', save);
   await expect(
-    page.getByRole('heading', { name: 'What agents may do' })
+    page.getByRole('heading', { name: 'What your assistants may do' })
   ).toHaveCount(0);
   await expectNoA11yViolations(page);
 
@@ -104,7 +104,7 @@ test('away from a page, Save my page keeps the newest page, and what waits for a
   await page.goto(`/sites/${id}/edit`);
   await page.locator('[data-ask-agent-open]:visible').click();
   await expect(page.locator('dialog#ask-agent')).toContainText(
-    'Save your page first, then connect an agent.'
+    'Save your page first, then connect an AI assistant.'
   );
   await expect(page.locator('[data-ask-agent-mcp]')).toHaveCount(0);
 

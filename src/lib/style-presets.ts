@@ -114,7 +114,7 @@ export function followPreset(
 /** What's wrong with a preset's name, or null when it's fine. */
 export function presetNameProblem(name: unknown): string | null {
   if (typeof name !== 'string' || !name.trim())
-    return 'Give the preset a name.';
+    return 'Give the saved look a name.';
   if (name.trim().length > MAX_PRESET_NAME)
     return `Keep the name under ${MAX_PRESET_NAME + 1} characters.`;
   return null;

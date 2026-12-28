@@ -308,7 +308,7 @@ test('with "allow" a policy is published, put on the live page and taken off', a
     assert.equal((await live(PAID)).liveVersion, before);
     assert.equal(
       (await policy(PAID))!.history[0].note,
-      'First terms (by an AI agent)'
+      'First terms (by an AI assistant)'
     );
     await fails(
       'publish_policy',

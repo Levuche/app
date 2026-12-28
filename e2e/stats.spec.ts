@@ -502,7 +502,9 @@ test('days are in the creator’s own time zone, and the page says which (#689)'
   // The other ranges keep the zone; 12 months say they are in UTC.
   await page.locator('[data-range="365"]').click();
   await expect(page).toHaveURL(/range=365&tz=Pacific/);
-  await expect(page.locator('[data-stats-zone]')).toContainText('in UTC here');
+  await expect(page.locator('[data-stats-zone]')).toContainText(
+    'London’s winter time'
+  );
   await expect(page.locator('[data-stats-zone-switch]')).toHaveCount(0);
   await context.close();
 });

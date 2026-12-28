@@ -208,7 +208,7 @@ export default async function StartSellingPage({
         </div>
         <WaitingRequests
           id="selling-requests"
-          title="What your AI agent asked"
+          title="What your AI assistant asked"
           items={await selling()}
         />
       </Frame>
@@ -471,7 +471,7 @@ export default async function StartSellingPage({
       <div className="max-w-2xl empty:hidden">
         <WaitingRequests
           id="selling-requests"
-          title="Next: an AI agent asks"
+          title="Next: an AI assistant asks"
           items={asks}
         />
       </div>

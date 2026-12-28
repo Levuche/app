@@ -50,9 +50,12 @@ test('the screen says which time zone its days are in (#689)', () => {
     daysIn('America/New_York', 30),
     'Days are in your time zone, America/New York.'
   );
-  assert.equal(daysIn('UTC', 90), 'Days are in UTC.');
+  assert.equal(daysIn('UTC', 90), 'Days here follow London’s winter time.');
   // 12 months are UTC whoever looks.
-  assert.match(daysIn('UTC', 365), /^Days are in UTC here/);
+  assert.match(
+    daysIn('UTC', 365),
+    /^Days here follow London’s winter time, because/
+  );
 });
 
 test('zones with the same clock count as one (#689)', () => {

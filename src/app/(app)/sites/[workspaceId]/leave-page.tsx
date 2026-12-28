@@ -78,9 +78,9 @@ export function LeavePage({
       </button>
       <Sheet ref={sheet} id="leave-page" title={`Leave ${name}?`}>
         <p className="m-0">
-          You can no longer open it in Levuche, and any AI agent you connected
-          loses it too. Nothing on the page changes. An admin can invite you
-          again.
+          You can no longer open it in Levuche, and any AI assistant you
+          connected loses it too. Nothing on the page changes. An admin can
+          invite you again.
         </p>
         <p
           role="alert"

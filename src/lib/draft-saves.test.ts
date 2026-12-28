@@ -54,7 +54,7 @@ test('a refused save names who changed the part, and how', () => {
   );
   assert.match(
     changedMeanwhile(part, save('sam', 3, 'agent'), who, NOW),
-    /^Sam’s AI agent changed this section 3 minutes ago,/
+    /^Sam’s AI assistant changed this section 3 minutes ago,/
   );
   assert.match(
     changedMeanwhile(part, save('me', 0), who, NOW),
@@ -62,7 +62,7 @@ test('a refused save names who changed the part, and how', () => {
   );
   assert.match(
     changedMeanwhile(part, save('me', 2, 'agent'), who, NOW),
-    /^Your AI agent changed this section 2 minutes ago,/
+    /^Your AI assistant changed this section 2 minutes ago,/
   );
   assert.match(
     changedMeanwhile(part, save('gone', 2), who, NOW),

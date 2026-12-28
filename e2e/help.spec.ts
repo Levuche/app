@@ -33,7 +33,7 @@ const GUIDES = [
   'Sharing a preview link',
   'Versions of your page',
   // Built with NEXT_PUBLIC_AGENTS=on, as e2e.env and the previews are.
-  'AI agents',
+  'AI assistants',
 ];
 
 const guideList = (page: Page) => page.locator('[data-help-guides] > li');

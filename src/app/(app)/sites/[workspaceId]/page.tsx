@@ -342,7 +342,7 @@ export default async function SitePage({ params, searchParams }: Props) {
           title={
             agentToConfirm
               ? waitingCountWords(agentToConfirm)
-              : 'What your AI agent asked'
+              : 'What your AI assistant asked'
           }
           items={agentAsks}
         />

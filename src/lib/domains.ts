@@ -199,7 +199,7 @@ export function statusWords(status: string) {
     case 'pending_deployment':
       return 'Waiting';
     case 'moved':
-      return 'The record no longer points here';
+      return 'The setting no longer leads here';
     case 'blocked':
     case 'deleted':
       return 'Stopped';

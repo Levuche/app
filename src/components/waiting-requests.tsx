@@ -18,7 +18,7 @@ const link =
  */
 export function WaitingRequests({
   items,
-  title = 'An AI agent asks',
+  title = 'An AI assistant asks',
   id,
 }: {
   items: readonly WaitingItem[];
@@ -93,7 +93,8 @@ export function WaitingNote({ item }: { item: WaitingItem }) {
       className="bg-lv-accent-soft text-lv-on-accent-soft text-app-small rounded-app-md m-0 flex flex-col gap-1 px-3 py-2"
     >
       <span className="break-words">
-        <span className="font-semibold">An AI agent asks:</span> {item.summary}
+        <span className="font-semibold">An AI assistant asks:</span>{' '}
+        {item.summary}
       </span>
       <span>
         {item.words} ·{' '}

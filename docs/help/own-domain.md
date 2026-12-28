@@ -6,10 +6,11 @@ visitors to your domain, so links and QR codes you already shared don't
 break. Your page, its sections, stats and short links stay the same.
 
 An own domain is a yearly extra for one page. You pay once a year, and we
-set up HTTPS for you. You need two things:
+make the address secure for you. You need two things:
 
 - a page you've [bought](publishing.md#buy-your-page), so it can go live;
-- a domain from any registrar, such as Namecheap, GoDaddy or Cloudflare.
+- a domain of your own. You can buy one from a company such as Namecheap,
+  GoDaddy or Cloudflare.
 
 Only the page's owner and admins can add or connect a domain.
 
@@ -33,28 +34,28 @@ The checkout page shows the year's price before you pay.
 
 ![The Domain box with www.yourname.com typed in and the Add domain button, marked 2](pictures/domain-type.png)
 
-2. Two records appear. Add both where your domain's DNS is managed, which
-   is often your registrar:
-   - a **TXT** record, which proves the domain is yours. Its value starts
-     with `levuche-verify=`, then a code made for your page;
-   - a **CNAME** record pointing to domains.levuche.page, which sends
-     visitors to your page.
+2. Two settings appear. Add both at the company you bought your domain
+   from, on the page it calls **DNS**:
+   - the first, which that company calls **TXT**, proves the domain is yours.
+     Its value starts with `levuche-verify=`, then a code made for your page;
+   - the second, which it calls **CNAME**, sends visitors to your page. Its
+     value is domains.levuche.page.
 
-   Copy each value with its copy button. If your DNS host adds your domain
-   to the name by itself, type only the first part: `_levuche.www` and
-   `www` for www.yourname.com. Leave TTL on Auto.
+   Copy each value with its copy button. If the company adds your domain to
+   the name by itself, type only the first part: `_levuche.www` and `www`
+   for www.yourname.com. If it asks for a **TTL**, leave it on Auto.
 
-![The TXT and CNAME records for www.yourname.com, each with a copy button, marked 3, above the three checks and Check again](pictures/domain-records.png)
+![The two settings for www.yourname.com, each with a copy button, marked 3, above the three checks and Check again](pictures/domain-records.png)
 
 3. Choose **Check again**. There are three checks, and each turns to
    **Done** once it's seen:
-   - **You own the domain (TXT)**: we found the TXT record.
-   - **It points to Levuche (CNAME)**: the CNAME record sends visitors here.
-   - **HTTPS**: your domain has its certificate, so browsers show it as
-     secure.
+   - **You own the domain**: we found the first setting.
+   - **It opens your page**: the second setting sends visitors here.
+   - **It's secure, with the padlock**: browsers show the padlock beside your
+     address.
 
-The TXT record usually shows within minutes. HTTPS can take a few
-minutes, and up to a day at some registrars. We keep checking for you for
+The first check usually turns to Done within minutes. The padlock can take a
+few minutes, and up to a day with some companies. We keep checking for you for
 the first three days, so you can close the page and come back.
 
 Once all three checks are done, your domain is your page's main address:
@@ -72,9 +73,8 @@ what people search to find you:
 1. In [Google Search Console](https://search.google.com/search-console),
    choose **Add property**, then **Domain**, and type yourname.com. This
    covers www and every other address on your domain.
-2. Google shows a TXT record. Add it where your domain's DNS is managed,
-   beside the ones for Levuche, then choose **Verify**. Leave the record
-   there afterwards.
+2. Google shows a setting to add, called **TXT**. Add it in the same place as
+   the ones for Levuche, then choose **Verify**. Leave it there afterwards.
 3. Open **Sitemaps** and add your page's list,
    `https://www.yourname.com/sitemap.xml`, with your own domain in it.
 
@@ -84,33 +84,31 @@ down while it does. A domain of your own doesn't put you higher by itself. It
 gives your page an address in your name that stays yours.
 [Get your page on Google](google.md) covers what helps a page be found.
 
-## Where to add the records
+## Where to add the settings
 
-Your records go where your domain's DNS is managed. These are the usual
+They go at the company you bought your domain from. These are the usual
 places. If a menu has moved, look for **DNS**.
 
 - **Cloudflare**: open your domain, then **DNS**, and choose **Add record**.
-  Set the CNAME's proxy to **DNS only**, so it isn't proxied.
+  For the second setting, choose **DNS only** under **Proxy status**.
 - **GoDaddy**: open your domain in your Domain Portfolio, choose the **DNS**
   tab, then **Add New Record**.
 - **Namecheap**: choose **Domain List**, then **Manage** beside your domain.
   Open **Advanced DNS** and choose **Add New Record**.
 - **Porkbun**: in **Domain Management**, choose **DNS** under your domain, then
   **Add Record**.
-- **Squarespace**: open your domain, then **DNS**, and add a record there.
+- **Squarespace**: open your domain, then **DNS**, and add them there.
 
-If there's already a record named `www`, such as a parking page, remove it
-first. Two records with the same name get in each other's way.
+If there's already one named `www`, such as a parking page, remove it
+first. Two with the same name get in each other's way.
 
-## A bare domain (yourname.com)
+## An address without www (yourname.com)
 
-Most registrars can't put a CNAME on a bare domain such as yourname.com.
-Use www.yourname.com instead, and set your registrar to forward
-yourname.com to it. Look for **Forwarding** or **Redirect** in your
-registrar's settings for the domain, send yourname.com to
-https://www.yourname.com, and pick a permanent (301) redirect if it asks. If
-your DNS host supports CNAME flattening, ALIAS or
-ANAME records (Cloudflare does), a bare domain works too.
+Many companies can't connect an address without www, such as yourname.com.
+Use www.yourname.com instead, and have yourname.com forward to it. In your
+domain's settings, look for **Forwarding** or **Redirect**, send yourname.com
+to https://www.yourname.com, and pick **permanent** (301) if it asks. A few
+companies, such as Cloudflare, can connect yourname.com itself.
 
 ## Renew
 
@@ -142,13 +140,13 @@ under **Payment**, within 14 days of paying, as the
 
 ## If something goes wrong
 
-- **The TXT check stays on Waiting.** Check the record's name is exactly
-  the one shown. Some registrars add your domain on their own, so type only
-  the part before it (for www.yourname.com, `_levuche.www`). DNS can take
-  up to an hour to show.
-- **HTTPS stays on Waiting.** The CNAME must point to domains.levuche.page
-  and must not be proxied by another service. If the page shows what
-  Cloudflare says, it names the problem.
+- **You own the domain stays on Waiting.** Check that the first setting's name
+  is exactly the one shown. Some companies add your domain on their own, so
+  type only the part before it (for www.yourname.com, `_levuche.www`). It can
+  take up to an hour to show.
+- **The padlock stays on Waiting.** The second setting's value must be
+  domains.levuche.page, with nothing else in between, such as Cloudflare's
+  proxy. If the page shows what Cloudflare says, it names the problem.
 - **"Already connected to another Levuche page".** Remove it from the
   other page first, then add it here.
 - **"Own domains aren't open on this address yet."** You see this in a
@@ -159,8 +157,8 @@ under **Payment**, within 14 days of paying, as the
 
 ## Who can do what
 
-| Action                               | Owner | Admin | Editor | Viewer |
-| ------------------------------------ | :---: | :---: | :----: | :----: |
-| Add or renew your own domain         |  Yes  |  Yes  |   No   |   No   |
-| Connect, check or remove the domain  |  Yes  |  Yes  |   No   |   No   |
-| See the domain, its records and year |  Yes  |  Yes  |  Yes   |  Yes   |
+| Action                                | Owner | Admin | Editor | Viewer |
+| ------------------------------------- | :---: | :---: | :----: | :----: |
+| Add or renew your own domain          |  Yes  |  Yes  |   No   |   No   |
+| Connect, check or remove the domain   |  Yes  |  Yes  |   No   |   No   |
+| See the domain, its settings and year |  Yes  |  Yes  |  Yes   |  Yes   |

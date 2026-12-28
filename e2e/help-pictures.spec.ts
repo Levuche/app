@@ -235,7 +235,7 @@ test('a picture of each main screen, for the guides', async ({
 
   await page.goto('/agents');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'AI agents' })
+    page.getByRole('heading', { level: 1, name: 'AI assistants' })
   ).toBeVisible();
   await picture(page, 'ai-agents-screen');
 

@@ -249,7 +249,7 @@ test('with "allow" it happens at once, once, and is kept as the record', async (
     const versions = await siteStore(db, { workspaceId: PAID }).versions(
       (await live(PAID)).id
     );
-    assert.equal(versions[0].note, 'Spring (by an AI agent)');
+    assert.equal(versions[0].note, 'Spring (by an AI assistant)');
     // The same key answers with what happened; nothing runs again.
     const again = await call('publish_draft', {
       site_id: PAID,

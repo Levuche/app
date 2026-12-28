@@ -81,7 +81,7 @@ export function StylePresetBar({
   if (readOnly)
     return following ? (
       <p data-style-preset className="text-app-small text-lv-text-2 m-0">
-        Follows the style preset <strong>{following.name}</strong>.
+        Follows the saved look <strong>{following.name}</strong>.
       </p>
     ) : null;
 
@@ -119,7 +119,7 @@ export function StylePresetBar({
           htmlFor={`${id}-pick`}
           className="font-semibold"
         >
-          Style preset
+          Saved look
         </label>
         <select
           id={`${id}-pick`}
@@ -143,7 +143,7 @@ export function StylePresetBar({
         <p id={`${id}-help`} className="text-app-small text-lv-text-2 m-0">
           {following
             ? others > 0
-              ? `${others === 1 ? '1 more section on this page follows' : `${others} more sections on this page follow`} it. A change to the preset changes ${others === 1 ? 'it' : 'them'} too.`
+              ? `${others === 1 ? '1 more section on this page follows' : `${others} more sections on this page follow`} it. A change to the saved look changes ${others === 1 ? 'it' : 'them'} too.`
               : 'No other section follows it yet.'
             : presets.length
               ? 'Pick one to give this section the same look as others.'
@@ -168,7 +168,7 @@ export function StylePresetBar({
                   className={buttonClasses('quiet', 'px-3')}
                   onClick={() => onReset(one.name)}
                 >
-                  Use the preset’s
+                  Use the saved look’s
                   <span className="sr-only"> {one.label}</span>
                 </button>
               </li>
@@ -189,7 +189,7 @@ export function StylePresetBar({
               })
             }
           >
-            Update the preset
+            Update the saved look
           </button>
         </div>
       ) : null}
@@ -197,7 +197,7 @@ export function StylePresetBar({
       {mode === 'save' || mode === 'rename' ? (
         <form className="flex flex-col gap-2" onSubmit={submitName}>
           <label htmlFor={`${id}-name`} className="font-semibold">
-            {mode === 'save' ? 'Name the preset' : 'New name'}
+            {mode === 'save' ? 'Name this look' : 'New name'}
           </label>
           <input
             id={`${id}-name`}
@@ -212,7 +212,7 @@ export function StylePresetBar({
           />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={buttonClasses()} disabled={busy}>
-              {mode === 'save' ? 'Save preset' : 'Rename'}
+              {mode === 'save' ? 'Save this look' : 'Rename'}
             </button>
             <button
               type="button"
@@ -245,7 +245,8 @@ export function StylePresetBar({
                 ))}
               </select>
               <p className="text-app-small text-lv-text-2 m-0">
-                It becomes that page’s own preset. Nothing on this page changes.
+                It becomes that page’s own saved look. Nothing on this page
+                changes.
               </p>
             </>
           ) : targets ? (
@@ -310,7 +311,7 @@ export function StylePresetBar({
                 })
               }
             >
-              Delete preset
+              Delete saved look
             </button>
             <button
               type="button"
@@ -345,7 +346,7 @@ export function StylePresetBar({
             className={buttonClasses('quiet', 'px-3')}
             onClick={() => open('save')}
           >
-            Save as a new preset
+            Save this look to use again
           </button>
           {following ? (
             <>

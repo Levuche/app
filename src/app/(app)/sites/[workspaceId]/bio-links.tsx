@@ -48,15 +48,19 @@ function Row({ id, name, href, qr }: ShownBioLink) {
 const TAGS = [
   {
     name: 'source',
-    label: 'Source',
-    hint: 'Where you put it, such as podcast',
+    label: 'Where you share it',
+    hint: 'Such as podcast',
   },
   {
     name: 'medium',
-    label: 'Medium',
-    hint: 'What kind of place, such as audio',
+    label: 'What kind of place',
+    hint: 'Such as audio',
   },
-  { name: 'campaign', label: 'Campaign', hint: 'Optional, such as spring' },
+  {
+    name: 'campaign',
+    label: 'What it’s for',
+    hint: 'Optional, such as spring',
+  },
 ] as const;
 
 /**

@@ -56,7 +56,7 @@ export function outcome(
   if (done === 'preview-on') return 'Your preview link is ready to send.';
   if (done === 'preview-off') return 'Your preview link has ended.';
   if (done === 'agent-changed')
-    return 'An AI agent changed your draft after you opened this page, so nothing was published. Look over its changes below, then publish.';
+    return 'An AI assistant changed your draft after you opened this page, so nothing was published. Look over its changes below, then publish.';
   // The selling checks (#192) held the publish back.
   const selling = sellingRefusalWords(done);
   if (selling) return selling;

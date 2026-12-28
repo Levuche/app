@@ -27,10 +27,10 @@ export const FONT_START_WORDS = {
 export const FONT_REFUSED_WORDS: Record<FontUploadReason, string> = {
   expired: 'This upload took too long. Try again.',
   'too-big': 'This font is bigger than it said it would be. Try again.',
-  'needs-woff2': `This font is too big to use as it is. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a WOFF2 file.`,
+  'needs-woff2': `This font is too big to use as it is. Use one under ${megabytes(MAX_FONT_BYTES)}, such as a web version of the same font.`,
   'too-big-to-keep': `Even made smaller, this font is over ${megabytes(MAX_FONT_BYTES)}. Try a file with fewer weights or letters in it.`,
   'wrong-type':
-    'This file isn’t a font that can be used. Use a WOFF2, WOFF, TTF or OTF file.',
+    'That isn’t a font file we can use. Try the file you downloaded with your font.',
   broken:
     'This font file is damaged and can’t be read. Try another copy of it.',
   restricted:

@@ -28,7 +28,7 @@ many of your first steps are done. **See your steps** opens the full list on
   shows), **Style** (its colours, size, corners, how it lines up and its
   shadow) and **More** (words for screen readers, how links open,
   **Hide on** to hide it on some screens, and **Custom style (advanced)**
-  for your own CSS on that section: see [Your brand](brand.md#custom-style)). The tabs stay at the top while
+  for your own code on that section: see [Your brand](brand.md#custom-style)). The tabs stay at the top while
   you scroll a long one.
 - Choices show every option at once: tap one, or **Auto** to leave it to
   the section. A colour has a swatch: tap it for your page's own colours,
@@ -108,24 +108,24 @@ pick a look, light or dark, colours, a background, a font and a layout, and the 
 
 ## Use the same look on several sections
 
-Built a card look you like? Save it as a **style preset** and give other
+Built a card look you like? Save it as a **saved look** and give other
 sections of the same kind the same look in one pick.
 
 1. Open the section and choose **Style**.
-2. Under **Style preset**, choose **Save as a new preset** and name it.
+2. Under **Saved look**, choose **Save this look to use again** and name it.
 3. Open another section of the same kind, choose **Style**, and pick the
-   preset under **Style preset**. Its words and links stay; its look
-   becomes the preset's.
+   look under **Saved look**. Its words and links stay, and it takes the
+   saved look.
 
 Change a setting on one section and it's listed under **Changed on this
-section**: choose **Use the preset's** to go back, or **Update the preset**
-to change the preset and every section that follows it. A
-section's own changes stay when the preset changes.
+section**: choose **Use the saved look's** to go back, or **Update the
+saved look** to change it and every section that follows it. A
+section's own changes stay when the saved look changes.
 
-Presets belong to this page. **Copy to another page** gives another page
-you edit its own copy. **Delete** takes the preset away; the sections keep
+Saved looks belong to this page. **Copy to another page** gives another page
+you edit its own copy. **Delete** takes the saved look away; the sections keep
 the look they have. Anyone on your team who can edit the page can do this;
-viewers see which preset a section follows.
+viewers see which saved look a section follows.
 
 ## Lay out the items inside a section
 
@@ -372,11 +372,12 @@ section's button, and publish.
 
 - **Latest videos**: a YouTube channel's newest videos. Paste the
   channel's link, such as `https://www.youtube.com/@name`.
-- **Latest posts**: a blog's newest posts. Paste the blog's link, or its
-  feed's (RSS or Atom).
+- **Latest posts**: a blog's newest posts. Paste the blog's link. If that
+  doesn't work, try it with /feed on the end.
 - **Podcast episodes**: a podcast's newest episodes, each with a player.
-  Paste the show's RSS feed link. Your podcast host has it, often under
-  settings or distribution. An Apple Podcasts or Spotify page isn't a feed.
+  Paste your podcast's link from where you upload your episodes. It's often
+  under settings or distribution, and may be called the RSS feed. A link to
+  Apple Podcasts or Spotify doesn't work here.
 - **Repository**: one public GitHub repository, with its stars, forks and
   language.
 - **Repositories**: a GitHub profile's own repositories with the most
@@ -533,7 +534,7 @@ Three sections in **Contact** take what visitors type on your live page:
 What visitors send shows on your page's **Answers** tab, and the page's
 owner and admins get each one by email. A newsletter sign-up shows as
 **Newsletter sign-up** with the visitor's email: download your answers as
-a CSV and import it into your newsletter tool ([Answers](answers.md)). The
+a spreadsheet and import it into your newsletter tool ([Answers](answers.md)). The
 preview shows each form as visitors will see it, on every screen, but it
 doesn't send: press send there and it says forms send only on your live
 page. Try them on your live page. Write a Privacy policy that says

@@ -31,9 +31,9 @@ import type { EditResult } from './actions';
 
 const EDIT = { workspace: fromFirst, refused: (error: string) => ({ error }) };
 const GONE = 'This section is gone. Reload to see the latest.';
-const NO_PRESET = 'That preset is gone. Reload to see the latest.';
-const FULL = `A page holds up to ${MAX_STYLE_PRESETS} presets. Delete one you don’t use first.`;
-const TAKEN = 'Another preset has that name. Pick another.';
+const NO_PRESET = 'That saved look is gone. Reload to see the latest.';
+const FULL = `A page holds up to ${MAX_STYLE_PRESETS} saved looks. Delete one you don’t use first.`;
+const TAKEN = 'Another saved look has that name. Pick another.';
 
 const stores = async (workspaceId: string) => {
   const db = await database();
@@ -108,7 +108,7 @@ export const pickPreset = siteAction(
     if (!preset || preset.siteId !== access.site.id)
       return { error: NO_PRESET };
     if (preset.type !== section.type)
-      return { error: 'That preset is for another kind of section.' };
+      return { error: 'That saved look is for another kind of section.' };
     const props = withPreset(section.type, section.props, preset.props);
     const typed = savedProps(section.type, props);
     if (!typed) return { error: saveProblem(section.type, props) };
@@ -247,7 +247,9 @@ export const copyPreset = siteAction(
       String(toWorkspaceId)
     );
     if (!to.ok || !to.can(SITE_EDIT))
-      return { error: 'You can only copy a preset to a page you can edit.' };
+      return {
+        error: 'You can only copy a saved look to a page you can edit.',
+      };
     const target = to.site;
     const there = await stores(target.workspaceId);
     const taken = new Set(
@@ -264,7 +266,7 @@ export const copyPreset = siteAction(
     );
     if (made === 'full') return { error: FULL };
     if (!made || made === 'taken')
-      return { error: 'That page couldn’t take the preset. Try again.' };
+      return { error: 'That page couldn’t take the saved look. Try again.' };
     return { ok: made.name };
   }
 );

@@ -188,8 +188,8 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const discarder = discarded
     ? discarded.agent
       ? who(discarded.by) === 'you'
-        ? 'An AI agent you connected'
-        : `An AI agent ${who(discarded.by)} connected`
+        ? 'An AI assistant you connected'
+        : `An AI assistant ${who(discarded.by)} connected`
       : who(discarded.by) === 'you'
         ? 'You'
         : who(discarded.by).replace(/^./, (letter) => letter.toUpperCase())
@@ -514,14 +514,14 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   id="agent-changes"
                   className="text-app-heading m-0 font-semibold"
                 >
-                  Changed by an AI agent
+                  Changed by an AI assistant
                 </h2>
                 <p className="m-0">
                   Since{' '}
                   {site.liveVersion === null
                     ? 'you started'
                     : `version ${site.liveVersion}`}
-                  , an AI agent you connected changed these. Look them over
+                  , an AI assistant you connected changed these. Look them over
                   before you publish: each link shows where it really goes.
                 </p>
                 <AgentChangeList workspaceId={workspaceId} lines={byAgents} />

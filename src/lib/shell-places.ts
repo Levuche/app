@@ -100,7 +100,7 @@ const SCREEN_TITLES: readonly (PlaceMatch & { title: string })[] = [
   { href: '/', exact: true, title: 'Your pages' },
   { href: '/new', title: 'Make a page' },
   { href: '/claim', title: 'Claim your page' },
-  { href: '/agents', title: 'AI agents' },
+  { href: '/agents', title: 'AI assistants' },
   { href: '/affiliates', title: 'Affiliate program' },
   ...TEAM_PLACES.map(({ label, ...match }) => ({ ...match, title: label })),
 ];

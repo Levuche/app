@@ -118,7 +118,9 @@ export default async function AnswersPage({ params, searchParams }: Props) {
               data-answers-csv
               className={buttonClasses('primary')}
             >
-              {filtered ? 'Download these as CSV' : 'Download CSV'}
+              {filtered
+                ? 'Download these as a spreadsheet'
+                : 'Download as a spreadsheet'}
             </a>
           ) : null}
         </div>

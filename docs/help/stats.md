@@ -57,7 +57,7 @@ When you open your page from Levuche, the visit is counted apart under
 
 ## Download your numbers
 
-Choose **Download CSV** to save every list as a spreadsheet file.
+Choose **Download as a spreadsheet** to save every list in one file.
 
 ## What is and isn't counted
 
@@ -75,7 +75,7 @@ Choose **Download CSV** to save every list as a spreadsheet file.
 - Days are in your time zone for the last 7, 30 and 90 days, and the line at
   the bottom of the screen says which. If it isn't the one your device is
   set to, press **Use your device's time zone** under it.
-- **Last 12 months** is in UTC, so a day there may end at a different hour
+- **Last 12 months** follows London's winter time, so a day there may end at a different hour
   where you are.
 - On very busy days the numbers come from a sample and are estimates.
 

@@ -431,7 +431,9 @@ export const publishPolicy: HeldAction = {
     );
     const { site, store } = access;
     const number = await policies.publish(site.id, policy.id, {
-      note: note ? `${note} (by an AI agent)` : 'Published by an AI agent',
+      note: note
+        ? `${note} (by an AI assistant)`
+        : 'Published by an AI assistant',
       by: actor.userId,
     });
     if (!number)

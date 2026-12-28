@@ -142,9 +142,9 @@ export function sameClock(a: string, b: string, at = new Date()): boolean {
  */
 export function daysIn(zone: string, range: Range): string {
   if (range === 365)
-    return 'Days are in UTC here, because only daily totals are kept that far back.';
+    return 'Days here follow London’s winter time, because only daily totals are kept that far back.';
   return zone === 'UTC'
-    ? 'Days are in UTC.'
+    ? 'Days here follow London’s winter time.'
     : `Days are in your time zone, ${zone.replaceAll('_', ' ')}.`;
 }
 
