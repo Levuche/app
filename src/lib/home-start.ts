@@ -63,6 +63,9 @@ const PICTURE = /^https:\/\/levuche\.com\/home\/pages\/[a-z0-9-]{1,40}\.webp$/;
 /** Anything that could be an address, or CSS that could hold one. */
 const ADDRESS = /:\/\/|^\s*(?:\/|[a-z][a-z0-9+.-]*:\S)|\burl\s*\(/i;
 
+/** A typeface from the free catalogue, which readDesign looks up by name. */
+const TYPEFACE = /^g:[a-z0-9-]{1,40}$/;
+
 /** Settings that are never a visitor's to send. */
 const NEVER = ['customCss', 'sell', 'constructor'];
 
@@ -87,7 +90,7 @@ function words(value: unknown, max: number): string | undefined {
 function plain(value: unknown, depth = 0): unknown {
   if (depth > 8) return undefined;
   if (typeof value === 'string')
-    return PICTURE.test(value) || !ADDRESS.test(value)
+    return PICTURE.test(value) || TYPEFACE.test(value) || !ADDRESS.test(value)
       ? value.slice(0, 600)
       : undefined;
   if (typeof value === 'number')

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import '../test/load-ui.ts';
 import { homeDraft, HOME_START_MAX, readHomeStart } from './home-start.ts';
 
 const encode = (value: unknown) =>
@@ -145,4 +146,24 @@ test('an arrangement off the page is not used', () => {
       readHomeStart(encode({ ...ana, places: [place, ana.places[1]] }))?.places,
       []
     );
+});
+
+test('the typefaces they saw come with the page', async () => {
+  const { readDesign } = await import('./design.ts');
+  // Every one the home page sends (its hand-off.ts), and one of a device's.
+  for (const font of [
+    'g:fraunces',
+    'g:anton',
+    'g:outfit',
+    'g:syne',
+    'g:instrument-serif',
+    'g:space-grotesk',
+    'g:dm-serif-display',
+    'g:dm-sans',
+    "'Iowan Old Style', Georgia, serif",
+  ]) {
+    const theme = { font: 'g:dm-sans', headingFont: font };
+    const start = readHomeStart(encode({ ...ana, look: undefined, theme }));
+    assert.deepEqual(readDesign(start?.theme), theme, font);
+  }
 });
