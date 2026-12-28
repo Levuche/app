@@ -236,7 +236,7 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   await page.goto(home);
   const main = page.locator('main');
   await expect(page.locator('body')).toContainText('For everyone');
-  await expect(page.locator('body')).toContainText('$5 a month');
+  await expect(page.locator('body')).toContainText('$5/ month');
   expect(await page.content()).not.toContain('Only for');
   await shot('page');
   await page.goto(`${home}/members`);
