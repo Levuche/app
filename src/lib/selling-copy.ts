@@ -1946,6 +1946,7 @@ export const CREATOR_SELLING_WORDS = {
       /** A membership (#346): each month or year is a payment of its own. */
       member: {
         joined: 'Joined on',
+        pays: 'Member pays',
         payments: 'Payments',
         reading: 'Reading the payments…',
         cantRead: 'Can’t show the payments right now. Open this order again.',
@@ -2434,6 +2435,8 @@ export const CREATOR_SELLING_WORDS = {
     noName: 'No name given',
     standing: {
       paid: 'Paid',
+      /** A membership (#346), in place of Paid. */
+      joined: 'Joined',
       'part-paid': 'Deposit paid',
       'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
