@@ -658,9 +658,10 @@ DESC`: two flips in one millisecond keep their order.
 - The open owner decisions (seller of record, who the seller is) live in
   `src/lib/selling/decisions.ts` only; no fee numbers or prices in app code.
 - Staff pause of a page also pauses its seller in Buildbase
-  (`pause-seller.ts`, `marketplace.sellers.pause.create` with
-  `BUILDBASE_API_TOKEN`, which then needs admin rights for marketplace
-  sellers); a 409 counts as already paused, and it never throws. Unpausing
+  (`pause-seller.ts`, `server.commerce.sellers.pause.create` with
+  `BUILDBASE_API_TOKEN`, whose role then needs read and create on
+  `marketplace_sellers`; never `/api/marketplace`, which refuses the app's
+  app-server key); a 409 counts as already paused, and it never throws. Unpausing
   the page does not resume the seller.
 - `setSeller` (`switches.ts`) writes `sites.seller_ref` (who sells now) and
   `site_sellers` (who sold when) in one batch, never one without the other;

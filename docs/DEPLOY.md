@@ -577,8 +577,9 @@ sends buyers to production. Even then no page sells until staff turn the
 kill switch on at `/staff`; every page may sell unless staff turned
 selling off for it there (the pilot ended with migration 0050). For
 the staff pause to pause a page's seller in Buildbase too, the API role of
-`BUILDBASE_API_TOKEN` also needs admin rights for marketplace sellers;
-without them the pause still works on levuche.page and `/staff` says the
+`BUILDBASE_API_TOKEN` also needs **read** and **create** on
+`marketplace_sellers`, and that environment's Buildbase the route
+`POST /api/v1/server/commerce/sellers/{id}/pause`; without either the pause still works on levuche.page and `/staff` says the
 seller was not paused.
 
 `WIND_DOWN` (a plain variable on the app) keeps a page that sold from being
@@ -651,9 +652,10 @@ are kept in code (`src/lib/selling/fee-schedule.ts` for $5 to $100, and
 they rarely change; `STRIPE_FEE_ESTIMATE` on the app
 Worker, which other screens read too, replaces the estimate. The fee itself
 is Buildbase's fee rule, which the route
-reads from the org API (`GET /api/marketplace/settings`) with
-`BUILDBASE_API_TOKEN`: its API role also needs `marketplace_settings:read`,
-an admin right like the one the staff pause needs. Without it, or with a cap
+reads from the server API (`GET /api/v1/server/commerce/settings`) with
+`BUILDBASE_API_TOKEN`: its API role also needs `marketplace_settings:read`.
+Both this and the staff pause work with the app-server key the Workers
+already have; `/api/marketplace` refuses it. Without the right, or with a cap
 on the fee in that currency (the website's table has no cap), the route
 answers 503 and the fees page says the examples can't be shown.
 

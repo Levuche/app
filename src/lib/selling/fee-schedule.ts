@@ -4,11 +4,10 @@
  * `src/lib/fees.ts`, `FeeSchedule`). Its three parts:
  *
  * - the fee rule is Buildbase's one rule (Billing, Selling, Money), read
- *   with the org key in `BUILDBASE_API_TOKEN` from the org API
- *   (GET /api/marketplace/settings, marketplace.settings.list), whose role
- *   must be allowed to read `marketplace_settings` (an admin key, as the
- *   staff pause needs; docs/DEPLOY.md). Levuche's own fee is never written
- *   here;
+ *   with the org key in `BUILDBASE_API_TOKEN` from the server API
+ *   (GET /api/v1/server/commerce/settings, server.commerce.settings.list),
+ *   whose role must be allowed to read `marketplace_settings`
+ *   (docs/DEPLOY.md). Levuche's own fee is never written here;
  * - Stripe's estimate is `SCHEDULE_STRIPE_ESTIMATE` below, unless the
  *   deploy sets `STRIPE_FEE_ESTIMATE`;
  * - the prices the table shows are `SCHEDULE_EXAMPLES` below.
@@ -109,9 +108,9 @@ export function feeRuleConfig(
 }
 
 /**
- * Buildbase's fee rule from the org API, null for "no fee", or undefined
- * when there's no key, Buildbase refuses (a key without admin rights gets
- * ADMIN_SCOPE_REQUIRED) or can't be reached. Never throws.
+ * Buildbase's fee rule from the server API, null for "no fee", or undefined
+ * when there's no key, Buildbase refuses (a key whose role can't read
+ * `marketplace_settings`) or can't be reached. Never throws.
  */
 export async function loadFeeRule(
   config: FeeRuleConfig | null,
@@ -120,7 +119,7 @@ export async function loadFeeRule(
   if (!config) return undefined;
   try {
     const response = await fetcher(
-      `${config.serverUrl}/api/marketplace/settings`,
+      `${config.serverUrl}/api/v1/server/commerce/settings`,
       {
         headers: {
           Authorization: `Bearer ${config.token}`,
@@ -136,9 +135,8 @@ export async function loadFeeRule(
       return undefined;
     }
     const body: unknown = await response.json();
-    const settings = isRecord(body) && isRecord(body.data) ? body.data : body;
-    if (!isRecord(settings) || !('feeRule' in settings)) return undefined;
-    return readFeeRule(settings.feeRule ?? null);
+    if (!isRecord(body) || !('feeRule' in body)) return undefined;
+    return readFeeRule(body.feeRule ?? null);
   } catch (error) {
     console.warn(
       'Fee rule unavailable:',

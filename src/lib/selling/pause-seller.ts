@@ -1,11 +1,12 @@
 /**
  * Pausing a page's seller in Buildbase when the team pauses the page
  * (#186): the same staff action does both, so a paused page's seller can't
- * take orders anywhere else either. Through Buildbase's org API
- * (POST /api/marketplace/sellers/{id}/pause), with the org API key in
- * BUILDBASE_API_TOKEN, whose role must be allowed to create
- * `marketplace_sellers` (an admin key; docs/DEPLOY.md). Off until that key
- * is set. Never throws: the page is already paused when this runs.
+ * take orders anywhere else either. Through Buildbase's server API
+ * (POST /api/v1/server/commerce/sellers/{id}/pause), with the org API key in
+ * BUILDBASE_API_TOKEN, whose role must be allowed to read and create
+ * `marketplace_sellers` (docs/DEPLOY.md). Never /api/marketplace: that takes
+ * an admin key, and the app's is an app-server key. Off until that key is
+ * set. Never throws: the page is already paused when this runs.
  */
 import { buildbase } from '../buildbase-config.ts';
 
@@ -44,16 +45,12 @@ export type FindSellerResult =
   /** No org API key here: pausing the seller is off. */
   | 'off';
 
-/** Pages of 100 sellers read before giving up on finding one. */
-export const SELLER_PAGES = 20;
-
 /**
  * A workspace's seller id (#771). Levuche keeps it in sites.seller_ref,
  * but Start selling finds the seller by workspace and never writes it, so
- * the staff pause looks it up here first: Buildbase's org API
- * (GET /api/marketplace/sellers, marketplace.sellers.list) with the same
- * admin key, matched by subject. It has no subject filter, so it pages
- * through, up to SELLER_PAGES. Never throws.
+ * the staff pause looks it up here first: Buildbase's server API
+ * (GET /api/v1/server/commerce/sellers?workspaceId=,
+ * server.commerce.sellers.list) with the same key. Never throws.
  */
 export async function findSeller(
   config: PauseSellerConfig | null,
@@ -62,35 +59,29 @@ export async function findSeller(
 ): Promise<FindSellerResult> {
   if (!config) return 'off';
   try {
-    for (let page = 1; page <= SELLER_PAGES; page++) {
-      const response = await fetchFn(
-        `${config.serverUrl}/api/marketplace/sellers?limit=100&page=${page}`,
-        {
-          headers: {
-            authorization: `Bearer ${config.token}`,
-            accept: 'application/json',
-          },
-        }
-      );
-      if (!response.ok) {
-        console.error('find-seller-failed', response.status);
-        return 'failed';
+    const query = new URLSearchParams({ workspaceId });
+    const response = await fetchFn(
+      `${config.serverUrl}/api/v1/server/commerce/sellers?${query}`,
+      {
+        headers: {
+          authorization: `Bearer ${config.token}`,
+          accept: 'application/json',
+        },
       }
-      const list = sellerPage(await response.json());
-      if (!list) {
-        console.error('find-seller-failed', 'shape');
-        return 'failed';
-      }
-      const found = list.docs.find(
-        (seller) =>
-          seller.subject?.type === 'workspace' &&
-          seller.subject.id === workspaceId
-      );
-      if (found) return { id: found._id };
-      if (!list.hasNextPage) return 'none';
+    );
+    if (!response.ok) {
+      console.error('find-seller-failed', response.status);
+      return 'failed';
     }
-    console.error('find-seller-failed', 'pages');
-    return 'failed';
+    const sellers = sellerRows(await response.json());
+    if (!sellers) {
+      console.error('find-seller-failed', 'shape');
+      return 'failed';
+    }
+    // The filter is Buildbase's; the match is checked here too, since the
+    // wrong seller would stop somebody else's sales.
+    const found = sellers.find((seller) => seller.workspaceId === workspaceId);
+    return found ? { id: found.id } : 'none';
   } catch {
     console.error('find-seller-failed', 'network');
     return 'failed';
@@ -98,29 +89,23 @@ export async function findSeller(
 }
 
 interface SellerRow {
-  _id: string;
-  subject?: { type?: unknown; id?: unknown };
+  id: string;
+  workspaceId: string;
 }
 
-/** One page of the list, as the API or the console's wrapper answers it. */
-function sellerPage(
-  body: unknown
-): { docs: SellerRow[]; hasNextPage: boolean } | null {
+/** The sellers of the answer, or null when it isn't a list. */
+function sellerRows(body: unknown): SellerRow[] | null {
   const record = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
-  if (!record(body)) return null;
-  const page = record(body.data) ? body.data : body;
-  if (!Array.isArray(page.docs)) return null;
-  return {
-    docs: page.docs.filter(
-      (row): row is SellerRow =>
-        record(row) &&
-        typeof row._id === 'string' &&
-        row._id !== '' &&
-        row._id.length <= 64
-    ),
-    hasNextPage: page.hasNextPage === true,
-  };
+  if (!record(body) || !Array.isArray(body.docs)) return null;
+  return body.docs.filter(
+    (row): row is SellerRow =>
+      record(row) &&
+      typeof row.id === 'string' &&
+      row.id !== '' &&
+      row.id.length <= 64 &&
+      typeof row.workspaceId === 'string'
+  );
 }
 
 /** The reason Buildbase keeps in its audit log: the site, never a person. */
@@ -136,7 +121,7 @@ export async function pauseSeller(
   if (!config) return 'off';
   try {
     const response = await fetchFn(
-      `${config.serverUrl}/api/marketplace/sellers/${encodeURIComponent(sellerRef)}/pause`,
+      `${config.serverUrl}/api/v1/server/commerce/sellers/${encodeURIComponent(sellerRef)}/pause`,
       {
         method: 'POST',
         headers: {
