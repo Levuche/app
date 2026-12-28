@@ -1,22 +1,34 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { AccountTermsNote } from '@/components/account-terms-note';
 import { SignInButton } from '@/components/sign-in';
-import { cameToCopy, COPY_WORDS as words } from '@/lib/quick-copy';
+import { keepMadePage } from '@/lib/home-start-tab';
+import {
+  cameToCopy,
+  COPY_WORDS,
+  MADE_WORDS,
+  wantsMade,
+} from '@/lib/quick-copy';
 
 /**
  * The sign-in screen for someone who pressed "Make a page like this" on an
  * example, often from an ad: it says what they get and starts them as a
  * guest in one press (#1108), with signing in beside it. Anyone else sees
  * `children`, the usual screen. Read in the browser and on the server from
- * the address, which unauthorized.tsx isn't given.
+ * the address, which unauthorized.tsx isn't given. A page they made on
+ * levuche.com is kept in this tab first, for when they come back signed in.
  */
 export function CopySignIn({ children }: { children: ReactNode }) {
   const path = usePathname();
   const search = useSearchParams();
+  const made = wantsMade(search.get('made'));
+  useEffect(() => {
+    if (made) keepMadePage();
+  }, [made]);
   if (!cameToCopy(path, search)) return children;
+  const words = made ? MADE_WORDS : COPY_WORDS;
   return (
     <>
       <h1 className="font-app-display text-app-title text-lv-text m-0 font-semibold">

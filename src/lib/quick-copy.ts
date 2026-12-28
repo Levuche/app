@@ -16,14 +16,23 @@ const FBCLID = /^[A-Za-z0-9_-]{1,500}$/;
 export const wantsQuick = (value: unknown) => value === '1';
 
 /**
+ * Whether /new was opened with a page made on levuche.com's home page
+ * (`made=1`; the page itself is after the `#`, home-start.ts).
+ */
+export const wantsMade = (value: unknown) => value === '1';
+
+/**
  * Whether a signed-out visitor at `path` came to copy an example: Make a
- * page with a showcase's link, as "Make a page like this" gives it. The
+ * page with a showcase's link, as "Make a page like this" gives it, or with
+ * a page they made on levuche.com. The
  * sign-in screen then offers them to start as a guest (22 Dec 2026).
  */
 export const cameToCopy = (
   path: string,
   search: Pick<URLSearchParams, 'get'>
-) => path === '/new' && Boolean(search.get('showcase'));
+) =>
+  path === '/new' &&
+  (Boolean(search.get('showcase')) || wantsMade(search.get('made')));
 
 /** What the sign-in screen says to them, in place of its usual words. */
 export const COPY_WORDS = {
@@ -33,6 +42,13 @@ export const COPY_WORDS = {
   start: 'Start my page',
   starting: 'Starting…',
   account: 'Have an account?',
+} as const;
+
+/** The same for someone who made their page on levuche.com's home page. */
+export const MADE_WORDS = {
+  ...COPY_WORDS,
+  title: 'Keep the page you made',
+  body: 'It opens in the editor as you left it, ready for your own pictures and links. No email needed to try it.',
 } as const;
 
 /**
@@ -55,9 +71,18 @@ export function quickHandle(
   return handleProblem(handle) ? `page-${suffix}` : handle;
 }
 
-/** A few addresses to try at once, all different. */
-export function quickHandles(base: string, count = 5): string[] {
+/**
+ * A few addresses to try at once, all different. `exact` puts `base` itself
+ * first, for a name they typed: the home page showed them that address.
+ */
+export function quickHandles(
+  base: string,
+  count = 5,
+  { exact = false }: { exact?: boolean } = {}
+): string[] {
   const found = new Set<string>();
+  const own = exact ? handleFrom(base) : '';
+  if (own && !handleProblem(own)) found.add(own);
   while (found.size < count) found.add(quickHandle(base));
   return [...found];
 }
