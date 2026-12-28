@@ -133,13 +133,12 @@
 // - POST /api/v1/public/token/exchange (token.exchange.create): the org API
 //   key exchanged for a session, as the sites Worker does to read items for
 //   /buy (#190). Refused (401) for any other token.
-// - GET /api/marketplace/sellers?limit=&page= (marketplace.sellers.list, the
-//   org API key only): a page of every seller, for the staff pause to find
-//   a workspace's seller by subject (#771). 400 for a limit outside 1-100
-//   or a page below 1.
-// - POST /api/marketplace/sellers/:id/pause (marketplace.sellers.pause.create,
-//   the org API key only): pauses the seller; 409 SELLER_STATE_CONFLICT when
-//   it is already paused.
+// - GET /api/v1/server/commerce/sellers?workspaceId=
+//   (server.commerce.sellers.list, the org API key only): the seller of a
+//   workspace, for the staff pause (#771). 400 for any other filter.
+// - POST /api/v1/server/commerce/sellers/:id/pause
+//   (server.commerce.sellers.pause.create, the org API key only): pauses the
+//   seller; 409 SELLER_STATE_CONFLICT when it is already paused.
 //
 // Test helpers (test only, never in Buildbase):
 //
@@ -2757,35 +2756,38 @@ export function createSelling({
       };
     }
 
-    if (path === '/api/marketplace/sellers' && method === 'GET') {
+    /** A seller as the app's server reads it (`SellerServerView`). */
+    const serverSeller = (one) => {
+      const seller = sellerAccount(one);
+      return {
+        id: seller._id,
+        workspaceId: one,
+        status: seller.status,
+        pausedBy: seller.status === 'paused' ? 'org' : null,
+      };
+    };
+
+    if (path === '/api/v1/server/commerce/sellers' && method === 'GET') {
       const token = (headers.authorization ?? '').replace(/^Bearer /, '');
       if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
-      const limit = Number(params.get('limit') ?? 20);
-      const page = Number(params.get('page') ?? 1);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-        return invalid('limit', 'limit must be 1 to 100');
-      if (!Number.isInteger(page) || page < 1)
-        return invalid('page', 'page must be 1 or more');
-      const all = [...sellers.keys()]
-        .map((one) => sellerAccount(one))
-        .filter(Boolean);
-      const totalPages = Math.max(1, Math.ceil(all.length / limit));
+      const wanted = params.get('workspaceId');
+      if (!wanted || [...params.keys()].some((key) => key !== 'workspaceId'))
+        return invalid('workspaceId', 'the stand-in lists by workspace only');
       return {
         status: 200,
         body: {
-          docs: all.slice((page - 1) * limit, page * limit),
-          totalDocs: all.length,
-          limit,
-          totalPages,
-          page,
-          hasPrevPage: page > 1,
-          hasNextPage: page < totalPages,
+          docs:
+            sellers.has(wanted) && sellerAccount(wanted)
+              ? [serverSeller(wanted)]
+              : [],
+          next: null,
         },
       };
     }
 
     const [, pausedSeller] =
-      path.match(/^\/api\/marketplace\/sellers\/([^/]+)\/pause$/) ?? [];
+      path.match(/^\/api\/v1\/server\/commerce\/sellers\/([^/]+)\/pause$/) ??
+      [];
     if (pausedSeller && method === 'POST') {
       const token = (headers.authorization ?? '').replace(/^Bearer /, '');
       if (token !== apiToken) return { status: 401, body: 'Unauthorized' };
@@ -2811,15 +2813,7 @@ export function createSelling({
         );
       else {
         sellers.set(workspaceId, 'paused');
-        answer = {
-          status: 200,
-          body: {
-            ...sellerAccount(workspaceId),
-            history: [
-              { status: 'paused', reason: given?.reason ?? null, at: iso() },
-            ],
-          },
-        };
+        answer = { status: 200, body: serverSeller(workspaceId) };
       }
       log({
         kind: 'pause-seller',

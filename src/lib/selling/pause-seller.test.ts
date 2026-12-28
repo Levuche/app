@@ -10,7 +10,6 @@ import {
   pauseReason,
   pauseSeller,
   pauseSellerConfig,
-  SELLER_PAGES,
 } from './pause-seller.ts';
 
 const TOKEN = `${STAND_IN_ORG}:e2e-not-a-key`;
@@ -70,7 +69,7 @@ test('a ready seller is paused once, then answers already', async () => {
   // The org key, and only a reason that names the site.
   assert.equal(
     sent[0].url,
-    `http://localhost:3101/api/marketplace/sellers/${sellerRef}/pause`
+    `http://localhost:3101/api/v1/server/commerce/sellers/${sellerRef}/pause`
   );
   assert.equal(
     (sent[0].init.headers as Record<string, string>).authorization,
@@ -112,7 +111,7 @@ test("a workspace's seller is found by subject with the org key (#771)", async (
   assert.equal(await findSeller(null, 'ws-onboarding', fetchFn), 'off');
   assert.equal(
     sent[0].url,
-    'http://localhost:3101/api/marketplace/sellers?limit=100&page=1'
+    'http://localhost:3101/api/v1/server/commerce/sellers?workspaceId=ws-onboarding'
   );
   assert.equal(
     (sent[0].init.headers as Record<string, string>).authorization,
@@ -128,29 +127,22 @@ test("a workspace's seller is found by subject with the org key (#771)", async (
   );
 });
 
-test('finding a seller reads the next page, the console wrapper and stops', async () => {
-  const pages = (count: number, match: number | null) =>
-    (async (url: string) => {
-      const page = Number(new URL(url).searchParams.get('page'));
-      const docs =
-        page === match
-          ? [{ _id: 'seller-9', subject: { type: 'workspace', id: 'ws-9' } }]
-          : [{ _id: `x-${page}`, subject: { type: 'user', id: 'ws-9' } }];
-      // The console hands the page on under `data`; the API doesn't.
-      const body = { docs, hasNextPage: page < count };
-      return new Response(JSON.stringify(page === 2 ? { data: body } : body));
-    }) as unknown as typeof fetch;
+test("another workspace's seller is never taken", async () => {
+  const answer = (docs: unknown[]) =>
+    (async () =>
+      new Response(
+        JSON.stringify({ docs, next: null })
+      )) as unknown as typeof fetch;
+  const other = { id: 'seller-1', workspaceId: 'ws-1' };
+  const wanted = { id: 'seller-9', workspaceId: 'ws-9' };
 
-  assert.deepEqual(await findSeller(config, 'ws-9', pages(3, 3)), {
+  assert.deepEqual(await findSeller(config, 'ws-9', answer([other, wanted])), {
     id: 'seller-9',
   });
-  assert.equal(await findSeller(config, 'ws-9', pages(3, null)), 'none');
-  // A seller of another kind with the same id is never taken.
-  assert.equal(await findSeller(config, 'ws-9', pages(1, null)), 'none');
-  // Past SELLER_PAGES it gives up rather than read on.
+  assert.equal(await findSeller(config, 'ws-9', answer([other])), 'none');
   assert.equal(
-    await findSeller(config, 'ws-9', pages(SELLER_PAGES + 5, null)),
-    'failed'
+    await findSeller(config, 'ws-9', answer([{ workspaceId: 'ws-9' }, null])),
+    'none'
   );
 });
 

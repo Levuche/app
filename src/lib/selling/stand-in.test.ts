@@ -957,24 +957,32 @@ test('a workspace reads its own item’s benefits and its files’ releases (#35
 
 test('Pause seller takes only the org key, pauses once and is logged', async () => {
   const { workspaceId } = await shop();
-  const path = `/api/marketplace/sellers/${selling.sellerId(workspaceId)}/pause`;
+  const path = `/api/v1/server/commerce/sellers/${selling.sellerId(workspaceId)}/pause`;
   const pause = (headers: Record<string, string>, body: unknown = {}) =>
     call('POST', path, { headers, body });
   const key = { authorization: `Bearer ${API_TOKEN}` };
 
   assert.equal((await pause({})).status, 401);
-  fits('marketplace.sellers.pause.create', await pause(key, { why: 'x' }), 400);
   fits(
-    'marketplace.sellers.pause.create',
+    'server.commerce.sellers.pause.create',
+    await pause(key, { why: 'x' }),
+    400
+  );
+  fits(
+    'server.commerce.sellers.pause.create',
     await pause(key, { reason: 'Paused by staff' }),
     200
   );
-  fits('marketplace.sellers.pause.create', await pause(key), 409);
+  fits('server.commerce.sellers.pause.create', await pause(key), 409);
   fits(
-    'marketplace.sellers.pause.create',
-    await call('POST', `/api/marketplace/sellers/${'f'.repeat(24)}/pause`, {
-      headers: key,
-    }),
+    'server.commerce.sellers.pause.create',
+    await call(
+      'POST',
+      `/api/v1/server/commerce/sellers/${'f'.repeat(24)}/pause`,
+      {
+        headers: key,
+      }
+    ),
     404
   );
   const selling_ = await call(
@@ -999,36 +1007,24 @@ test('Pause seller takes only the org key, pauses once and is logged', async () 
   assert.equal(calls[1].reason, 'Paused by staff');
 });
 
-test('List sellers takes only the org key and pages every seller (#771)', async () => {
+test("List sellers takes only the org key and answers a workspace's seller (#771)", async () => {
   const { workspaceId } = await shop();
-  const list = (query: string, headers: Record<string, string> = key) =>
-    call('GET', '/api/marketplace/sellers', { headers, query });
   const key = { authorization: `Bearer ${API_TOKEN}` };
+  const list = (query: string, headers: Record<string, string> = key) =>
+    call('GET', '/api/v1/server/commerce/sellers', { headers, query });
 
-  assert.equal((await list('limit=100', {})).status, 401);
-  fits('marketplace.sellers.list', await list('limit=0'), 400);
-  fits('marketplace.sellers.list', await list('limit=100&page=0'), 400);
-  const all = await list('limit=100&page=1');
-  fits('marketplace.sellers.list', all, 200);
-  const page = all.body as {
-    docs: { _id: string; subject: { type: string; id: string } }[];
-    totalDocs: number;
-  };
-  assert.ok(
-    page.docs.some(
-      ({ _id, subject }) =>
-        _id === selling.sellerId(workspaceId) &&
-        subject.type === 'workspace' &&
-        subject.id === workspaceId
-    )
+  assert.equal((await list(`workspaceId=${workspaceId}`, {})).status, 401);
+  fits('server.commerce.sellers.list', await list('limit=100'), 400);
+  const found = await list(`workspaceId=${workspaceId}`);
+  fits('server.commerce.sellers.list', found, 200);
+  assert.deepEqual(
+    (found.body as { docs: { id: string; workspaceId: string }[] }).docs.map(
+      ({ id, workspaceId: of }) => [id, of]
+    ),
+    [[selling.sellerId(workspaceId), workspaceId]]
   );
-  // One a page: every seller, then no next page.
-  const last = (await list(`limit=1&page=${page.totalDocs}`)).body as {
-    docs: unknown[];
-    hasNextPage: boolean;
-  };
-  assert.equal(last.docs.length, 1);
-  assert.equal(last.hasNextPage, false);
+  const none = await list('workspaceId=ws-that-never-sold');
+  assert.deepEqual((none.body as { docs: unknown[] }).docs, []);
 });
 
 test('the org key exchanges for a session, and nothing else does (#190)', async () => {
