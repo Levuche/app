@@ -2252,7 +2252,7 @@ const CORNER_PX = { square: 4, soft: 16, round: 28 } as const;
 const BUTTON_PX = { square: 4, rounded: 12, pill: 9999 } as const;
 
 /** What a design keeps when its look changes: width and gap. */
-function keptSizing(design: PageDesign): SiteSizing {
+export function keptSizing(design: PageDesign): SiteSizing {
   const kept: SiteSizing = {};
   if (design.width !== undefined) kept.width = design.width;
   if (design.sectionGap !== undefined) kept.sectionGap = design.sectionGap;
