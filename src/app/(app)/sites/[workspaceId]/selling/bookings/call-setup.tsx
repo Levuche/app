@@ -80,12 +80,7 @@ export function CallSetupCards({ workspaceId }: { workspaceId: string }) {
       ) : null}
       {sync.actionError ? <Banner tone="err" title={sync.actionError} /> : null}
       <CalendarCard sync={sync} setup={setup} />
-      <MeetingCard
-        // Its form starts again from what is saved now.
-        key={`${setup.meeting.provider} ${setup.meeting.linkUrl}`}
-        sync={sync}
-        setup={setup}
-      />
+      <MeetingCard sync={sync} setup={setup} />
     </div>
   );
 }
@@ -207,6 +202,16 @@ function MeetingCard({ sync, setup }: { sync: Sync; setup: CallSetup }) {
   const [link, setLink] = useState(setup.meeting.linkUrl ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // The form follows what is saved now, and still says Saved.
+  const [from, setFrom] = useState(setup.meeting);
+  if (
+    from.provider !== setup.meeting.provider ||
+    from.linkUrl !== setup.meeting.linkUrl
+  ) {
+    setFrom(setup.meeting);
+    setChoice(setup.meeting.provider);
+    setLink(setup.meeting.linkUrl ?? '');
+  }
   // A way that Levuche doesn't offer now shows only while it's the one kept.
   const choices = MEETINGS.filter((one) => {
     const needs = MEETING_NEEDS[one];

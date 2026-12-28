@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
   expect,
+  type Locator,
   type Page,
   test,
 } from '@playwright/test';
@@ -407,7 +408,10 @@ test('a creator sets one link for every call and connects a calendar', async ({
   await expect(page.locator('[data-call-calendar]')).toHaveCount(0);
   await expect(meeting.getByRole('radio')).toHaveCount(2);
 
-  await meeting.getByLabel('The same link for every call').check();
+  // The radios and switches are drawn: a press lands on their label.
+  const press = (card: Locator, words: string) =>
+    card.locator('label', { hasText: words }).click();
+  await press(meeting, 'The same link for every call');
   const link = meeting.getByLabel('Meeting link', { exact: true });
   const save = meeting.getByRole('button', { name: 'Save', exact: true });
   await save.click();
@@ -419,6 +423,9 @@ test('a creator sets one link for every call and connects a calendar', async ({
   await link.fill('https://meet.example.com/room');
   await save.click();
   await expect(meeting).toHaveAttribute('data-call-meeting', 'link');
+  await expect(
+    meeting.getByRole('status').filter({ hasText: 'Saved.' })
+  ).toBeVisible();
   await page.reload();
   await expect(link).toHaveValue('https://meet.example.com/room');
 
@@ -443,14 +450,14 @@ test('a creator sets one link for every call and connects a calendar', async ({
 
   const busy = calendar.getByRole('switch', { name: /Hide times/ });
   await expect(busy).toBeChecked();
-  await busy.click({ force: true });
+  await press(calendar, 'Hide times');
   await expect(busy).not.toBeChecked();
   await page.reload();
   await expect(busy).not.toBeChecked();
   // Said once: the reload doesn't say Connected again.
   await expect(page.locator('[data-banner="ok"]')).toHaveCount(0);
 
-  await meet.check({ force: true });
+  await press(meeting, 'Google Meet');
   await meeting.getByLabel(/Backup link/).fill('');
   await save.click();
   await expect(meeting).toHaveAttribute('data-call-meeting', 'google_meet');
