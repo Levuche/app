@@ -9,6 +9,7 @@
 
 export type EditorEvent =
   | 'site_created'
+  | 'lead'
   | 'guest_started'
   | 'checkout_email_added'
   | 'guest_move_started'
@@ -28,6 +29,16 @@ export interface TrackedEvent {
   name: EditorEvent;
   props?: EventProps;
 }
+
+/**
+ * A page was just made. `lead` is the standard event Buildbase passes on to
+ * the ad tags (Meta calls it Lead), so an ad can aim at people who start a
+ * page; `site_created` is our own step and goes to analytics only.
+ */
+export const PAGE_STARTED: readonly TrackedEvent[] = [
+  { name: 'site_created' },
+  { name: 'lead', props: { source: 'page_started' } },
+];
 
 /**
  * The event an action's outcome stands for, from the `?done=` it came back

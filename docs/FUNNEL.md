@@ -43,6 +43,7 @@ choice allows, and so undercount: read them as trends.
 | Event                  | When                                                                                                                    | Props                                                       |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `site_created`         | the Design tab opens on a new page (`?start=1`), or the editor on a quick copy (`?made=1`, #1110)                       | none                                                        |
+| `lead`                 | with `site_created`, once for each page                                                                                 | `source`: `page_started`                                    |
 | `guest_started`        | a guest (#1108) opens a quick copy of a showcase, once per guest                                                        | none                                                        |
 | `checkout_email_added` | a guest's email code was accepted at Buy or Save my page (#1111): they are an account now                               | none                                                        |
 | `guest_move_started`   | a guest whose email already has an account pressed Sign in and keep this page (#1112); the page moves once they sign in | none                                                        |
@@ -71,6 +72,7 @@ in the first column.
 | Ad click               | the ad, landing on a permanent showcase with its tracking ids; the app's tags load there (showcase-tags.tsx)       | PageView (the ad's own click too)                          |
 | `guest_started`        | the browser, once per guest, when the quick copy opens (#1110)                                                     | a custom event, browser only (owner's choice, 17 Dec 2026) |
 | `site_created`         | the browser, the editor on the quick copy (`?made=1`)                                                              | none                                                       |
+| `lead`                 | the browser, with `site_created`, once for each page                                                               | Lead: what ads aim for                                     |
 | `checkout_email_added` | the browser when the code is accepted (#1111); Buildbase sends `user.registered` from the guest at the same moment | CompleteRegistration, if mapped                            |
 | `checkout_opened`      | the browser, the Buy press (a guest presses once; the checkout opens after the code)                               | InitiateCheckout, if mapped                                |
 | `purchase`             | Buildbase from the Stripe session, and the browser on return                                                       | Purchase                                                   |
@@ -83,6 +85,9 @@ are removed by Buildbase after 30 idle days, with their unpublished pages
 (#1113), so a page created that never reaches `checkout_email_added`
 leaves no address behind.
 
+`lead` is a standard event, which the SDK passes to the ad tags by itself (Meta
+calls it Lead); our own names, like `site_created`, go to analytics only. The
+affiliate form sends `lead` too, with `source` `affiliate_form`. The rest of
 Meta's mapping lives in Buildbase's Tracking & tags, not in the app: the
 app only names the events. Being browser events, they undercount as the
 cookie choice allows; read them as a trend.
