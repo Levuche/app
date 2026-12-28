@@ -99,10 +99,13 @@ export function DiscountCodes({
       ),
     [read.items]
   );
-  const links = buyPages.map((one) => ({
-    ...one,
-    title: titles.get(one.itemId) || WORDS.form.untitled,
-  }));
+  // Once the products are read, so no link is offered without its name.
+  const links = buyPages.flatMap((one) => {
+    const title = titles.get(one.itemId);
+    return title === undefined
+      ? []
+      : [{ ...one, title: title || WORDS.form.untitled }];
+  });
 
   // The buy pages ask for a code by what was last kept for the page, so
   // it's kept again on opening this and after each change.
