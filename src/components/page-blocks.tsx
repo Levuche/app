@@ -332,7 +332,8 @@ function drawBlock(
       const Drawn = PLAIN_BLOCKS[type] as ComponentType<
         Record<string, unknown>
       >;
-      return <Drawn {...props} {...sectionHeading(type, inEditor)} />;
+      // The props come last: a Heading that names its page is an h1 already.
+      return <Drawn {...sectionHeading(type, inEditor)} {...props} />;
     }
   }
 }
