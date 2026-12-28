@@ -46,6 +46,17 @@ test('a guest makes a page, sees the banner and has no Sign out', async ({
   await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
 
+  // Counted once as a page started, for analytics and for the ad tags.
+  for (const event of ['created', 'lead'])
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (key) => window.sessionStorage.getItem(key),
+          `lv-tracked:${id}:${event}`
+        )
+      )
+      .toBe('1');
+
   // On a page, Save my page opens that page's email step.
   await expect(banner).toContainText(
     'Add your email at Buy to keep this page.'

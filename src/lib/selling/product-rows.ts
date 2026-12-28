@@ -152,18 +152,28 @@ export function sectionsByItem(
   return shown;
 }
 
+/** How many variants Buildbase's sales figures name, the best sellers first. */
+export const SOLD_ROWS_MAX = 10;
+
+/** Units sold by item id, and whether that names every item that sold. */
+export interface Sold {
+  units: Readonly<Record<string, number>>;
+  /** False when Buildbase's list was full: an item it leaves out may have sold. */
+  all: boolean;
+}
+
 /**
- * Units sold by item id, from Buildbase's top items as bestSellersOf
- * keeps them (a sale refunded in full is no sale): one row per variant,
- * so an item's variants add up.
+ * Units sold by item id, from Buildbase's top items: one row per variant,
+ * so an item's variants add up. Every row it answers counts: the SDK's
+ * bestSellersOf keeps five, so the sixth product read 0.
  */
 export function soldByItem(
   rows: readonly { itemId: string; units: number }[]
-): Record<string, number> {
-  const sold: Record<string, number> = {};
+): Sold {
+  const units: Record<string, number> = {};
   for (const row of rows)
-    sold[row.itemId] = (sold[row.itemId] ?? 0) + row.units;
-  return sold;
+    units[row.itemId] = (units[row.itemId] ?? 0) + Math.max(0, row.units);
+  return { units, all: rows.length < SOLD_ROWS_MAX };
 }
 
 /**
@@ -183,7 +193,8 @@ export const productsWaiting = (read: {
 
 /**
  * The table's rows, in Buildbase's order. `sold` is null when the sales
- * figures didn't load: then every row says it doesn't know, never 0.
+ * figures didn't load: then every row says it doesn't know, never 0. So does
+ * a row that a full list of best sellers leaves out.
  */
 export function productRows(
   items: readonly unknown[],
@@ -193,7 +204,7 @@ export function productRows(
     words,
   }: {
     onPage: Readonly<Record<string, readonly PageSection[]>>;
-    sold: Readonly<Record<string, number>> | null;
+    sold: Sold | null;
     words: PriceInWords;
   }
 ): ProductRow[] {
@@ -235,7 +246,7 @@ export function productRows(
             : (live.amount ?? live.minimum ?? null)
           : null,
         onPage: [...(onPage[id] ?? [])],
-        sold: sold ? (sold[id] ?? 0) : null,
+        sold: sold ? (sold.units[id] ?? (sold.all ? 0 : null)) : null,
         ...(live?.mode === 'free' && live.currency
           ? { free: true as const }
           : {}),
