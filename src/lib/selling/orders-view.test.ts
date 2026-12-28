@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  shownStanding,
   buyerPaid,
   orderNumber,
   ordersCsv,
@@ -249,4 +250,12 @@ test('orders that ship filter by what is left to send, and the CSV leaves the ad
   );
   assert.doesNotMatch(ordersCsv(shirts, words), /Made Up Street/);
   assert.doesNotMatch(orderTexts(shirts[0], words).join(' '), /Made Up/);
+});
+
+test('a membership reads as joined, not paid, until something goes wrong (#346)', () => {
+  const at = (renews: boolean, standing: 'paid' | 'refunded') =>
+    shownStanding({ renews, standing });
+  assert.equal(at(true, 'paid'), 'joined');
+  assert.equal(at(true, 'refunded'), 'refunded');
+  assert.equal(at(false, 'paid'), 'paid');
 });

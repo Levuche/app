@@ -4,6 +4,7 @@ import {
   type APIRequestContext,
   expect,
   type Page,
+  type TestInfo,
   test,
 } from '@playwright/test';
 import {
@@ -11,6 +12,7 @@ import {
   type MembershipTerms,
 } from '../src/lib/selling/memberships';
 import { expectNoA11yViolations } from './a11y';
+import { CALL_ITEM_TYPE } from './stand-in-selling.mjs';
 import { d1 } from './database';
 import {
   APP,
@@ -194,6 +196,41 @@ async function signInOn(
   await expect(page).toHaveURL(`${home}/account`);
 }
 
+/**
+ * Kept with the help guides' pictures (ci.yml), to look at each screen at
+ * the sizes a review wants, in light and dark. Once, on the desktop run.
+ */
+async function shoot(page: Page, info: TestInfo, name: string) {
+  if (info.project.name !== 'desktop') return;
+  const was = page.viewportSize();
+  for (const [width, colorScheme] of [
+    [320, 'light'],
+    [390, 'light'],
+    [390, 'dark'],
+    [1440, 'light'],
+    [1440, 'dark'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme });
+    // Nothing runs off the side of the screen.
+    expect
+      .soft(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${name} at ${width} px`
+      )
+      .toBeLessThanOrEqual(width);
+    await page.screenshot({
+      path: join(
+        'test-results/help-pictures/memberships',
+        `${name}-${width}-${colorScheme}.png`
+      ),
+      fullPage: true,
+    });
+  }
+  await page.emulateMedia({ colorScheme: null });
+  if (was) await page.setViewportSize(was);
+}
+
 test('a fan joins, reads what members read, moves up and cancels; the creator sees them (#346)', async ({
   page,
   request,
@@ -203,38 +240,7 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   const sold = await selling(page, request, 'Test club page');
   const { creator, home, buy, members } = sold;
   const email = `fan-${randomUUID().slice(0, 8)}@example.com`;
-  // Kept with the help guides' pictures (ci.yml), to look at each screen at
-  // the sizes a review wants, in light and dark. Once, on the desktop run.
-  const shot = async (name: string) => {
-    if (info.project.name !== 'desktop') return;
-    const was = page.viewportSize();
-    for (const [width, colorScheme] of [
-      [320, 'light'],
-      [390, 'light'],
-      [390, 'dark'],
-      [1440, 'light'],
-      [1440, 'dark'],
-    ] as const) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
-      // Nothing runs off the side of the screen.
-      expect
-        .soft(
-          await page.evaluate(() => document.documentElement.scrollWidth),
-          `${name} at ${width} px`
-        )
-        .toBeLessThanOrEqual(width);
-      await page.screenshot({
-        path: join(
-          'test-results/help-pictures/memberships',
-          `${name}-${width}-${colorScheme}.png`
-        ),
-        fullPage: true,
-      });
-    }
-    await page.emulateMedia({ colorScheme: null });
-    if (was) await page.setViewportSize(was);
-  };
+  const shot = (name: string) => shoot(page, info, name);
 
   // The page shows its tiers, and never what only members see.
   await page.context().clearCookies();
@@ -321,6 +327,7 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   });
   await page.goto(mine);
   await expect(page.locator('[data-payment-failed]')).toBeVisible();
+  await expect(page.locator('[data-member-note]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
     'href',
     'https://invoice.stripe.com/i/made-up'
@@ -352,6 +359,7 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   await expect(page.locator('[data-order-sheet]')).toContainText(
     '$5 each time'
   );
+  await expect(page.locator('[data-order-sheet-status]')).toHaveText('Joined');
   await expectNoA11yViolations(page, '#order-sheet');
   await shot('order-sheet');
   await page.goto(members);
@@ -388,4 +396,111 @@ test('only the owner and admins see a page’s members (#386)', async ({
     await expect(page.locator('[data-members]')).toHaveCount(0);
     await expect(page.locator('[data-sub-menu-item="members"]')).toHaveCount(0);
   }
+});
+
+test('a creator makes a membership, adds it to the page and picks who sees a section (#382, #383)', async ({
+  page,
+  request,
+}, info) => {
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(20_000);
+  const { id } = await selling(page, request, 'A new club');
+  // The stand-in lists no item types, so only this page offers memberships.
+  const type = { key: 'membership', name: 'Membership' };
+  await page.route('**/api/v1/public/item-types', (route) =>
+    route.fulfill({
+      json: {
+        itemTypes: [
+          {
+            ...CALL_ITEM_TYPE,
+            ...type,
+            definition: { ...CALL_ITEM_TYPE.definition, ...type },
+          },
+        ],
+      },
+      headers: {
+        'access-control-allow-origin': APP,
+        'access-control-allow-credentials': 'true',
+      },
+    })
+  );
+  await page.goto(`${APP}/sites/${id}/selling/products`);
+  await page.locator('[data-products-new-membership]').click();
+  const form = page.locator('[data-membership-form]');
+  await form.locator('[data-membership-name]').fill('Studio club');
+  const save = form.locator('[data-membership-save]');
+  await save.click();
+  await expect(form.locator('[data-membership-fix]')).toBeVisible();
+  await form.locator('[data-membership-tier-name]').fill('Fan');
+  await form.locator('[data-membership-month]').fill('5');
+  await form.locator('[data-membership-year]').fill('50');
+  await form.locator('[data-membership-perks]').fill('A post a week');
+  await form.locator('[data-membership-add]').click();
+  const second = form.locator('[data-membership-tier]').nth(1);
+  await second.locator('[data-membership-tier-name]').fill('Friend');
+  await second.locator('[data-membership-month]').fill('15');
+  await form.locator('[data-membership-trial-on]').check();
+  await form.locator('[data-membership-trial]').fill('7');
+  await page.waitForLoadState('networkidle');
+  await expectNoA11yViolations(page);
+  await shoot(page, info, 'form');
+  const sent = page.waitForRequest(
+    (one) =>
+      one.method() === 'POST' && one.url().endsWith(`/workspaces/${id}/items`)
+  );
+  await save.click();
+  const made = (await sent).postDataJSON() as {
+    typeKey: string;
+    variants: {
+      prices: { amount: number; recurring: { interval: string } }[];
+    }[];
+  };
+  expect(made.typeKey).toBe('membership');
+  expect(
+    made.variants.map(({ prices: [one] }) => [
+      one.amount,
+      one.recurring.interval,
+    ])
+  ).toEqual([
+    [500, 'month'],
+    [5000, 'year'],
+    [1500, 'month'],
+  ]);
+
+  // A section for members only is said to be so.
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog', {
+    name: 'Add a section',
+    exact: true,
+  });
+  await sheet.locator('[data-section="text-block"]').click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  const text = page.locator('button[aria-controls^="section-"]', {
+    hasText: 'Text',
+  });
+  if ((await text.getAttribute('aria-expanded')) !== 'true') await text.click();
+  await page
+    .getByLabel('Who sees it', { exact: true })
+    .selectOption({ label: 'All members' });
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await expect(page.locator('body')).toContainText(
+    'Only for members: All members'
+  );
+  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveTitle(/\S/);
+  await expectNoA11yViolations(page);
+  await shoot(page, info, 'who-sees');
+  // The Membership section, before one is picked.
+  await page
+    .getByRole('button', { name: 'Add a section', exact: true })
+    .click();
+  await sheet.locator('[data-section="pricing-table"]').click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await page.waitForLoadState('networkidle');
+  await shoot(page, info, 'section');
 });

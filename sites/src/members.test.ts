@@ -483,6 +483,10 @@ test('a member cancels, and keeps it after all', async () => {
   assert.equal(ending.member.status, 'ending');
   assert.equal(ending.member.endsOn, '2027-01-28');
   assert.equal(ending.done, 'cancelled');
+  // That it's kept no longer holds, whatever an old address says.
+  const old = await membership(id, '&done=kept');
+  assert.ok(old.state === 'shown');
+  assert.equal(old.done, null);
   assert.deepEqual(ending.moves, []);
   // A second press changes nothing more.
   await press({ do: 'cancel', order: id });
