@@ -3,11 +3,9 @@ import { redirect } from 'next/navigation';
 import { siteStore } from '@/lib/db';
 import { emailFirst } from '@/lib/guest';
 import { siteAddress } from '@/lib/handle';
-import { takesCodes } from '@/lib/selling/codes';
-import { serviceOf } from '@/lib/selling/services';
+import { saleTakesCode } from '@/lib/selling/codes';
 import { discountCodesOn } from '@/lib/selling/switches';
 import { sellingTabPath } from '@/lib/selling/tabs';
-import { TIP_TYPE } from '@/lib/selling/tips';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { database, getSite, type SiteAccess } from '@/lib/sites';
 import { SellingFrame, SetupPending, sellingScreen } from '../screen';
@@ -32,17 +30,10 @@ async function buyPages({ site }: Pick<SiteAccess, 'site'>) {
     const sales = await siteStore(await database(), {
       workspaceId: site.workspaceId,
     }).selling.pinnedSales(site.id, site.liveVersion);
-    return sales
-      .filter(
-        (one) =>
-          one.typeKey !== TIP_TYPE &&
-          takesCodes({ mode: one.priceMode ?? 'fixed' }) &&
-          !serviceOf(one)?.tiers.every((tier) => tier.depositBps !== null)
-      )
-      .map((one) => ({
-        itemId: one.itemId,
-        url: `https://${siteAddress(site.handle)}/buy/${encodeURIComponent(one.blockId)}`,
-      }));
+    return sales.filter(saleTakesCode).map((one) => ({
+      itemId: one.itemId,
+      url: `https://${siteAddress(site.handle)}/buy/${encodeURIComponent(one.blockId)}`,
+    }));
   } catch {
     return [];
   }

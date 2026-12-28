@@ -177,9 +177,13 @@ export function DiscountCodes({
     toast.show(WORDS.removed);
     void keep();
   };
+  // Its card says so at once, as its menu is closed by then.
+  const [turning, setTurning] = useState<string | null>(null);
   const turn = async (coupon: CodeCoupon, active: boolean) => {
     if (saving) return;
+    setTurning(coupon._id);
     const ended = await update(coupon._id, { active });
+    setTurning(null);
     if (ended !== 'saved') {
       toast.show(WORDS.failed, { tone: 'err' });
       void refetch();
@@ -260,6 +264,7 @@ export function DiscountCodes({
                 <li key={coupon._id}>
                   <Code
                     coupon={coupon}
+                    busy={turning === coupon._id}
                     titles={titles}
                     several={items.currencies.length > 1}
                     items={[
@@ -376,11 +381,14 @@ export function DiscountCodes({
 /** One code: whether it works now, what it does, and its menu. */
 function Code({
   coupon,
+  busy,
   titles,
   several,
   items,
 }: {
   coupon: CodeCoupon;
+  /** Whether it's being turned on or off. */
+  busy: boolean;
   /** Whether the page's prices are in more than one currency. */
   several: boolean;
   titles: ReadonlyMap<string, string>;
@@ -391,15 +399,15 @@ function Code({
   const only = coupon.itemIds.length === 1 && titles.get(coupon.itemIds[0]!);
   const dates = codeDates(coupon);
   return (
-    <Card data-discount-code={code}>
+    <Card data-discount-code={code} aria-busy={busy || undefined}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="text-app-body-strong text-lv-text m-0 break-all select-all">
               {code}
             </h4>
-            <StatusChip tone={TONES[standing]}>
-              {WORDS.standing[standing]}
+            <StatusChip tone={busy ? 'plain' : TONES[standing]}>
+              {busy ? WORDS.saving : WORDS.standing[standing]}
             </StatusChip>
           </div>
           <p className="text-lv-text-2 m-0 [overflow-wrap:anywhere]">
