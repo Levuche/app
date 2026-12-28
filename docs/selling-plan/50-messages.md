@@ -1711,7 +1711,7 @@ Sent with Levuche. Report this email: {reportLink}
 © {year} Jagodana LLC. Levuche is a product managed by Jagodana LLC.
 ```
 
-Changes from today: the ownership line; `List-Unsubscribe` (E8); one stop for a seller (M25). Colors from the shared shell (F7).
+Changes from today: the ownership line; `List-Unsubscribe` (E8); the stop belongs to seller and buyer, not to the site's address (M25). Colors from the shared shell (F7).
 
 ## 4.8 Memberships (phase 5)
 

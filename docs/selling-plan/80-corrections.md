@@ -26,6 +26,6 @@ This file wins over 10 to 70 where they differ. 00-master stays above it. All 28
 | P6-03 | Country lists to be widened | The code holds wider lists already. Only switching on is left |
 | P6-04 | A month's totals, but regions a week apart | Totals by month for each region from its own first day |
 
-**Release 1, still in work on Dec 28:** P0-23, P0-40, P1-45, P1-126a, P1-128.
+**Release 1, not finished on Dec 28:** P0-23 (the script that fills older pages, app#1676), P0-40 (the two database changes), P1-45 (the app's half: forgetting a buyer that BuildBase erased), P1-126a (Help, waits for the settings), P1-128 (the walk through everything).
 
 **Custom work** is open on live pages since Dec 25 (the type `service` is active in production).

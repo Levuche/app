@@ -19,7 +19,7 @@ Contents: 0 What a builder must know first · 1 Rules · 2 Where each fact lives
 | 3 | The order link token may hold only `A-Z a-z 0-9 _ -`, 8 to 200 long | app/src/lib/selling/order.ts:17, app/src/lib/selling/buyer-account.ts:57 | **A key ring token with a dot (research 05 §4.6) would make every new receipt link fail on Levuche.** Two BuildBase readers also split on dots (SM/calendar-sync.service.ts:331-342, SM/affiliate-destinations.service.ts:145-153). Format in 4.17 has no separator |
 | 4 | A buyer who deletes their account must lose the files too, also by an old order link | SM/releases.service.ts:816-830 | M23 needs a mark on the order: `buyerErasedAt` (4.6) |
 | 5 | An erasure must reach every row that can name the person, sent mail and stored webhook bodies too | 8.4 | Fixed in phase 1, with a repair run |
-| 6 | A purge must never take a site that sold: its delivered files, service orders, answers, tips, policies and stops stay | app/src/lib/delete-site.ts:52-115 | The guard in 5.2 goes out first, alone. |
+| 6 | A purge deletes delivered files, service orders, answers, tips, policies and stops of a site that sold | app/src/lib/delete-site.ts:52-115 | The guard in 5.2 goes out first, alone. Nobody has been hurt: no purged site ever had a press (LIVE) |
 | 7 | BuildBase's migration runner stops at its first failure, so one refused unique index holds back every later entry | S/migrations/build-tenant-indexes.ts:68-75 | Count duplicates before each unique index (section 9) |
 | 8 | Filling `buyerCountry` from a card or a network address would switch off the country refusal: once set, the billing country is never written over it | SM/buyer-countries.service.ts:180-195 | Strict rule in 4.6 |
 
@@ -2220,7 +2220,7 @@ Yearly. For orders closed for 24 months, with no live request, dispute, booking,
 |---|---|---|
 | `levuche-app` | Time Travel 30 days; nightly export 21:30 UTC to `levuche-backups`, kept 90 days. | the same, fails without a bucket; needs the tables named in 40-infra 4.6 |
 | The selling tables | in `levuche-app` | with it: one backup, one restore, both groups from the same moment (M93) |
-| `levuche-files` | | `service-files/` copied nightly to `levuche-archive`; `legal/` and `policies/` written there at once (4.19). Pictures are not |
+| `levuche-files` | no copy | `service-files/` copied nightly to `levuche-archive`; `legal/` and `policies/` written there at once (4.19). Pictures are not |
 | BuildBase MongoDB | its own backups | restore to any minute (6.3); one dump a month kept as long as Books; one timed restore each phase |
 | BuildBase files (products, messages) | kept by BuildBase | a copy, needed before phase 3 stores buyers' files |
 | Redis | sessions only | losing it signs people out, nothing else |

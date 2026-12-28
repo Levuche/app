@@ -226,7 +226,7 @@ No switch: `StoreDoor` (phase 4) works when its binding is there; call, service 
 | `mail` TXT SPF | Mailgun, `~all` | | app email | leave |
 | `zmail._domainkey`, `s1._domainkey.mail`, `mailo._domainkey.mail` | DKIM | | | leave |
 | `_dmarc` | `p=quarantine`, reports to the registrar's address | | | **0: change `rua` to a mailbox we read** |
-| `_dmarc.mail` | reports to a mailbox we read | | app email | see 2.6 |
+| `_dmarc.mail` | `p=none`, reports to Mailgun and an outside monitor | | app email | **3: `p=quarantine`, see 2.6** |
 | `_agents`, verifications | | | | leave |
 | `*` | none | | unknown names don't resolve | keep it that way |
 
@@ -250,7 +250,7 @@ No switch: `StoreDoor` (phase 4) works when its binding is there; call, service 
 | Setting | Today (LIVE) | Target | Phase | Who | Undo |
 |---|---|---|---|---|---|
 | Certificates | wildcards for both zones, one more per custom domain, renew by themselves | same; `buyer` and `buyer-dev` make their own in a few minutes. The names show in public certificate lists: fine | 2 | none | delete the custom domain, then the certificate |
-| Lowest TLS | | 1.2 on both zones. SSL/TLS > Edge Certificates > Minimum TLS Version | 0 | O | set back |
+| Lowest TLS | 1.0 | 1.2 on both zones. SSL/TLS > Edge Certificates > Minimum TLS Version | 0 | O | set back |
 | DNSSEC levuche.page | off | on, only when the registrar's screen for the DS record is open in another tab. A wrong DS takes every creator page off the net for hours | 0, last | O | remove the DS at the registrar first, wait a day, then switch off |
 | 0-RTT | on | keep. Rule for all code: a GET changes nothing, since it can be sent twice. The one exception is `GET /order/file`, which counts a download: with `Early-Data: 1`, a prefetch or HEAD it answers 425 or nothing, and the same file for the same order within 10 minutes counts once (30-api C42) | | A | |
 | Always HTTPS, HSTS, TLS 1.3, HTTP/3 | on | keep | | | |
@@ -322,7 +322,7 @@ Test for both lists: every name in this file is refused, every existing row with
 |---|---|---|---|
 | Sending domain | `mail.levuche.com` at Mailgun, valid | keep. One sender for order mail | |
 | SPF, DKIM for it | valid | keep | |
-| DMARC for it | reports read | made firm step by step. Reports to a mailbox we read | 3 |
+| DMARC for it | `p=none` | two clean weeks of reports, then `v=DMARC1; p=quarantine; pct=25`, a week later `pct=100`, a month later consider `reject`. Reports to a mailbox we read | 3 |
 | Second sender for news from sellers | none | **`news.levuche.com`** as its own Mailgun domain and its own BuildBase sender, with click and open tracking off and **no tracking name** (2.7), before news passes 1,000 emails a day. Complaints about news then never hurt receipts | 3, when needed |
 | Registering with Gmail Postmaster Tools | not checked | add `mail.levuche.com`; steps in os/docs/content/email/gmail-postmaster.mdx | 1 |
 
@@ -349,7 +349,7 @@ The steps that got us there are done or with the team. What stays:
 | # | Who | Do | Check | Undo |
 |---|---|---|---|---|
 | 1 | O | At the registrar of each: pay ahead for as many years as it allows (ten where it can), automatic renewal on, with a card that ends later than next year and a second way to pay | the end dates, noted in `Levuche/ops/settings-log.md` | none needed |
-| 2 | O | look over the account at the registrar | the registrar's page | |
+| 2 | O | transfer lock on; two-step sign-in on that account; the recovery address isn't on `levuche.com` | the registrar's page | |
 | 3 | O | two people get the registrar's notices, at addresses on another domain | a test notice, or the contact page read back | |
 | 4 | A | `scripts/check-zone.mjs` (2.7, step 7) also reads both end dates each night by RDAP, without a key, and fails when one is under 400 days away or a lock is gone. It is merged after rows 1 to 3 (I0-40), or every night is red until they are done | its log says both; run with a limit of 9,999 days it turns red | remove |
 | 5 | A, then O | `levuche.page` on the Public Suffix List, so that browsers treat each creator's address as a site of its own and a flag may stay with one address (INFERRED). **First on a test zone**: do certificates, `__Host-` cookies and Cloudflare for SaaS still work? It is slow to take back | the test's notes | a pull request there, months |
@@ -811,7 +811,7 @@ export function backupProblems(now, previous, { needs, notEmpty }): string[];
 `.github/workflows/backup.yml`: the matrix stays as it is; the job gets `environment: backup` and that environment's token and R2 pair (8.2). The script reads and writes the bucket with `scripts/r2-items.mjs` (5.1), not with `wrangler r2 object`. Keys in the bucket: `<target>/<time>.sql.gz` and `<target>/latest.json`, as today.
 
 - **It may never turn red by the merge itself:** 0097 may only run after a green backup (4.5, row 3), so a list that already asked for its tables would stop both.
-- **The log is public**, so for **every** target it says only `<target>: saved, checks passed` or `<target>: check failed, see latest.json and <key> in the bucket`. Counts and the exact problems go into `latest.json` and, when a check fails, into `<target>/<time>.problems.json`.
+- **The log is public.** Today the script prints the row count of every table, and its errors print "went from N rows to M" (scripts/backup-database.mjs, end; src/lib/backup-check.ts). With selling live that would publish each night how many orders and consents Levuche has. For **every** target the log says only `<target>: saved, checks passed` or `<target>: check failed, see latest.json and <key> in the bucket`. Counts and the exact problems go into `latest.json` and, when a check fails, into `<target>/<time>.problems.json`.
 - After a good production run the job writes `{ "at": "<ISO time>" }` to `levuche-archive/runs/backup.json` (with `scripts/r2-items.mjs`), which is how `/_health` knows the backup is fresh (10.3).
 - **`BACKUP_BUCKET` empty must become a failure** (`process.exit(1)`) for the production targets. Today the job is green when nothing is saved (scripts/backup-database.mjs, first lines).
 - An export holds up other queries while it runs (DOCS). At 21:30 UTC and these sizes that is seconds. Before an export file passes 300 MB, stream it instead of reading it into one string.
@@ -846,7 +846,13 @@ export function backupProblems(now, previous, { needs, notEmpty }): string[];
 
 Check in phase 0: run it by hand once with a wrong bucket name, see the issue, close it.
 
-**One copy outside Cloudflare.** Once a month the owner puts the newest file in a second place (runbook with the team). After a restore from it the erasure list runs (12.6).
+**One copy outside Cloudflare.** All backups lie in the same Cloudflare account as the databases. Once a month the owner (calendar) takes the newest `production` file and puts it where BuildBase's own dumps are kept, which isn't Cloudflare; then deletes the local copy:
+
+```sh
+npx wrangler r2 object get "levuche-backups/production/<time>.sql.gz" --remote --file=app.sql.gz
+```
+
+It holds people's data: twelve months are kept there, and after a restore from one of them the erasure list runs (12.6).
 
 New job "Check database sizes" in the same file, on `cron: '30 22 * * 0'` and by hand, with `issues: write`:
 
@@ -949,7 +955,7 @@ One-off in phase 0: `scripts/archive-legal.mjs` (31-data 5.2, 0.6) puts every ve
 
 ### 5.3 `service-files/`: custom work delivered to a buyer
 
-The 04:00 cron on the sites Worker:
+Today these files exist once (app/src/lib/selling/service-progress.ts:105). The 04:00 cron on the sites Worker:
 
 1. Lists `service-files/` in `FILES` and in `ARCHIVE` side by side, 1,000 names at a time, both in name order.
 2. Copies what `ARCHIVE` lacks, at most 500 files a run; the rest the next night. The body is streamed, never held in memory.
@@ -1022,9 +1028,9 @@ If a number is too low, that phase waits for the plan change. It's the owner's p
 
 **Its look and words.** User management > Access > Branding > "One app's own look", and "Words on the page" with the app picked. Values: 20-design (name "Levuche", logos, `#24257A`) and 50-messages (title, line, panel). Check: "Open the live page". Undo: clear the boxes, and the organization's look is back.
 
-### 6.3 The five API keys
+### 6.3 API keys: from one to five
 
-Five keys per environment, each with its own role, fit the plan's 6 and 6 (6.1). Place: Settings > API roles, then Settings > API keys. Type: always **App-server key**. The key must be made by the owner: when a person leaves the console, every key they made is revoked (os/docs/content/console/team-and-roles.mdx:141).
+Five keys per environment, each with its own role, fit the plan's 6 and 6 (6.1). Today one admin-role key per environment is used by app, sites, website and GitHub (LIVE). Place: Settings > API roles, then Settings > API keys. Type: always **App-server key**. The key must be made by the owner: when a person leaves the console, every key they made is revoked (os/docs/content/console/team-and-roles.mdx:141).
 
 | Role and key | Secret's name, where | May | Phase |
 |---|---|---|---|
@@ -1037,12 +1043,12 @@ Five keys per environment, each with its own role, fit the plan's 6 and 6 (6.1).
 - **Why the buy key comes first:** buying then has room of its own.
 - **No key of ours ever holds `marketplace_refunds`.** BuildBase asks for it before money goes back (os/server/src/routes/v1/server/commerce-orders.ts:110 to 117), so no Worker can refund by itself.
 - **No key of ours holds update on `marketplace_orders`.** `marketplace_order_links` was made so that the sites Worker doesn't need it.
-- The keys are split at I1-11.
-- **`marketplace_staff` stands only on the app's key.** The sites Worker serves every creator's page; a hole there must not open an order, hide a message or close a seller. Staff pages open after the split (I1-11).
+- **What stays open until I1-11** (all of Release 1): one key with an admin's role is in every Worker, the public sites Worker too. A hole there could read every buyer and refund. The owner says yes to that knowingly (70-work 1A.2), and the split comes at once on the day a hole in a Worker is found. The scripts of Release 1 run with the same key.
+- **`marketplace_staff` stands only on the app's key.** The sites Worker serves every creator's page; a hole there must not open an order, hide a message or close a seller. Until I1-11 one admin-role key is in every Worker, so staff pages stay off in production until the keys are split.
 - Code (I0-31): `sites/src/buy.ts` uses `BUILDBASE_BUY_TOKEN` for guest checkout and the referral click (`…/guest/referrals/click`), and falls back to `BUILDBASE_API_TOKEN` when it is empty. Shipping rates stay on `BUILDBASE_API_TOKEN`: that call reads `marketplace_items`, which the buy key may not. So the secret can come after the code, and its removal is the undo.
 - The exact grants above come from app/docs/DEPLOY.md, "The Buildbase API key", and haven't been tried one by one. On dev: give the role, run the live checks of 60-tests 3.4 and **one test buy of each type with the split keys, a shipped one included**, add what a 403 names, write it here.
 - Pausing a seller gets a server route of its own in phase 1 (30-api C24, C39). Never put an Admin key in a Worker.
-- Ends: every key gets an end date one year on, with a calendar entry a month before.
+- Ends: production keys get an end date one year on, with a calendar entry a month before. A key without an end is how the dev key's end on **March 11, 2027** became a surprise.
 
 **Server key limit (phase 0, BuildBase code).** Buying, the guest routes and lists each get room of their own (30-api C26). Check: 400 calls in a minute on dev get no 429. Undo: the old number is a setting.
 
@@ -1210,7 +1216,7 @@ Nothing new is needed in Stripe for phases 0 to 4: the live key, Connect, and th
 |---|---|---|---|---|
 | 1 | O | Settings > Connect > Branding | Levuche's name, icon, `#24257A` | 0 |
 | 2 | O | Settings > Business > Public details | company name, support address, levuche.com | 0 |
-| 3 | O | Settings > Team | looked over | 0 |
+| 3 | O | Settings > Team | two-step sign-in for everyone; nobody who doesn't need it | 0 |
 | 4 | O | Settings > Communication preferences | disputes, failed payouts, account updates on | 0 |
 | 5 | O | Settings > Connect > Payouts, Risk | 1099 forms: Stripe files when it bills the seller (os/server/src/payment/stripe/connect/types.ts:126) | 1 |
 | 6 | O | Emails to buyers | **off** for sellers' payments, or a buyer gets two receipts | 0 |
@@ -1265,7 +1271,7 @@ BuildBase parent branches: `commerce/selling-phase-0` … `-6`. Work merges into
 | `BUILDBASE_SCRIPTS_TOKEN` | secret | app, `development` and `production` | from 6.3 | 1 |
 | `ORDER_PAGE` | a plain variable in website/wrangler.jsonc, not in GitHub | | 1.8 | 0 |
 
-**The Cloudflare tokens (phase 0, I0-39a and I0-39b, before I0-14).** A token stands only in an environment:
+**The Cloudflare tokens (phase 0, I0-39a and I0-39b, before I0-14).** Today one token is a **repository** secret in three repositories (app/docs/DEPLOY.md:50, website/docs/DEPLOY.md:84, ui/.github/workflows/storybook.yml:16), and preview.yml hands it to every pull request made inside the repository (app/.github/workflows/preview.yml:60). So whoever may push a branch, an agent too, can write to production's database with a changed script; the environment `production` guards nothing there. From now on a token stands only in an environment:
 
 | Repository, environment | Who gets in | `CLOUDFLARE_API_TOKEN` may | R2 pair `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET` (Object Read & Write) |
 |---|---|---|---|
@@ -1277,10 +1283,11 @@ BuildBase parent branches: `commerce/selling-phase-0` … `-6`. Work merges into
 | ui, repository secret | | Editor on `levuche-storybook` alone | none |
 
 - A token can be held to named Workers since September 2026 (DOCS: Workers, Roles and permissions; account token, scope "Specified Workers"). It can't name a Worker that doesn't exist yet, and making one needs the Admin role over all Workers. So a new Worker (`levuche-buyer-dev`, `levuche-buyer`) is put up **once by the owner from their own terminal**, closed, then added to the token (I2-08, I2-16).
+- D1 has no right for a single database (not found after looking in Cloudflare's docs on D1, tokens and roles). So the token in `development` can write to production's database too. It is reached only by code on `dev`, and by "Branch to put on the dev app", which runs that branch's own code: known risk **RI-33**.
 - `.github/CODEOWNERS` names the owner for `.github` and `scripts` (8.4).
 - **`backup` instead of a repository secret:** its pair can read every backup, so it stands where only `dev`'s reviewed code gets it.
 - fonts.yml: its job "Upload to R2" gets `environment: production` and runs from `main`; it uploads with `scripts/r2-items.mjs`. Its step "Let any page read the fonts (CORS)" goes out: a bucket's setting, made once by the owner (it is set today).
-- **Undo, and the order:** **I0-39a, before the workflows are merged:** the environment `backup`, all tokens and R2 pairs, saved in their environments (they win over a repository secret of the same name; the names `CLOUDFLARE_BACKUP_TOKEN` and `R2_ITEMS_*` are new, so a merge without them means no backup from that night on). Then the merge (P0-42), then each workflow run once and green: deploy dev, a preview, backup by hand, font checker, fonts without upload, website, storybook, deploy production. Only then **I0-39b**.
+- **Undo, and the order:** **I0-39a, before the workflows are merged:** the environment `backup`, all tokens and R2 pairs, saved in their environments (they win over a repository secret of the same name; the names `CLOUDFLARE_BACKUP_TOKEN` and `R2_ITEMS_*` are new, so a merge without them means no backup from that night on). Then the merge (P0-42), then each workflow run once and green: deploy dev, a preview, backup by hand, font checker, fonts without upload, website, storybook, deploy production. Only then **I0-39b**: the old repository secrets are deleted and the old token with them. Until then deleting the new secret brings the old way back.
 
 **The scripts' key**: `BUILDBASE_SCRIPTS_TOKEN` in `development` and `production` of Levuche/app (6.3). `BUILDBASE_API_TOKEN` is already an environment secret; the deploy jobs now read it for the terms check (8.3).
 
@@ -1565,7 +1572,10 @@ Concurrency: no new group. The buyer Worker deploys inside `deploy-dev` and `dep
 
 | Rule | Today | Do | Who | Phase |
 |---|---|---|---|---|
-| app `dev` and `main` | as in app/docs/BRANCHES.md | the same rules on GitHub as in the docs, every check required | O | 0 |
+| app `dev`: "Branch rules" is required | it isn't, the docs say it is | tick it | O | 0 |
+| app `main`: signed commits | off, the docs say on | on | O | 0 |
+| app `dev`: straight history | no rule, the docs say yes | on (squash merges already make it so) | O | 0 |
+| "Roles" and "Tests" checks | run, not required | require them on `dev` | O | 0 |
 | website, ui | not read | the same as app | O | 0 |
 | saas-os/os and sdk `main` | | with the team | O | 0 |
 | Secret scanning and push protection | not read | on in every repository | O | 0 |
@@ -1612,7 +1622,7 @@ Who: A creates labels, milestones and issues with the owner's yes. Undo: delete 
 
 | Name | Where (each per environment) | If it leaks | If it's lost |
 |---|---|---|---|
-| `BUILDBASE_API_TOKEN` | after the split (6.3) a key for each place | what that key's role may do | make a new one |
+| `BUILDBASE_API_TOKEN` | app, sites, website Workers; GitHub `development`, `production` (app), website repository | all buyers, orders and emails of that environment | make a new one |
 | `BUILDBASE_BUY_TOKEN` (0) | sites | checkouts can be opened in our name | same; buying uses the other key |
 | `BUILDBASE_SCRIPTS_TOKEN` (1) | GitHub `development`, `production` of Levuche/app, nowhere else | reading orders and sellers of that environment | make a new one; a restore waits for it |
 | `BUILDBASE_CLIENT_SECRET` | app, website; **buyer has its own client's** (2) | a stolen sign-in code could be traded | rotate |
@@ -1624,7 +1634,7 @@ Who: A creates labels, milestones and issues with the owner's yes. Undo: delete 
 | `BUYER_KEY_SECRETS` (1) | app **and** sites, same value | an address can be tested against our stop list | **people who said stop could be mailed again. Never lose it** |
 | `ORDER_LINK_KEYS` (0) | saas-os/os | every order page could be opened | **every receipt link signed with it dies** |
 | `ORDER_LINK_LEGACY_SECRET` (0) | saas-os/os | the same for orders before the ring | **all old receipt links die** |
-| `CLOUDFLARE_API_TOKEN` | GitHub, **one per environment** (8.2), storybook's in ui | what it may do | new token |
+| `CLOUDFLARE_API_TOKEN` | GitHub, **one per environment** (8.2), storybook's in ui | the Workers it names, and every D1 database of the account | new token |
 | `CLOUDFLARE_BACKUP_TOKEN` (0) | GitHub, environment `backup` | reading every database | new token |
 | `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET` (0) | GitHub, `production`, `development`, `backup` (8.2) | the files of the buckets it names; no lock can be lifted with it | new pair |
 | `CLOUDFLARE_SAAS_TOKEN`, `_ZONE_ID` | app | creators' own domains | new token |
@@ -1667,7 +1677,7 @@ The other Workers of the app have no previews, so this is for the dev app alone.
 
 | Secret | Steps, in order | What people notice | Undo | When |
 |---|---|---|---|---|
-| `BUILDBASE_API_TOKEN` | 1 new key with the same role. 2 put it wherever the old one is used (the dev app: 9.3). 3 `/_health` ready, one test buy, one sign-in email. 4 a day later, console > API keys shows the old one unused: deactivate it | nothing: both work together | the old key is still active until step 4 | yearly |
+| `BUILDBASE_API_TOKEN` | 1 new key with the same role. 2 put it on sites, app, website, GitHub (the dev app: 9.3). 3 `/_health` ready, one test buy, one sign-in email. 4 a day later, console > API keys shows the old one unused: deactivate it | nothing: both work together | the old key is still active until step 4 | yearly |
 | `BUILDBASE_BUY_TOKEN` | same, sites only | nothing | delete the secret: buying uses the other key | yearly |
 | `BUILDBASE_SCRIPTS_TOKEN` | 1 new key with the same role. 2 GitHub, both environments. 3 a dry run of `backfill-origins` on dev. 4 the old one off | nothing | old key until step 4 | yearly |
 | `BUILDBASE_CLIENT_SECRET` (app + website, or buyer) | 1 have the terminal ready. 2 console > client > Rotate secret. 3 `secret put` within a minute, on every Worker that has it | a sign-in in that minute fails once. Running sessions stay | rotate again | after a leak |
@@ -1715,7 +1725,7 @@ Rotate: put a new key (`a02`) in front, the old one stays for ever, since receip
 
 ### 10.1 Errors: turn them on again (phase 0, first)
 
-The alerts of the app and the sites Worker count Cloudflare "Issues". When the wrangler file doesn't ask for it, "the next deployment turns off Issues" (DOCS), so each file asks for it.
+The alerts of the app and the sites Worker count Cloudflare "Issues", and Issues is off for both: when the wrangler file doesn't ask for it, "the next deployment turns off Issues" (DOCS; app/wrangler.jsonc:31 and app/sites/wrangler.jsonc don't ask). So today nobody hears that buying broke.
 
 Change the `observability` line in app/wrangler.jsonc, app/sites/wrangler.jsonc, app/pictures/wrangler.jsonc and website/wrangler.jsonc, and **add** it to app/fonts-checker/wrangler.jsonc, which has none, to:
 
@@ -1824,7 +1834,7 @@ All mail of the organization shares one number a day, `D` (6.1). Sign-in codes h
 | Where | Setting | Value |
 |---|---|---|
 | BuildBase | the send's class, checked in `claimTransactionalSend`; `kindDailyMax` exists there for class 3 | 30-api |
-| sites Worker, `vars` in the wrangler file | `BUYER_EMAILS_PER_DAY` | a share of D |
+| sites Worker, `vars` in the wrangler file | `BUYER_EMAILS_PER_DAY` | `200` until D is known, then 20% of D. **Set before `BUYER_EMAILS` is on in production.** Today's default is 1,000, the whole day (app/src/lib/selling/buyer-emails.ts:38) |
 | app and sites Workers | `BUYER_EMAILS` | on both or on neither |
 
 Arithmetic: one sale is one email to the buyer and one to each owner and admin, about 3. After 30 new-sale emails to one site in an hour, the rest of that hour goes as one sum (S-01b, 50-messages; 30-api C6).
@@ -1881,10 +1891,10 @@ Step ids are used by 70-work and never change; the order is the table's, so a la
 | I0-01 | O | Merge the change that keeps the purge from removing a site that ever sold (31-data), alone in its release | test site with an order survives the purge on dev; LSC | revert |
 | I0-29 | O | **Save today's order link secret** (9.5 step 1) | with the team | none needed |
 | **I0-35** | A, O | 2.7 step 6 | with the team | none |
-| **I0-39a** | O | **The Cloudflare tokens, first half** (8.2): make the environment `backup`, every token and R2 pair, and save each in its environment. **Before the pull request that uses them is merged** (P0-42): backup.yml then reads names that exist nowhere else, and without them no backup is made from that night on | each environment lists its names | delete the new ones |
+| **I0-39a** | O | **The Cloudflare tokens, first half** (8.2): make the environment `backup`, every token and R2 pair, and save each in its environment. **Before the pull request that uses them is merged** (P0-42): backup.yml then reads names that exist nowhere else, and without them no backup is made from that night on | each environment lists its names; nothing else changed: the old secret still works | delete the new ones |
 | | A | then P0-42: backup.yml, fonts.yml, preview.yml, `scripts/r2-items.mjs`, CODEOWNERS; the same in website and ui | each workflow of 8.2 green once with the new secrets, the backup started by hand the same day | revert |
-| **I0-39b** | O | **Second half**, after all of them ran green, and **before I0-14**. In the steps and tables of this file "I0-39" means both halves | with the team | none |
-| **I0-40** | O | **Domain care** (2.8 rows 1 to 3, M100) | the end dates in `Levuche/ops/settings-log.md` | none needed |
+| **I0-39b** | O | **Second half**, after all of them ran green: delete the old repository secrets, then the old token. **Before I0-14**, whose locks a wide token could lift. In the steps and tables of this file "I0-39" means both halves | the old secret is gone; a pull request whose preview step lists D1 databases is refused | none: a deleted token can't come back, make a new one |
+| **I0-40** | O | **Domain care** (2.8 rows 1 to 3, M100): paid years ahead, renewed by themselves, locked, two people | the end dates in `Levuche/ops/settings-log.md` | none needed |
 | **I0-38** | A, then O | **The order door** (M91, 30-api C63): the website's release with `/order`, logs without addresses (10.1) and the deploy's check; then BuildBase's setting on dev, a receipt of each kind opened; then production (6.6). | the deploy's step is green; a new receipt names `levuche.com/order` and opens; an old `levuche.page/order` link still opens; no `token=` in the logs | the setting back to `levuche.page/order`. The door stays |
 
 **Then, the groundwork.** Rows may run side by side unless one names another.
@@ -1892,12 +1902,12 @@ Step ids are used by 70-work and never change; the order is the table's, so a la
 | Step | Who | Do | Check | Undo |
 |---|---|---|---|---|
 | I0-02 | O | os#3352 is merged (Dec 25, 09:09 UTC): ask for a store sign-in link on dev | the email arrives, and counts in the sign-in day (10.5) | revert app#1493 on dev |
-| I0-05 | O | Look over members and sign-in rules of every service | members' pages | |
+| I0-05 | O | Two-step sign-in for every member of Cloudflare, GitHub, BuildBase, Stripe, then require it on Cloudflare and GitHub. Fewer administrators on Cloudflare | members' pages | untick "require" |
 | I0-06 | O | Read BuildBase's plan (6.1) and today's values of `AFFILIATES_PAYPAL`, `LIVE_SELLING_PILOT` | numbers written into 6.1 | |
 | I0-07 | O | New dev key (9.4; the dev app by 9.3), end date one year on, calendar entry | dev `/_health` ready, a test buy, help sync | old key until switched off |
 | I0-08 | A | Look up reserved names on both databases, then the pull request of 2.5 | the address box refuses `buyer`; old rows still open | remove names |
 | I0-09 | O, or A with his yes | The rest of DNS: `www`, `mail` MX, `rua`, the four "no mail" records on levuche.page (2.1, 2.2). One at a time | www opens levuche.com; test mail to three providers passes | old values, noted first |
-| I0-10 | O | Lowest TLS 1.2, both zones | an own-domain page and the app open | the old value |
+| I0-10 | O | Lowest TLS 1.2, both zones | an own-domain page and the app open | 1.0 |
 | I0-11 | O | GitHub rules (8.4) | a wrongly named branch can't merge | untick |
 | I0-12 | A with his yes | Labels and milestones (8.5) | | delete |
 | I0-13 | A | Dev flags from secrets to `vars` (9.1 rule 6), values copied exactly | "Check selling is set up" green on dev, then production; LSC | revert: the variables stay, so nothing needs setting (9.1 rule 6) |
@@ -1988,7 +1998,7 @@ I2-21 doesn't hold up I2-18: Earnings shows "nothing yet" until then.
 | I3-04 | A, O | Clock test on dev: BuildBase has no clock of its own to move, so the owner runs `age-selling-rows.ts` (60-tests 1) from the run-migration workflow for day 3, 6, 7 | one email each, none twice | option off |
 | I3-05 | O | After O2: windows and clocks as the lawyer left them; every phase 3 row of 00-master 6.1 went out with I1-13's version, or 30 more days start now | | |
 | I3-06 | O | Release, `ORDER_REQUESTS` on in the file; BuildBase's settings of phase 3 (1.8) on in production for the owner's own site for a week, then for all | a refund asked, answered and paid | option off: old requests stay answerable |
-| I3-07 | O | The last mail setting of `mail.levuche.com` (2.6) | three providers | the old value |
+| I3-07 | O | DMARC on `mail.levuche.com` (2.6) | three providers | `p=none` |
 | I3-08 | O | Look at the email day; raise the plan if a normal day passes 60% | | |
 
 ### 11.4 Phase 4: finish the account
@@ -2104,11 +2114,11 @@ Who acts: the owner, or whoever has his access that day. First line for each: wr
 
 | Secret | Extra steps |
 |---|---|
-| `BUILDBASE_API_TOKEN` | deactivate the old key at once, before the new one is everywhere: buying stops for minutes. That is right. Then the new key wherever the old one was |
+| `BUILDBASE_API_TOKEN` | deactivate the old key at once, before the new one is everywhere: buying stops for minutes. That is right. Then new key on sites, app, website, GitHub |
 | `SESSION_SEAL_KEYS` | only the new key; everyone signs in again |
 | Creators' sessions | end them all (I0-35's script) |
 | `ORDER_LINK_KEYS`, or the legacy secret | new key first, old one still read. Then new links for the orders signed with the leaked key |
-| `CLOUDFLARE_API_TOKEN` of any environment, `CLOUDFLARE_BACKUP_TOKEN` | delete it first, then look for new Workers, versions, routes, DNS records. Compare production's counts with last night's `latest.json`, and treat people's data as read |
+| `CLOUDFLARE_API_TOKEN` of any environment, `CLOUDFLARE_BACKUP_TOKEN` | delete it first, then look for new Workers, versions, routes, DNS records. D1 rights count for the whole account (RI-33): compare production's counts with last night's `latest.json`, and treat people's data as read |
 | An R2 pair | delete it in R2 > API tokens; the pair of `backup` or `production` could read every backup: people's data as read. Locked files can't have been changed |
 | `BUILDBASE_SCRIPTS_TOKEN` | off at once, nothing stops; orders of that environment as read |
 | Stripe key | roll it in Stripe with no overlap, save in BuildBase, a test buy |
@@ -2190,8 +2200,9 @@ The domain is gone (not renewed, taken away): the same, and at once the registra
 
 | # | Risk | Who feels it | Answer | Owner of it | Phase |
 |---|---|---|---|---|---|
-| RI-02 | A key ends unnoticed | all work on dev | I0-07 | owner | 0 |
-| RI-03 | A key leaks | everyone | 6.3 | owner | 0, 1 |
+| RI-01 | Error alerts are dead today | everyone who buys | 10.1, I0-03, I0-04 | agent, owner merges | 0 |
+| RI-02 | Dev key ends March 11, 2027 | all work on dev | I0-07 | owner | 0 |
+| RI-03 | One admin key in 4 places, production's has no end | everyone, if it leaks | 6.3 | owner | 0, 1 |
 | RI-04 | A busy day | buyers | more room, buy key | agent, owner | 0 |
 | RI-05 | A deploy of BuildBase is a production deploy for every app | all apps | options off by default, 8.4, parent branches | owner | 0 |
 | RI-06 | Moving flags from secrets to the file with a wrong value stops buying | buyers | copy exactly, health check in the deploy | agent | 0 |
@@ -2211,6 +2222,7 @@ The domain is gone (not renewed, taken away): the same, and at once the registra
 | RI-20 | D1's 10 GB end | all | the size job opens an issue at 2 GB, the selling tables move at 3 GB (4.7), `page_stats_daily` can go alone | agent | later |
 | RI-21 | A lock on the archive keeps something that must go, or a clean-up empties it | a person asking for erasure; every buyer | only our own texts and id lists are locked for good; sellers' policies, which can hold a home address, have no lock (5.2); files 14 days; nothing leaves but by an erasure entry (5.3) | agent, lawyer | 0 |
 | RI-22 | A GET is sent twice (0-RTT) | anyone | a GET never changes anything; test. One exception, `/order/file`: 2.3 | agent | all |
+| RI-24 | One person holds every access | everything | a second administrator with a key in a safe place; password manager with an emergency contact | owner | 0 |
 | RI-25 | Someone sees more than their role needs | buyers, fans, owners | M53 | agent, owner | 0 |
 | RI-26 | A switch is on in one Worker and off in the other | buyers, sellers | one table (1.8), one test, one build check (8.3) | agent | 0 |
 | RI-27 | A name below levuche.com isn't ours | creators | only our own names there (2.7), a nightly check of the zone, a host-only cookie in phase 2 (I2-22) | owner, agent | 0, 2 |
@@ -2219,7 +2231,7 @@ The domain is gone (not renewed, taken away): the same, and at once the registra
 | RI-30 | Repository, issues and logs are public: a hole, an incident or our numbers are read by strangers | buyers, us | `Levuche/ops`, quiet logs (4.6, 8.3), safety rule 6 | agent, owner | 0 |
 | RI-31 | Closing goes live before buyers can sign in: a lost receipt is a lost order | buyers of closed sites | I1-07a before I1-17 | owner | 1 |
 | RI-32 | Fans' shares are spent, or paid without the details the tax office asks for | fans, us | 7.2 rows 6 to 8, two alerts | owner | 2 |
-| **RI-33** | A token is misused | us | tokens only in environments, the owner reviews `.github` and `scripts` (8.2, 8.4) | owner | 0 |
+| **RI-33** | The Cloudflare token for dev can write to production's database: D1 rights count for the whole account. Code on `dev`, and any branch put on the dev app by hand, runs with it | everyone | tokens only in environments, none with D1 for pull requests, the owner reviews `.github` and `scripts` (8.2, 8.4); locks no token can lift (5.1); a copy outside Cloudflare each month (4.6). The whole answer would be a Cloudflare account of its own for dev: the owner's choice, not needed for phase 0 | owner | 0 |
 | **RI-34** | `levuche.page` gets marked as dangerous because of one stranger's page | every buyer with a receipt, every creator | the order door on levuche.com (M91), 12.10, Search Console, the Public Suffix List after a test (2.8) | owner, agent | 0 |
 | **RI-35** | A domain name lapses or is taken over | everybody, for good | 2.8: paid ahead, locked, two people, a nightly look at the end date | owner | 0 |
 | **RI-36** | The door is on the website's Worker: a broken release of a marketing page closes every order | buyers | it answers before Next.js and the cache; the deploy fails without it; a check from outside; never rolled back past it (12.4) | agent | 0 |

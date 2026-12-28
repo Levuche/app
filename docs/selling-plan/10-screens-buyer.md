@@ -218,7 +218,7 @@ The street, postcode, phone or family name of the buyer (1.6) Â· another buyer Â
 | Try again (busy) | link to the same address, form kept | here | |
 | Back to {seller} | link, keeps `ref` | the creator's home | |
 
-After paying, Stripe sends the buyer to SB-05 at `<lv>/order`, never at the creator's own domain (M65, **Release 1**). A site without a domain of its own is on `<lv>` already. Stripe's back link comes to `<site>/buy/<id>?back=1` with the form as it was.
+After paying, Stripe sends the buyer to SB-05 at `<lv>/order`, never at the creator's own domain (M65, **Release 1**; today `successUrl` is made from the address asked, SW/buy.ts:1180, and so is the address after a free claim, :1312). A site without a domain of its own is on `<lv>` already. Stripe's back link comes to `<site>/buy/<id>?back=1` with the form as it was.
 
 **States**
 
@@ -393,7 +393,7 @@ The order page stands on `levuche.page` or `<lv>`, always in the site's look whe
 | Site is | `levuche.page/order` | `<lv>/order` | The creator's own domain, `/order*` |
 |---|---|---|---|
 | Live, no own domain | GET: 303 to `<lv>/order` with the link. With `done=` or `sent=` in the address: **drawn here**, with "Open your order" **(new)** to `<lv>/order` at the foot | draws it | |
-| Live, own domain | **draws it itself** in the site's look | **draws it** | GET: 302 to `levuche.page/order` with the same path and query, for old links. A POST: SB-12 403 with **Open it** to that address, because `form-action` would stop a redirect |
+| Live, own domain | **draws it itself** in the site's look | **draws it**. Change: the 301 to the own domain (SW/serve.ts:1350) skips `/order*`, `/access*`, `/account*` | GET: 302 to `levuche.page/order` with the same path and query, for old links. A POST: SB-12 403 with **Open it** to that address, because `form-action` would stop a redirect |
 | Offline, paused, unpublished | draws it itself, in the site's last look | draws it, as today | as the row above, while the domain points here |
 | Closing, closed | draws it itself, last look | draws it (nobody else ever gets the address, M31) | same |
 | Deleted, row still there | draws it itself, last look | draws it. **Change:** `SW/serve.ts:1415` no longer answers "removed" for `order*` paths | same |

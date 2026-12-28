@@ -125,7 +125,7 @@ M94, M95. The first release is only what must be right first: nobody sees what t
 | 7 | P0-07 | A script that signs people of one organization out once | os | nothing |
 | 8 | P0-20 | Our screens say it in words when somebody may not see the bank or an address | app | nothing |
 | 9 | P0-41 | Every receipt names levuche.com/order, a door we can point anywhere for ever | website | nothing |
-| 10 | P0-42 | Each automatic job gets a Cloudflare key of its own | app+website+ui | I0-39a |
+| 10 | P0-42 | Each automatic job gets a Cloudflare key of its own, so a changed script can't reach the live data | app+website+ui | I0-39a |
 | 11 | P0-19 | The Slack setting only says whether an address is saved | os | nothing |
 | 12 | P1-07a | Our server may ask who sells on a site, and nothing more about them | os | nothing |
 | 13 | P0-08 | Scripts that touch data run from one place, and only look unless told to write | app | P0-42 |
@@ -186,6 +186,7 @@ By repository, a package in two counted at the first: os 21, app 19, design 1, w
 | The ring of order link keys (P0-15, 16) | Today's keys stay as they are |
 | The job that finds missed events (P1-69) | BuildBase keeps page and version on the order itself (P1-09a) and the list of erased orders for 400 days (P1-45), so ours can be written any day later. A delivery that failed is sent again by hand; the weekly ten minutes compare (OW1-6) |
 | The pause of all writes (P0-09) | A restore stops selling by today's switches, and creators are told not to publish for that hour (OW1-8). What they save meanwhile would be lost |
+| A key of its own for each Worker (I1-11, 40-infra 6.3) | One key with an admin's role stays in every Worker, the public sites' Worker too. So a fault there could reach more than it should. **The owner says yes to that knowingly**; it comes at once when a fault in a Worker is found |
 | New terms | No terms page changes: each change asks every seller again. They all wait for the lawyer's one version (O2) |
 | Copies of sellers' policies in the archive (P1-67) | The texts stay in our database; no site that sold is emptied (P0-06, P1-35a) |
 | Dispute screens, closing screens, staff pages | S-20 gives the day and leads into Stripe; a delete is refused with a way to write to us; staff use BuildBase's console |
@@ -276,9 +277,9 @@ Where to press, the check and the undo stand in 40-infra 11 under the same id; O
 | OW0-3 | O | **The first real sale (M95, app#195).** A $1 download on your own live site. Somebody who isn't on your team buys it, opens the file, and you refund it in full. Read every mail both of you got, and write down what was missing, odd or late. Until then nobody is invited |  |
 | I0-29 | O | Save what 40-infra 11 names in the password manager |  |
 | I0-32 | O | Tidy two DNS names, by 40-infra 2.7 rows 1 to 4 |  |
-| I0-40 | O | Look after both domains, by 40-infra 2.8 |  |
+| I0-40 | O | Pay both domains years ahead, renewal by itself, transfer lock on, two people get the notices at an address elsewhere |  |
 | I0-33 | O | Say where the tickets that name a weak spot may live (O11): the new private repository `Levuche/ops`, or BuildBase's private one (7.2). Make it |  |
-| I0-39a | O | Make the keys of P0-42 and save them, by the table of 40-infra 8.2 |  |
+| I0-39a | O | **Make one Cloudflare key for each environment, the environment `backup` and the storage pairs, and save each there**, by the table of 40-infra 8.2. Write your GitHub name on P0-42's ticket. Nothing changes yet: the old key goes on |  |
 | OW0-1 | O | Say yes to the 43 tickets of 7.4, their labels and milestones. An agent makes them (I0-12) | I0-33 |
 | I0-24 | O | Stripe's public details, team and mails. PayPal's Payouts |  |
 
@@ -292,7 +293,7 @@ Where to press, the check and the undo stand in 40-infra 11 under the same id; O
 | I0-30 | O | Turn slice 1's settings on, first dev, then live | P0-03, 20 I0-27 |
 | I0-35 | O | Start P0-07's script, once for dev and once for live | P0-07 I0-32 I0-27 |
 | OW0-2 | O | Tidy up sign-ins and addresses, by 40-infra 11 | P0-19 |
-| I0-39b | O | Look that each job ran green with its new key, the nightly backup too, then finish P0-42 | P0-42 |
+| I0-39b | O | Look that each job ran green with its new key, the nightly backup too. Then delete the old keys in GitHub, then the old key itself | P0-42 |
 | I0-14 | O, or A with his yes | Create the two archive buckets, with their locks, but not yet the lock on `legal/` | I0-39b |
 | I0-38 | A, then O | The order door: the website's release, then BuildBase's one address, dev, then live. Read the next receipt's link | P0-41 |
 | I0-16 | O | Live, in the order of 40-infra 4.5: the release with 0094, the scripts and the stores; then the two fills (who sells on each site, its first order); a backup by hand; a day later the two migrations. Then an agent adds the two new tables to production's part of the backup's list, never before: the nightly backup would turn red | P0-23, 24, 25, 40 |
@@ -317,7 +318,7 @@ Where to press, the check and the undo stand in 40-infra 11 under the same id; O
 | OW1-6 | O | Every week, ten minutes: 40-infra 10.4, the list of erased orders against our rows (P1-45), and the list of 1A.6: has one of the twelve things happened? | OW1-5 |
 | OW1-7 | O | Before the first payout of Levuche's own affiliate program: its details, by hand | I0-24 |
 
-**No new creator is invited to sell before I0-30, I0-32 and I0-38 are done and the go of OW1-5 is given.** The steps I0-05, 06 and 09 are free hours of the same weeks; they stand in section 3.
+**No new creator is invited to sell before I0-30, I0-32 and I0-38 are done and the go of OW1-5 is given.** Two-step sign-in, BuildBase's plan numbers and the rest of the address book (I0-05, 06, 09) are free hours of the same weeks; they stand in section 3.
 
 ### 1A.5 Go or no-go
 
@@ -393,9 +394,9 @@ The three Workers now keep their error alerts on through a deploy (app#1511, on 
 *Done when:* after a release Issues reads "on" for all three; one press brings one email, the same press two hours later a second one · *Tests:* T0-12
 
 **P0-03 · Every money screen asks for the owner or an admin** · app · P0 · S · Change app#438 (its last open box)  
-The team rule of Dec 6 says orders, buyers and money belong to the owner and admins. One rule in one file, with one test, holds it everywhere at once. *Builds:* 30-api 10.1 step 1  
+The team rule of Dec 6 says orders, buyers and money belong to the owner and admins. One rule in one file, with one test, holds it everywhere at once. *Builds:* 30-api 10.1 step 1: `allowed()` answers no to `seeSales` and `sell` unless owner or `admin`. The one screen that asks past it asks `allows('sell')` too  
 *Files:* src/lib/permissions.ts, permissions.test.ts, SITE/edit/page.tsx:237, docs/ROLES.md  
-*Covers:* M53 C22 SS-27 RI-25 I0-26 · *Release 1:* 3 of 43 · *After:* none · *Alone:* yes  
+*Covers:* M53 C22 SS-27 RI-25 I0-26 · *Release 1:* 3 of 43 · *After:* none · *Alone:* yes: merged and released the same hour. The names of its tests say who may, never who could  
 *Done when:* an editor, a viewer and a custom role get "no access" on Orders, one order and the CSV, by screen and by address; owner and admin see what they saw · *Tests:* T0-06
 
 **P0-04 · Selling permissions of a workspace role come only from what was saved for it** · os+sdk · P0 · M  
@@ -438,7 +439,7 @@ A release in two halves, or a job that stopped, should be seen by a machine and 
 *Done when:* two Workers of two commits turn the deploy red within a minute; a job past its limit is named and nothing else; `ready` never changes by it · *Tests:* T0-28, 30
 
 **P0-11 · Buying uses a key of its own** · app · P1 · S  
-Buying has a key and a limit of its own. *Builds:* `BUILDBASE_BUY_TOKEN` (40-infra 6.3).  
+A key that can only start a checkout can't read buyers, and other calls can't use up its limit. *Builds:* `BUILDBASE_BUY_TOKEN` for guest checkout and the referral click, today's key for shipping rates and when it is empty (40-infra 6.3); one more try on 429 with a short wait (C26 last part)  
 *Files:* SW/buy.ts, env.ts, docs/DEPLOY.md  
 *Covers:* R7.3 RI-03 I0-31 C38 · *Waits for:* 100 sellers or 1,000 orders of one · *After:* P0-10 · *Switch:* the secret itself  
 *Done when:* a test buy works with and without the new secret; health says which is used; the key never appears in a log · *Tests:* T0-29
@@ -497,8 +498,8 @@ When P0-05 is on, two of our screens must say it in words and not show a broken 
 *Covers:* M53 · *Release 1:* 8 of 43 · *After:* none · *Alone:* yes, before I0-30  
 *Done when:* an admin reads who to ask; the fans list has no address in the page's data, with the setting on and off · *Tests:* T0-07, 08
 
-**P0-21 · More names are kept for Levuche's own addresses** · app · P1 · S · New  
-More words are kept for Levuche's own pages. *Builds:* the two lists of 40-infra 2.5  
+**P0-21 · More names are kept for Levuche's own addresses** · app · P1 · S · New (its reason stays private)  
+Someone could take `buyer` as their address today and look official. Creators can also make a page at `/messages` or `/purchases`, which we need. *Builds:* the two lists of 40-infra 2.5  
 *Files:* src/lib/handle.ts:86, src/lib/policies.ts:171, tests  
 *Covers:* R7.9 FL-30 I0-08 data 0.7 · *Release 1:* 14 of 43 · *After:* none  
 *Done when:* every name in both lists is refused with today's words; an existing row with one still opens · *Tests:* T0-13
@@ -624,10 +625,10 @@ Every receipt names an address for ever. This one is ours, holds no page of a st
 *Done when:* an old and a new receipt open through it on dev and live; six addresses that aren't the door's go on to the website; no log line holds `token=` · *Tests:* T0-34, LO-38
 
 **P0-42 · Each workflow gets a Cloudflare key of its own, for one environment** · app+website+ui · P0 · M  
-A key stands in one environment and does one job. *Builds:* 40-infra 8.2 and 8.4: backup.yml with the environment `backup`, fonts.yml, preview.yml, `scripts/r2-items.mjs`, CODEOWNERS for `.github` and `scripts`; website and ui the same for their own workflow  
+Today one key stands where every pull request can reach it, and it may write to the live database. After this a key stands in one environment and does one job. The owner saves the new keys first, or no backup is made from the night of the merge on. *Builds:* 40-infra 8.2 and 8.4, what lies between the owner's two steps: backup.yml with the environment `backup`, fonts.yml, preview.yml, `scripts/r2-items.mjs`, CODEOWNERS for `.github` and `scripts` with the name the owner wrote on the ticket; website and ui the same for their own workflow  
 *Files:* app .github/workflows/{deploy,preview,backup,fonts}.yml, scripts/r2-items.mjs, scripts/backup-database.mjs, .github/CODEOWNERS, docs/DEPLOY.md; website deploy.yml; ui storybook.yml  
-*Covers:* RI-33 · *Release 1:* 10 of 43 · *After:* I0-39a  
-*Done when:* each workflow of 40-infra 8.2 ran once and green with its new key · *Tests:* T0-38
+*Covers:* RI-33 · *Release 1:* 10 of 43 · *After:* I0-39a · *Switch:* the secrets themselves: the old one stays until each workflow ran green, then the owner deletes it (I0-39b)  
+*Done when:* each workflow of 40-infra 8.2 ran once and green with its new key, the backup by hand first; a pull request whose preview step lists databases is refused · *Tests:* T0-38
 
 ### Phase 1. Make selling safe (140: os 60, sdk 3, app 69, ui 2, design 4, website 2; 24 in Release 1)
 
@@ -670,10 +671,10 @@ A server that stops between a change and its message leaves the seller or our si
 *Done when:* stopped before or after the event, the pass sends it with the same id and it counts once; a claim older than 10 minutes is taken again · *Tests:* T1-92
 
 **P1-06 · What only Levuche's staff may do has a right of its own** · os · P0 · M  
-Staff's calls have a right of their own. *Builds:* C39: `marketplace_staff`, `staffRef` and reason on each call, `orders/find`, `orders/mismatches`; `affiliates/owed` and `/paid` come in phase 2  
+Staff powers would stand behind the key every public page uses. A right of its own keeps them on one server. *Builds:* C39: `marketplace_staff`, `staffRef` and reason on each call, `orders/find`, `orders/mismatches`; `affiliates/owed` and `/paid` come in phase 2  
 *Files:* os access control's resource list, new S/routes/v1/server/commerce-staff.ts, commerce-orders.ts; console role page  
 *Covers:* M74 RI-03 · *Waits for:* 100 sellers or 1,000 orders of one · *After:* P1-02 · *Switch:* a grant nobody has yet  
-*Done when:* each row of C39's table answers only to who holds the right · *Tests:* T1-98, 133
+*Done when:* a script walks each row of C39's table with the sites Worker's key: 403; the log row is written before the answer; 8 characters that two sellers have list both · *Tests:* T1-98, 133
 
 **P1-07a · The server can read who sells on a site** · os · P0 · S  
 The fill of P0-23 asks which seller belongs to a site, and no call answers that to a server key today. *Builds:* C24, the two reads and nothing else: `GET SRV/sellers` with `workspaceId`, `ids`, `after`, and `GET SRV/sellers/{id}`  
@@ -1278,7 +1279,7 @@ The heart of phase 1. Today a deleted site takes its buyers' files with it. *Bui
 *Done when:* the path table passes on a live, a closed and no site; order A's token with B's number is 404; a GET never changes anything; each press ends on a drawn page of levuche.page, in Chromium · *Tests:* T1-44, 45, 72, 104, 149
 
 **P1-100 · Order pages, sign-in and Your purchases stand on Levuche's own addresses** · app · P0 · M  
-A buyer finds orders, sign-in and Your purchases on the levuche.page address, also when the site has a domain of its own. *Builds:* C42 "On the creator's own domain": the own-domain step skips `/order`, `/access`, `/account`, old links answer 302, sign-in links too. **After paying as well:** `successUrl` and the free answer's address stand on `<handle>.levuche.page`; `buyFormAction` names that host, or the browser stops the free form (10, "Forms that end elsewhere"); a POST on the own domain gets the 403 page with **Open it** (SB-05). The paths work on `<handle>.levuche.page` as today  
+The creator runs their own domain and may lose it one day; a link that opens a buyer's order must not go there. *Builds:* C42 "On the creator's own domain": the own-domain step skips `/order`, `/access`, `/account`, old links answer 302, sign-in links too. **After paying as well:** `successUrl` and the free answer's address stand on `<handle>.levuche.page`; `buyFormAction` names that host, or the browser stops the free form (10, "Forms that end elsewhere"); a POST on the own domain gets the 403 page with **Open it** (SB-05). The paths work on `<handle>.levuche.page` as today  
 *Files:* SW/serve.ts:1347, order.ts:824, buy.ts:1180, 1312, 1531, account.ts, LIB/buyer-access-email.ts  
 *Covers:* M65 SB-01 SB-05 SB-08 SB-09 FL-04 I1-07a · *Release 1:* 15 of 43 · *After:* none  
 *Done when:* no answer or email holds a key for a host outside levuche.page, tried on every path for a site with its own domain; links in old receipts still open · *Tests:* T1-103
@@ -1585,8 +1586,8 @@ Twenty-six emails and the look of the sign-in page. *Builds:* 50-messages 4.19, 
 *Covers:* SB-30 every message of the phase · *Waits for:* 50 buyers with two sellers · *After:* P1-57 · *Switch:* each template's event  
 *Done when:* as P1-58, for these ids
 
-**P2-18 · Who is signed in, first half: the kit and a question the website may ask** · kit+app · P0 · M  
-levuche.com asks the app who is there. *Builds:* C62 step 1, 40-infra 2.7: kit writes and reads both names; `GET /api/who`  
+**P2-18 · A cookie for the dashboard alone, first half: the kit and a question the website may ask** · kit+app · P0 · M  
+The dashboard's cookie should go to one address. First levuche.com needs another way to know who is there. *Builds:* C62 step 1, 40-infra 2.7: kit writes and reads both names; `GET /api/who`  
 *Files:* Levuche/kit cookie helpers; app src/app/api/who/route.ts, src/lib/session-cookie.ts  
 *Covers:* C62 M73 I2-22 · *Waits for:* 100 sellers or 1,000 orders of one · *After:* P1-128 · *Alone:* yes: kit first, then the app  
 *Done when:* the answer holds a name and a picture, never a session, email or role; another origin gets 403; nothing changes for who is signed in · *Tests:* T2-31
@@ -1597,11 +1598,11 @@ The website reads a creator's cookie today. Then it needs none, and buying an ad
 *Covers:* C62 M73 I2-22 · *Waits for:* 100 sellers or 1,000 orders of one · *After:* P2-18 · *Alone:* yes, live before P2-20  
 *Done when:* signed in and out read right on levuche.com; the add-on can be bought and comes back; the website keeps no session · *Tests:* T2-31
 
-**P2-20 · Who is signed in, second half** · app · P0 · S  
-The second step of the same change. *Builds:* C62 steps 2 and 3  
+**P2-20 · A cookie for the dashboard alone, second half** · app · P0 · S  
+The switch itself: the new cookie counts, the old one runs out. *Builds:* C62 steps 2 and 3: both set for 30 days, the new read first, then the old cleared  
 *Files:* src/lib/session-cookie.ts, docs/AUTH.md  
 *Covers:* C62 M73 I2-22 · *Waits for:* 100 sellers or 1,000 orders of one · *After:* P2-19 · *Alone:* yes, alone in its release. Undo: read the old one  
-*Done when:* nobody is signed out by it · *Tests:* T2-31
+*Done when:* nobody is signed out by it; a request to any other name below levuche.com carries no session · *Tests:* T2-31
 
 **P2-21 · The sites Worker tells the buyer site about sellers, and stops their news** · app · P0 · M  
 The buyer site has no database, so it asks for a name, a picture and an address. *Builds:* C40: `StoreDirectory`, `BuyerNews`  
@@ -1610,7 +1611,7 @@ The buyer site has no database, so it asks for a name, a picture and an address.
 *Done when:* 51 asked, 50 answered; a removed site that sold gives a working order address; one person's session never lists another's news · *Tests:* T2-08, 20
 
 **P2-22 · Signing out everywhere covers every store** · app · P0 · M  
-One press signs a buyer out at every seller. *Builds:* C58: `StoreSessions`, `0098_buyer_access_all.sql`, `iat` in the store's cookie  
+Someone who had an hour in the inbox keeps reading "Your purchases" at each seller for 30 days. *Builds:* C58: `StoreSessions`, `0098_buyer_access_all.sql`, `iat` in the store's cookie  
 *Files:* SW/store-sessions.ts, account.ts, LIB/buyer-access.ts:19, migrations/0098_buyer_access_all.sql  
 *Covers:* C58 C40 FL-20 data 2.7 I2-07 · *Waits for:* 50 buyers with two sellers · *After:* P2-21  
 *Done when:* two browsers at two stores are out within a minute; signing in afterwards holds; another person stays; the database down ends nothing and says so · *Tests:* T2-30, 39
@@ -1687,11 +1688,11 @@ The screen must say what ends before it ends. *Builds:* SB-36, `/account/data`, 
 *Covers:* C21 C41 M23 M48 M89 D28 FL-19 A-11 · *Waits for:* 50 buyers with two sellers · *After:* P2-05, 14, 15, 33 · *Switch:* `BUYER_SITE`  
 *Done when:* each thing in the way has a link; every file of every kind stands on one list first; the address is typed; changing one's mind works for 7 days · *Tests:* T2-17, 18, 19, 35, 36, 40
 
-**P2-35 · One rule for every form of the dashboard** · app · P0 · S  
-One rule for every form, held by a test. *Builds:* 30-api 9.3's last rule.  
+**P2-35 · Every form of the dashboard checks where it was sent from** · app · P0 · S  
+The buyer site shares a parent address with the dashboard. *Builds:* 30-api 9.3's last rule, a test over every route and action  
 *Files:* src/lib/same-origin.ts, route handlers, its test over every route and action  
 *Covers:* RI-14 I2-11 · *Waits for:* 100 sellers or 1,000 orders of one · *After:* P1-128 · *Alone:* yes, before P2-26 is on  
-*Done when:* a new route without the rule fails the test
+*Done when:* a POST with the buyer site's `Origin` is 403 on each; a new route without the check fails the test
 
 **P2-36 · A buyer who lands in the dashboard is shown the way, and every page links to the buyer site** · app · P1 · M  
 They are sent to "Make your page" today. *Builds:* SS-28; links on SB-05, SB-09, SB-11 and the join page; "Pages you share" becomes a link  
@@ -1858,10 +1859,10 @@ Three screens share them. *Builds:* `RequestCard`, `LevucheAsks`, `MessageThread
 *Done when:* every state in the gallery, both themes; "changed meanwhile" redraws the buttons
 
 **P3-23 · Buyers' files are passed on piece by piece** · app · P0 · M  
-Files go through in pieces. *Builds:* C42 "Uploads"  
+The Worker that takes a buyer's files also serves every creator's page. Ten big forms at once must not end it. *Builds:* C42 "Uploads": size read first, the right to ask before the body, the form as a stream, two at a time  
 *Files:* SW/upload-stream.ts, sites/wrangler.jsonc  
 *Covers:* C42 C11 M39 I3-02 · *Waits for:* ten refund emails · *After:* P1-98  
-*Done when:* ten forms of 25 MB at once: every page still answers · *Tests:* T3-39
+*Done when:* ten forms of 25 MB at once: a creator's page still answers; a wrong link is refused before a byte is read; `formData()` is called nowhere on this path · *Tests:* T3-39
 
 **P3-24 · Get help on the order page: ask, and see where it stands** · app · P0 · L · Change app#403 (it becomes the buyer's half of returns)  
 The one request path, for guests and signed-in buyers. *Builds:* SB-05a, SB-05b, C42 `/order/help`, `/order/request`, `/order/undo-withdraw`, `/order/label`, two new limiters  
@@ -1936,7 +1937,7 @@ The last door for a buyer whose seller is silent. *Builds:* SS-29 requests, C48 
 *Done when:* each look is logged; both sides get the words; no refund button here · *Tests:* T3-09, 18, 30
 
 **P3-36 · An order's link is asked for when it is needed** · app · P1 · S  
-Links are made when they are needed. *Builds:* `0100_no_stored_link.sql`, after one release without a reader  
+A stored link is a key lying in a drawer, and wrong after a replace. *Builds:* `0100_no_stored_link.sql`, after one release without a reader  
 *Files:* migrations/0100_no_stored_link.sql, LIB/service-orders.ts  
 *Covers:* C23 C12 data 3.6 · *Waits for:* custom work going live · *After:* P1-93 · *Alone:* yes, one release after its last reader  
 *Done when:* no code names the column; service emails still carry a working link
@@ -2103,7 +2104,7 @@ Outline. *Builds:* 60-tests phase 6
 | I0-02 | O | Ask for a store sign-in link on dev and see that the email comes (os#3352 is merged) |  |
 | I0-05 | O | Look at who has access, by 40-infra 11 |  |
 | I0-06 | O | Read BuildBase's plan limits and two settings, `AFFILIATES_PAYPAL` and `LIVE_SELLING_PILOT`, and write the numbers down |  |
-| I0-07 | O | Dev's key, by 40-infra 11 |  |
+| I0-07 | O | A new key for dev, with an end date a year on and a line in the calendar |  |
 | I0-09 | O, or A with his yes | The rest of the address book, by 40-infra 2.7 | I0-32 |
 | I0-10 | O | The encryption setting of both domains |  |
 | I0-11 | O | GitHub's rules as the docs say |  |
@@ -2112,7 +2113,7 @@ Outline. *Builds:* 60-tests phase 6
 | I0-20 | O | The key that may only start a checkout: role, key, secret, dev then live | P0-11 |
 | I0-22 | O | Where alerts about reports go; dev's link to the buyer terms; one event unticked on dev |  |
 | I0-23 | O | Three more uptime checks | P0-10 |
-| I0-25 | O | The last DNS setting of levuche.page, on a quiet day |  |
+| I0-25 | O | Signed DNS for levuche.page, last, on a quiet day |  |
 
 **Phase 1**
 
@@ -2123,7 +2124,7 @@ Outline. *Builds:* 60-tests phase 6
 | I1-06 | O, or A with his yes | Tick phase 1's events on dev and make each happen once | P1-68 I0-16 |
 | I1-14 | A, O | The restore in its long form on dev, with the pause of all writes, the hourly job and the split keys (31-data 7.2, DA-10) | P0-09, 40, P1-69, 70 I1-11 |
 | I1-09 | O | Tick the events live | I1-07 P1-68 |
-| I1-11 | O | The server keys, by 40-infra 6.3. Dev for a week, then live | P1-06, 07a, 07b |
+| I1-11 | O | Split the server keys: `levuche-sites`, `levuche-app`, `levuche-content` and `levuche-scripts`, with the buy key five. Dev for a week, then live. The staff right on the app's key alone, the scripts' key only in GitHub | P1-06, 07a, 07b |
 | I1-17 | O | Phase 1's screens on, one release each: disputes, then staff, then closing as the last | I1-09 I1-11 P1-127, dev half |
 | I1-12 | O | News from sellers on, with its daily cap, when he wants it | P1-64, 116 |
 | O2 | O | The terms are read once, all at the same time |  |
@@ -2164,7 +2165,7 @@ Outline. *Builds:* 60-tests phase 6
 | I3-03 | O | Events and notices of phase 3, dev, then live after the release | P3-11 |
 | I3-05 | O, lawyer | Clocks and windows as the lawyer left them. Not in I1-13's terms: 30 days more | O2 |
 | I3-06 | O | Release; asking for refunds on for his own site for a week, then for all | P3-38, dev half I3-05 |
-| I3-07 | O | The last mail setting of `mail.levuche.com` |  |
+| I3-07 | O | The firm mail rule on `mail.levuche.com` |  |
 | I3-08 | O | Look at the email day; raise the plan at 60% |  |
 
 **Phase 4**

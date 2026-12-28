@@ -40,11 +40,11 @@ Numbers. C1 to C22 keep their meaning from research/04. C23 to C39 are new Build
 
 What follows from the last row and the two before it:
 
-1. Levuche runs on app-server keys, so nothing its code needs may live only under `/api/marketplace`. C24 gives the staff pause and the fee schedule a server route.
+1. Levuche runs on app-server keys, so nothing its code needs may live only under `/api/marketplace`. Two calls break this today: the staff pause (LIB/pause-seller.ts:54, :139) and the fee schedule (LIB/fee-schedule.ts:8). C24 gives both a server route.
 2. A browser never gets the org key, a BuildBase session id of the buyer site, or someone else's order token.
 3. **Whose address is counted** (M71). BuildBase takes a visitor's address from us only on calls that carry the org key: `buyerIp` on server checkout (exists, S/routes/v1/server/commerce-guest.ts:60), and the header `x-buyer-ip` on `SRV/guest/orders/…` (C37). Anywhere else the header is ignored. So limits count people and orders, never our Worker.
 4. **By seller, never by site** (M83). Every read of orders, buyers, requests, messages, answers, tips, stops and origins filters by `sellerId`. `workspaceId` and a site's id only say which door was used. `WS/` routes resolve it with `sellerOfWorkspace` (C18), so after a handover nobody reads the other owner's buyers. A test asks each list as the new and as the old owner.
-5. **A right for each key** (M74). `SRV/` rows name the grant they need. Whatever only our staff may do asks for `marketplace_staff`, which stands on the dashboard app's key alone (C39). The public sites Worker's key can't do it, so a hole in a creator's page can't either. That key also has **no update on orders**. What it needs for a buyer who holds a link asks for a grant of its own, `marketplace_order_links` (C37).
+5. **A right for each key** (M74). `SRV/` rows name the grant they need. Whatever only our staff may do asks for `marketplace_staff`, which stands on the dashboard app's key alone (C39). The public sites Worker's key can't do it, so a hole in a creator's page can't either. That key also has **no update on orders**: today that right would let it charge the rest of a deposit, mark a line done, end a membership, cancel a call without money back and ship or reject a return (commerce-orders.ts:141 to :170, commerce-subscriptions.ts:54, commerce-bookings.ts:59, commerce-shipments.ts:102, :211, all in S/routes/v1/server). What it needs for a buyer who holds a link asks for a grant of its own, `marketplace_order_links` (C37).
 
 ### 1.2 Headers
 
@@ -62,7 +62,7 @@ What follows from the last row and the two before it:
 
 | Session | Where it is kept | Lasts | May call |
 |---|---|---|---|
-| Creator | Cookie for all of levuche.com holding BuildBase's session id (app/src/lib/buildbase.ts, `SESSION_COOKIE_NAME`; `Domain=levuche.com`, app/docs/AUTH.md:43). Phase 2: host-only on app.levuche.com, and levuche.com asks C62 | 30 days | Everything that person may |
+| Creator | Cookie for all of levuche.com holding BuildBase's session id (app/src/lib/buildbase.ts, `SESSION_COOKIE_NAME`; `Domain=levuche.com`, app/docs/AUTH.md:43). A browser sends it to **every** name below levuche.com, so nothing we don't run may stand on one (M73, phase 0, 40-infra 2.1). Phase 2: host-only on app.levuche.com, and levuche.com asks C62 | 30 days | Everything that person may |
 | Agent a creator approved | A BuildBase session of its own, with the mark `agentClient` (C59) | as its grant | Reads and drafts; lines marked A in 9.2 refuse it |
 | Buyer site | `__Host-levuche_account` on buyer.levuche.com, BuildBase's session id sealed (M5; format in 40-infra 3.4) | 30 days, never past BuildBase's own end | Only C9's list |
 | One seller's `/account` | `__Host-levuche_buyer` on that address: a sealed email, site id and, from phase 2, the time it was made (LIB/buyer-access.ts) | 30 days, or until "sign out everywhere" (C58) | Not a BuildBase session. The sites Worker asks with the org key |
@@ -1215,7 +1215,7 @@ Phase 1, **Release 1** · no setting: a key's right, `marketplace_order_links`, 
 - `url` is `terms.orderPageUrl` (SM/public.ts) with the order's id and token put in, by the one function the receipt uses. No address set: `url: null`.
 - `GET ME/orders/{id}` answers the same string as `orderUrl`. Lists never do.
 - Never logged: the route is in the list of paths whose answer the request log leaves out. The answer is `no-store`.
-- **Why:** the token is asked for when it is needed instead of being kept (C12). `service_orders.order_token` goes with migration `0100` in phase 3 (31-data 4.4).
+- **Why:** Levuche keeps the token in `service_orders.order_token` today, to write emails later. A stored copy is wrong after C12 and is a key lying in a database. Phase 1 asks C23 and falls back to the column, which stays until migration `0100` in phase 3 (31-data 4.4).
 - **Files:** os: commerce-orders.ts, SM/order-token.ts (`orderUrlFor(order)`). app: LIB/service-orders.ts, service-paid.ts, sites/src/service-night.ts.
 - **Tests:** same string as in the receipt · after a replace the new one · another org's order 404 · the token isn't in any log line · the scripts' key: 403.
 
@@ -1223,7 +1223,7 @@ Phase 1, **Release 1** · no setting: a key's right, `marketplace_order_links`, 
 
 Phase 1 · no setting · M26 · repairs `/staff`'s pause and levuche.com/fees. **In two halves:** `GET SRV/sellers` (with `workspaceId`, `ids`, `after`) and `GET SRV/sellers/{id}` are Release 1 and come first, because the fill of C44 can't run without them; the rest comes with closing
 
-An app-server key can't call `/api/marketplace` (1.1), so the staff pause and the fee page get server routes of their own (40-infra 6.3).
+An app-server key can't call `/api/marketplace` (1.1), so these two have failed since the key changed, or work only with an admin key, which no Worker may hold (40-infra 6.3).
 
 | Call | Grant of the key's role | Body or query | Answer | Errors |
 |---|---|---|---|---|
@@ -1767,7 +1767,7 @@ Phase 1, the rest marked · M2, M3, M64, M65 · SB-05 to SB-07, SB-13, SB-11 · 
 | not found | neutral look | | |
 
 **The buy page on an own domain doesn't make such a link either** (Release 1, with the skipping of own domains above): `successUrl` of a checkout and the address after a free claim or a free call are made from `<handle>.levuche.page`, not from the address asked (SW/buy.ts:1180, :1312). On dev that address is `https://sites-dev.levuche.com/<handle>` (10, `<lv>`): only an own domain is replaced, and `buyFormAction` (:1531) names that host beside Stripe's; `cancelUrl` stays on the address the buyer came from, it holds no key.
-**Why no key ever goes to an own domain** (M65): the creator runs that domain's DNS and can put a server of their own in front at any time, and after it lapses its next owner gets the links. With one they'd act as the buyer: take back a request, press "I'll wait", correct the email. So serve.ts's own-domain step skips `/order*`, `/access*` and `/account*`, and sign-in links (A-02, `StoreDoor`) and "Your purchases" stand on `<handle>.levuche.page` too. The page says "Sold by {seller}" and links back to their domain.
+**Why no key ever goes to an own domain** (M65): the creator runs that domain's DNS and can put a server of their own in front at any time, and after it lapses its next owner gets the links. With one they'd act as the buyer: take back a request, press "I'll wait", correct the email. Today the apex sends the link to the site's address (SW/order.ts:824) and that goes on to the own domain, "same path and query" (SW/serve.ts:1347). So serve.ts's own-domain step skips `/order*`, `/access*` and `/account*`, and sign-in links (A-02, `StoreDoor`) and "Your purchases" stand on `<handle>.levuche.page` too. The page says "Sold by {seller}" and links back to their domain.
 
 **A press ends where it began.** On `levuche.page` a GET of `/order` with `done=` or `sent=` is drawn there, never sent 303 to the site, and links on with "Open your order". No POST may end on another host, except Stripe's on `/order/pay` and `/order/membership`: the page's `form-action 'self'` holds a form's redirect too (SW/visitor.ts:94), so the press would be done and the buyer would see a blocked page and press again.
 
@@ -2173,7 +2173,7 @@ Phase 2 · M80 · SB-20, SB-33, FL-27, F-16
 
 Phase 2; new links to all orders: C12 `replace-all`, phase 3 · SB-35, SB-38, FL-20
 
-**What this adds.** "Sign out everywhere" also ends the sign-ins at sellers' addresses (LIB/buyer-access.ts).
+**Missing.** "Sign out everywhere" ends BuildBase's sessions only. The sign-in at a seller's address is a sealed cookie good for 30 days with the email inside, which only the browser that holds it can end (LIB/buyer-access.ts:19). Someone who had an hour in the inbox keeps reading "Your purchases" at each seller.
 
 `StoreSessions.endAll(session: string)` → `{ ok: true } | { ok: false, why: 'signed_out' | 'busy' }`: asks `GET /public/profile` itself, and for each proven address writes one row of kind `all` in `buyer_access`: the keyed hash of the address **without a site**, and `at` (31-data 4.21); an older one is overwritten. No address is kept.
 
@@ -2193,7 +2193,7 @@ The pages say "within a few minutes" there. Phase 2 for `stop` and the deletion,
 
 Phase 2 · M73 · with the dashboard's host-only cookie, 40-infra 2.1
 
-The dashboard's cookie becomes `__Host-` on app.levuche.com alone. Before that, the website asks:
+Today levuche.com reads the same cookie as the dashboard, which is why it is set for the whole domain. Before the cookie becomes `__Host-` on app.levuche.com alone, the website asks:
 
 `GET https://app.levuche.com/api/who` → `{ signedIn: false } | { signedIn: true, name: string | null, picture: string | null, userId: string }`
 
@@ -2304,7 +2304,7 @@ if (toOrder) return toOrder;
 
 It stands before the page cache and before Next.js, so a fault in a page of the website doesn't stop it. A Worker that doesn't start does: that is why the deploy's own check asks for it (40-infra 8.3) and Better Stack watches it (10.3).
 
-**The key and the logs.** `redact_query_string: true` and `invocation_logs: false` stand in website/wrangler.jsonc (40-infra 10.1), so no log holds an order's key. The door logs nothing itself.
+**The key and the logs.** levuche.com's Worker keeps Cloudflare's own invocation logs today (website/wrangler.jsonc, `"observability": { "enabled": true }`), and those hold the whole address of every request. So `redact_query_string: true` and `invocation_logs: false` go out **in the same pull request** (40-infra 10.1), before BuildBase's setting is changed. The door logs nothing itself.
 
 **BuildBase.** One setting names the page for every receipt, gift, booking and shipment mail: `terms.orderPageUrl` (`URL_FIELDS`, SM/settings.service.ts:538; saved with the settings' `PATCH`, S/routes/marketplace/index.ts:459). It becomes `https://levuche.com/order`, on dev `https://dev.levuche.com/order`. **Four** places build an order's link by hand today, each with `new URL(page)`, the order's id and `orderToken`: system-event-emitter.service.ts:3375 and :3435, shipments.service.ts:249, bookings.service.ts:1867 on. They become one function, `orderUrlFor(order, { path?, params? })`, with C23: `path` is one word (`late`), added behind the setting's own path. Nothing else changes for other apps.
 
@@ -2764,24 +2764,24 @@ With C14, `pending` addresses live on the payee and are never in a seller's answ
 | # | What | How | Phase |
 |---|---|---|---|
 | 4 | A guest's id is their email, and `buyer.id` is in the seller's answers | C20: `buyer.key` | 3, with a first look in 1: Levuche never writes `buyer.id` to a log or a page |
-| 5 | Keys | a key for each Worker and script, each with its own narrow rights (40-infra 6.3, C37) | 0, 1 |
+| 5 | One admin-role key in app, sites, website, GitHub | five keys (40-infra 6.3). The sites key can't refund, charge, ship, mark done or cancel: no update on orders at all, only `marketplace_order_links` (C37) | 0, 1 |
 | 5b | The address in receipts | the door on levuche.com, C63 (M91) | 0 |
-| 6 | An order's link is asked for when it is needed | C23 | 1, 3 |
+| 6 | Order links stored in `service_orders.order_token` | C23, then the column goes | 1, 3 |
 | 7 | An order's link after the buyer was erased | `buyerErasedAt` (31-data 4.6) | 1 |
 | 8 | A deleted site's seller is closed | C1, C2 | 1 |
 | 9 | The creators' cookie | the host-only cookie and C62 (40-infra 2.1, M73); Origin check (9.3), C9 for the buyer site | 0; 2 |
 | 10 | What an agent's session may do | C59, then `AGENT_NOT_ALLOWED` on lines A | 1 |
 | 11 | What an erasure takes with it | 31-data 8.4 (M82) | 1 |
-| 12 | Buying has a key of its own | `levuche-buy` may only create | 0 |
+| 12 | The buy key could be used for reading every buyer | `levuche-buy` may only create | 0 |
 | 13 | Checkout limits | C38 | 0; 1 |
 | 14 | Limits of guest calls | C37 | 1 |
 | 15 | What an order's link shows | C27, `maskOrderLinks` | 1 |
-| 16 | Where order links lead | C42 (M65) | 1 |
+| 16 | Order links go to creators' own domains | C42 (M65) | 1 |
 | 17 | A corrected email address waits | C13 (M60) | 3, before correcting opens |
 | 18 | Confirmed reply address, reserved shop names | C27; C24 | 1 |
-| 19 | Staff powers have a right of their own | C39 | 1, before any staff route |
+| 19 | Staff powers behind the public Worker's key | C39 | 1, before any staff route |
 | 20 | Typed words in our emails | `mailExcerpt`, C11 | 1 for the closing note, 3 |
-| 21 | "Sign out everywhere" covers the stores | C58 | 2 |
+| 21 | "Sign out everywhere" leaves the stores open | C58 | 2 |
 | 22 | After a handover lists by site or workspace would show the old owner's buyers | 1.1 point 4, C18 | 1 the filters, 4 |
 
 ---
