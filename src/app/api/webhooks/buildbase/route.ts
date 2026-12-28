@@ -27,7 +27,9 @@ import { emailConfig } from '@/lib/transactional-email';
  * src/lib/billing-events.ts; a page taken offline emails its creator after
  * the answer (src/lib/billing-email.ts, off without BUILDBASE_API_TOKEN).
  * An idle guest Buildbase removed (#1113) has their unpublished pages
- * removed for good after the answer too (src/lib/guest-cleanup.ts).
+ * removed for good after the answer too (src/lib/guest-cleanup.ts). What the
+ * app kept about an erased buyer's orders goes before the answer
+ * (src/lib/selling/erase-orders.ts).
  */
 export const dynamic = 'force-dynamic';
 
@@ -74,6 +76,7 @@ export async function POST(request: Request) {
     secret,
     env,
     catalog,
+    files: fileBucket,
     // After the answer, so Buildbase never waits on (or retries for) it.
     onTakenOffline: async (takedown) =>
       after(() =>

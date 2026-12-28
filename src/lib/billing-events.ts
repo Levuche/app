@@ -25,7 +25,9 @@
 // go to ./selling-events.ts and its own log, `selling_events`.
 // affiliate.joined comes here too, for the email to a page's owner when a
 // fan waits for their yes (./selling/fan-waiting.ts); it isn't logged. So
-// do a membership's events (./selling/member-notices.ts).
+// do a membership's events (./selling/member-notices.ts). buyer.erased
+// (app#1572) makes the app forget that buyer's orders, before the answer
+// (./selling/erase-orders.ts).
 import {
   type IAddOn,
   verifyStandardWebhook,
@@ -42,7 +44,13 @@ import {
   type GuestPages,
 } from './guest-cleanup.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
+import type { FileBucket } from './files.ts';
 import type { SellingEnv } from './selling/db.ts';
+import {
+  BUYER_ERASED,
+  eraseOrders,
+  readErasure,
+} from './selling/erase-orders.ts';
 import {
   FAN_JOINED,
   type FanWaiting,
@@ -175,6 +183,11 @@ export interface WebhookInput {
    * email is sent once. Best-effort: the fan shows on Selling > Affiliates.
    */
   onFanWaiting?: (waiting: FanWaiting) => Promise<unknown>;
+  /**
+   * The bucket with the files delivered for custom work, asked for only
+   * when a buyer was erased (app#1572).
+   */
+  files?: () => Promise<Pick<FileBucket, 'delete'>>;
 }
 
 /** A live page this event took offline, for the creator's email. */
@@ -543,6 +556,50 @@ async function toldMember(input: WebhookInput, parsed: unknown) {
 }
 
 /**
+ * A buyer Buildbase erased (app#1572). Done before the answer, unlike the
+ * rest: anything but a 200 makes Buildbase send it again, and what it still
+ * misses the nightly look does (sites/src/erased-buyers.ts).
+ */
+async function forgetBuyer(
+  input: WebhookInput,
+  parsed: unknown
+): Promise<WebhookAnswer> {
+  const erasure = readErasure((parsed as { data?: unknown }).data);
+  if (!erasure) return answer(400, { error: 'not-an-erasure' });
+  try {
+    if (!input.files) throw new Error('No bucket');
+    const done = await eraseOrders(
+      input.env,
+      await input.files(),
+      erasure,
+      'event'
+    );
+    // Counts only: never which orders.
+    console.log(
+      JSON.stringify({
+        message: 'Erased buyer',
+        orders: erasure.orderIds.length,
+        done,
+      })
+    );
+    return answer(
+      200,
+      done === 'duplicate'
+        ? { received: true, duplicate: true }
+        : { received: true }
+    );
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: 'Could not forget an erased buyer',
+        error: error instanceof Error ? error.name : 'unknown',
+      })
+    );
+    return answer(500, { error: 'not-erased' });
+  }
+}
+
+/**
  * One delivery, start to end. The secret is checked first (none set: 503
  * and nothing read), then the signature over the raw body (401), then the
  * body. An id seen before answers 200 and changes nothing; an event this
@@ -588,6 +645,7 @@ export async function handleBuildbaseWebhook(
       await toldMember(input, parsed);
     return taken;
   }
+  if (event.name === BUYER_ERASED) return forgetBuyer(input, parsed);
   // What a member pays changed (#385): its own row and replay check.
   if (isMemberEvent(event.name)) {
     await toldMember(input, parsed);

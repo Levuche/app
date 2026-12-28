@@ -18,6 +18,7 @@ const COUNTED = [
   'buyer_emails',
   'buyer_email_recipients',
   'buyer_email_stops',
+  'buyer_erasures',
 ];
 
 /** Those whose rows name their seller once a migration gives them the column. */

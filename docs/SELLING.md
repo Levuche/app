@@ -159,7 +159,8 @@ Buildbase console; agents never change webhooks.
    `payout.failed`, `payout.paid` and `seller.status_changed` to the events
    it already takes, `affiliate.joined` where `OWNER_AFFILIATES` is on, and
    for memberships `item_subscription.created`, `.renewed`,
-   `.canceled`, `.resumed`, `.ended` and `.changed`.
+   `.canceled`, `.resumed`, `.ended` and `.changed`, and `buyer.erased`
+   ([below](#buyers-buildbase-erased-1572)).
    The signing secret stays the same.
 2. Check it on app-dev with test keys: buy with the card ending 4242 and
    see `Buildbase selling event` with `order.paid` and `recorded` in the
@@ -170,6 +171,40 @@ Buildbase console; agents never change webhooks.
    `https://app.levuche.com/api/webhooks/buildbase`.
 
 Until the events are added, nothing is sent and nothing changes.
+
+## Buyers Buildbase erased (#1572)
+
+When a buyer deletes their account, or the team erases a guest in the
+Buildbase console, Buildbase takes their name, email and address off its own
+records. Levuche keeps none of those, but it keeps things they wrote. So
+Buildbase says which orders were theirs, by id only, and
+`src/lib/selling/erase-orders.ts` forgets them here too.
+
+- **What goes.** The message with a tip, the answers to a service's
+  questions, both sides' notes, the delivered link and file (its bytes in R2
+  first), the token of the order's page, and the copies of emails that went
+  to them. A reminder still to go is skipped.
+- **What stays.** The order in Selling, that custom work was started and
+  delivered and when, what the buyer agreed to, where the order came from,
+  and that somebody asked a page for no more emails. None of it has a name,
+  an email or a word of theirs.
+- **Told by the webhook.** `buyer.erased` comes in parts of up to 500 orders.
+  The work is done before the answer, and any failure answers 500, so
+  Buildbase sends it again. A part done before changes nothing
+  (`buyer_erasures`, 0110).
+- **And looked for each night.** The sites Worker reads Buildbase's own list
+  (`GET /api/v1/server/commerce/erasures`, kept for 400 days) and does every
+  part that has no row (`sites/src/erased-buyers.ts`). That covers an event
+  that never came, an erasure from before the event was added, and a database
+  put back from an older copy. Its API key needs to read
+  `marketplace_erasures`; without that the night's log line `Erased buyers`
+  says `"failed":"403"`, and the webhook still works.
+- **Check it on dev.** Tip a page with a message as a guest, erase that guest
+  in the Buildbase console, then open Selling > Orders: the order is there
+  and the message is gone.
+- **Not covered.** What someone sends through a form section isn't an order:
+  the page's owner deletes it in Form answers. The nightly database copies
+  keep an erased buyer until they're deleted after 90 days.
 
 ## Discount codes (#263)
 

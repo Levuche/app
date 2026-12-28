@@ -20,6 +20,7 @@ import { clearBuyerAccess } from '../../src/lib/selling/buyer-access';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
 import { mailFromSellerOn } from '../../src/lib/selling/mail-from';
 import { runMemberNight } from '../../src/lib/selling/member-notices';
+import { eraseMissedBuyers } from './erased-buyers';
 import { fillSellerIds } from './fill-seller-ids';
 import { handleBase } from './locate';
 import { render } from './render';
@@ -55,7 +56,9 @@ async function answer(
  * clean-up, then the own-domain reminder emails (#590,
  * src/lib/domain-reminders.ts), then orders of custom work (#395,
  * ./service-night.ts), then memberships (#385,
- * src/lib/selling/member-notices.ts), then rows without a seller (./fill-seller-ids.ts).
+ * src/lib/selling/member-notices.ts), then buyers Buildbase
+ * erased (./erased-buyers.ts), then rows without a seller
+ * (./fill-seller-ids.ts).
  * Logs one line each; a failed night can be run again for its day
  * while Analytics Engine still has it (docs/SITES.md "Reading").
  */
@@ -104,6 +107,13 @@ async function nightly(env: SitesEnv) {
         ...(await runMemberNight(env, serviceMailOf(env))),
       })
     );
+  // Buyers Buildbase erased and the webhook didn't hear of (#1572).
+  console.log(
+    JSON.stringify({
+      message: 'Erased buyers',
+      ...(await eraseMissedBuyers(env, mailConfig(env))),
+    })
+  );
   // Rows of a sale that don't name their seller yet.
   console.log(
     JSON.stringify({

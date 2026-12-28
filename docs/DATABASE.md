@@ -138,6 +138,9 @@ kept when the page is removed for good, as a payment's record.
 `0107_memberships.sql` adds what a Membership's sale card showed, and
 `0108_member_notices.sql` is for `member_notices`, what a membership's
 events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385)).
+`0110_buyer_erasures.sql` is for `buyer_erasures`, which buyers' orders
+were forgotten after Buildbase erased the buyer
+([SELLING.md](SELLING.md#buyers-buildbase-erased-1572)).
 `0106_discount_codes.sql` is for `sites.codes_until`, until when the page
 has a discount code that works (#263; null for none): the codes themselves
 are Buildbase's ([SELLING.md](SELLING.md#discount-codes-263)).
@@ -191,6 +194,7 @@ addresses a page holds and its reports:
 | `buyer_email_stops`      | buyer who asked a page to stop, by that hash, and when                                                                                                                                                                                                                                                                                   |
 | `member_notices`         | email about a membership, or end to ask Buildbase for (#385): its event or day, the kind, Buildbase's subscription, when, tries and when it was done; no address                                                                                                                                                                         |
 | `checkout_reminders`     | unpaid checkout whose buyer asked for one reminder (#279): the order, when they asked, where it stands, tries, and the same hash once sent; its id is the stop link's code; no address                                                                                                                                                   |
+| `buyer_erasures`         | part of an erasure at Buildbase whose orders were forgotten (#1572): its run and part, how many orders, whether the webhook or the nightly look heard of it, and when; no order, name or address; without a row it is still to do                                                                                                        |
 | `ops_flags`              | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                                                                                                                                                    |
 | `selling_switches`       | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                                                                                                                                                             |
 | `video_covers`           | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                                                                                                                                                                  |
@@ -293,9 +297,9 @@ Selling > Orders reads it, for someone who may see the page's sales
 (`seeSales`), and shows it only beside an order Buildbase says is paid now,
 so a refund hides it. It is never on the live page, in a log, in analytics
 or in any AI agent's tool. It is not a record: purging a deleted site
-deletes its rows. A buyer's erasure request is handled by hand for now, by
-deleting their row by order id, because Buildbase's guest erasure doesn't
-say which orders it erased.
+deletes its rows. When Buildbase erases a buyer it says which orders were
+theirs, and their messages go with the rest
+([SELLING.md](SELLING.md#buyers-buildbase-erased-1572)).
 
 `service_orders` and `order_answers` (0081) keep what a buyer of custom work
 answered (#395), because Buildbase's guest checkout has no field for it.
@@ -350,7 +354,7 @@ Form entries get their own table in a later migration.
 The tables that grow with orders (`SELLING_TABLES` in
 `src/lib/selling/db.ts`: `order_origins`, `buyer_consents`, `selling_events`,
 `tip_messages`, `service_orders`, `order_answers`, `service_mails`, `member_notices` and the `buyer_email*`
-ones and `checkout_reminders` today) may get a database of their own when this one grows large. So
+ones, `checkout_reminders` and `buyer_erasures` today) may get a database of their own when this one grows large. So
 that the move is small, the two groups are kept apart from now on:
 
 - All code reaches the selling tables through `sellingDb(env)`, and calls
@@ -526,8 +530,9 @@ names the newest good copy and its row counts.
 Tables the app trims by itself are in `TRIMMED_TABLES` and their rows are
 never compared: the nightly job forgets a checkout nobody paid after two
 days, with its answers, so `service_orders` and `order_answers` can lose
-half their rows in one night on a quiet database (#1666). A new nightly
-clean-up adds its table there in the same pull request.
+half their rows in one night on a quiet database (#1666). So can
+`tip_messages` and `buyer_email_recipients` when a buyer is erased (#1572).
+A new nightly clean-up adds its table there in the same pull request.
 
 A run that saved nothing or whose check failed is red, and so is one without
 a bucket. A copy whose check failed is kept, with what was wrong and the

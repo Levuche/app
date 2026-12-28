@@ -530,7 +530,7 @@ owner (the agent connector never changes webhooks):
    `user.deleted` and `workspace.deleted` (the last two free the pages an
    idle guest leaves behind, #1113), and the selling events `order.paid`,
    `order.refunded`, `order.disputed`, `order.fulfilled`, `payout.failed`,
-   `payout.paid` and `seller.status_changed` (#351,
+   `payout.paid`, `seller.status_changed` and `buyer.erased` (#351, #1572,
    [SELLING.md](SELLING.md#setup-owner)),
    and copy its signing secret (shown once).
 2. Set it on the dev Worker, never in the repo:
