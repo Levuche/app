@@ -21,6 +21,7 @@ const WORDS = {
   payWhatYouWant: (least: string) => `PWYW from ${least}`,
   free: 'Free',
   from: (least: string) => `From ${least}`,
+  aMonth: (price: string) => `${price} a month`,
 };
 const PWYW = readLivePrice({
   id: 'p2',

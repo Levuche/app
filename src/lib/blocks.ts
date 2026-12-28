@@ -11,7 +11,7 @@ import {
   LOOK_SETTINGS,
   SITE_FONTS,
   FONT_CATALOGUE,
-  blockInfo,
+  blockInfo as kitBlockInfo,
   cleanSellRef,
   fitsSetting,
   isRichDocText,
@@ -61,6 +61,13 @@ import { ownFontStackName } from './own-font-refs.ts';
 import { isPictureAddress } from './pictures.ts';
 import { sectionLinkProblems, sectionRuledSettings } from './section-links.ts';
 import { BOOKING_CARD } from './selling/calls.ts';
+import {
+  canBeMembersOnly,
+  MEMBERS_ONLY,
+  membersOnlyValue,
+} from './selling/members-only.ts';
+import { MEMBERSHIP_TABLE } from './selling/memberships.ts';
+import { SERVICE_CARD } from './selling/services.ts';
 import {
   hasProductSetting,
   linksToProduct,
@@ -219,7 +226,7 @@ export const isSavedBlock = (type: string) =>
 
 /**
  * The selling sections (#186, #193; pack-row #357; tip-jar #361;
- * service-card #348): saved
+ * service-card #348; pricing-table #346): saved
  * and edited like any block once on a page, but added only on a page whose
  * selling is visible (sellingVisible), as "Not on sale yet": by the creator
  * from Add a section (SELLING_CHOICES in section-menu.ts) or by an AI
@@ -236,6 +243,8 @@ export const SELLING_BLOCKS = [
   'tip-jar',
   // A Service (#348): custom work, with questions and a delivery time.
   'service-card',
+  // A Membership (#346): tiers paid by the month or the year.
+  'pricing-table',
 ] as const;
 export type SellingBlockType = (typeof SELLING_BLOCKS)[number];
 
@@ -285,6 +294,8 @@ export const PRODUCT_SETTINGS: readonly string[] = [
   'newTab',
   'sponsored',
   'nofollow',
+  // A Membership's tiers (#346).
+  'plans',
 ];
 
 /**
@@ -314,9 +325,30 @@ export function panelSettings(
  */
 export const APP_OWNED_SETTINGS = ['sell', 'sellLabels'] as const;
 
+/**
+ * ui's own entry for a block. A Membership (#346) sells one product whose
+ * tiers are its variants, but ui's pricing table takes a product on each
+ * plan and none on the section: here it has a `sell` like every other
+ * selling section, so a save keeps the pick and Publish checks it.
+ */
+function blockInfo(type: string): ReturnType<typeof kitBlockInfo> {
+  const info = kitBlockInfo(type);
+  if (type !== MEMBERSHIP_TABLE || !info) return info;
+  const sell = kitBlockInfo(SERVICE_CARD)?.settings.find(
+    (field) => field.name === 'sell'
+  );
+  return sell ? { ...info, settings: [...info.settings, sell] } : info;
+}
+
 /** Whether a block takes a product to sell (a `sell` setting in ui). */
 const sellsProducts = (type: string) =>
   Boolean(blockInfo(type)?.settings.some((field) => field.type === 'product'));
+
+/** Whether a creator may set a section to be for members only (#383). */
+export const takesMembersOnly = (type: string) =>
+  isSavedBlock(type) &&
+  !isSellingBlock(type) &&
+  canBeMembersOnly(type, sellsProducts(type));
 
 /**
  * The details a section shows that the app reads on the server and keeps
@@ -774,9 +806,11 @@ export function blockPanel(type: string): BlockPanel | undefined {
             ? CREATOR_SELLING_WORDS.section.tip.name
             : type === 'service-card'
               ? CREATOR_SELLING_WORDS.section.service.name
-              : selling
-                ? CREATOR_SELLING_WORDS.section.name
-                : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
+              : type === 'pricing-table'
+                ? CREATOR_SELLING_WORDS.section.membership.name
+                : selling
+                  ? CREATOR_SELLING_WORDS.section.name
+                  : (LABELS[type as EditorBlockType] ?? RETIRED_BLOCKS[type]),
     kind: info.kind,
     settings: forNow(type, editable(info.settings, SERVER_ONLY[type])).filter(
       (field) => !selling || !PRODUCT_SETTINGS.includes(field.name)
@@ -876,10 +910,18 @@ export function savedProps(
   const names = new Set([
     ...[...panel.settings, ...panel.look, ...panel.typed].map((f) => f.name),
     ...appOwnedSettings(type),
+    // Who sees it (#383), whatever the section: a save that sends it keeps
+    // it, and one that sends none means everyone.
+    MEMBERS_ONLY,
   ]);
+  const who = props[MEMBERS_ONLY];
+  if (who !== undefined && who !== null && !membersOnlyValue(who)) return null;
   const kept = Object.fromEntries(
     Object.entries(props).filter(
-      ([name, value]) => names.has(name) && value !== undefined
+      ([name, value]) =>
+        names.has(name) &&
+        value !== undefined &&
+        !(name === MEMBERS_ONLY && value === null)
     )
   );
   if (lengthProblems(type, kept).length) return null;

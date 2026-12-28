@@ -686,3 +686,40 @@ test('readSellingEvent reads only ids and states it trusts', () => {
     state: 'lost',
   });
 });
+
+test('a membership’s events and money given back go to the member’s part', async () => {
+  const told: string[] = [];
+  const take = (d: { body: string; headers: Headers }) =>
+    handleBuildbaseWebhook({
+      body: d.body,
+      headers: d.headers,
+      secret: SECRET,
+      env: { DB: db },
+      catalog: async () => [],
+      onMemberEvent: async (parsed) => {
+        told.push((parsed as { event: string }).event);
+        throw new Error('only its own problem');
+      },
+    });
+  const renewed = delivery('item_subscription.renewed', { subscription: {} });
+  assert.equal((await take(renewed)).status, 200);
+  for (const event of ['order.refunded', 'order.disputed', 'order.paid'])
+    assert.equal(
+      (await take(delivery(event, { order: order('ws-none', 'o-member') })))
+        .status,
+      200
+    );
+  // Nothing reaches it with a wrong signature.
+  assert.equal(
+    (await take({ ...renewed, headers: signed(renewed.body, { secret: 'x' }) }))
+      .status,
+    401
+  );
+  assert.deepEqual(told, [
+    'item_subscription.renewed',
+    'order.refunded',
+    'order.disputed',
+  ]);
+  // A membership's event isn't logged as one of the page's sales.
+  assert.equal(await row(renewed.id), null);
+});

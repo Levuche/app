@@ -297,6 +297,8 @@ test('the no-script check finds presses without a link and controls that need a 
     '<details><summary class="rounded-site-button">Join</summary><a href="https://example.com/join">Join</a></details>',
     // A tick box CSS alone reads, as a moving strip's pause.
     '<input type="checkbox" data-css-switch=""/>',
+    // A pricing table's Monthly and Yearly (#346), switched by CSS alone.
+    '<label class="rounded-site-button"><input type="radio" data-css-switch=""/>Yearly</label>',
     // The browser's own player.
     '<video controls="" src="https://example.com/a.mp4"></video>',
     '<audio controls="" preload="none" src="https://example.com/a.mp3"></audio>',

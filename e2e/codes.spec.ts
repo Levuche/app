@@ -57,7 +57,7 @@ async function selling(page: Page, request: APIRequestContext, name: string) {
     title: 'Test wallpapers',
     amount: 1200,
   });
-  await post(request, '/e2e/item', {
+  const { item: second } = await post(request, '/e2e/item', {
     workspaceId: id,
     title: 'Test brushes',
     amount: 900,
@@ -108,6 +108,7 @@ async function selling(page: Page, request: APIRequestContext, name: string) {
   return {
     id,
     creator,
+    second,
     screen: `${APP}/sites/${id}/selling/codes`,
     orders: `${APP}/sites/${id}/selling/orders`,
     buy: `${SITES}/${handle}/buy/${blockId}`,
@@ -207,6 +208,10 @@ test('a creator makes a code, a buyer pays less with it, and the order says so (
   await shot('form');
   await form.getByRole('button', { name: 'Make code' }).click();
   await expect(form).toBeHidden();
+  // It closes without saying that the code it just made is taken.
+  await expect(page.locator('#discount-code')).not.toContainText(
+    'You already have this code'
+  );
   const card = page.locator('[data-discount-code="SUMMER"]');
   await expect(card).toContainText(
     '25% off Test wallpapers, used 0 of 50 times, one use for each buyer'
@@ -254,6 +259,10 @@ test('a creator makes a code, a buyer pays less with it, and the order says so (
   await page.goto(orders);
   await page.getByRole('button', { name: /^Open the order for/ }).click();
   await expect(page.locator('[data-order-discount="SUMMER"]')).toBeVisible();
+  // The price, what the code took off and what was paid add up.
+  await expect(page.locator('[data-order-sheet]')).toContainText(
+    /Test wallpapers\s*\$12[\s\S]*SUMMER\s*−\$3\s*Buyer paid\s*\$9/
+  );
   await page.goto(screen);
   await expect(card).toContainText('used 1 of 50 times');
 
@@ -275,6 +284,64 @@ test('a creator makes a code, a buyer pays less with it, and the order says so (
   await page.getByRole('menuitem', { name: 'Delete code' }).click();
   await page.getByRole('button', { name: 'Delete code' }).click();
   await expect(page.locator('[data-discount-codes-first]')).toBeVisible();
+});
+
+test('a code’s menu names each link once, and none before its name is known (#263)', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const { id, second, screen } = await selling(page, request, 'Codes menu');
+  // The second product is on sale on the live page too.
+  const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
+  const confirmation = randomUUID();
+  const variant = second.variants[0];
+  d1(
+    `INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id, price_mode)
+       VALUES ('${confirmation}', ${site}, 'buy-second', '${second._id}',
+       '${variant.id}', '${variant.prices[0].id}', 900, 'usd', 'download',
+       '${'a'.repeat(64)}', 'e2e-1', 'e2e', 'fixed');
+     INSERT INTO version_sales (site_id, version, confirmation_id)
+       VALUES (${site}, 2, '${confirmation}');`
+  );
+  await page.goto(screen);
+  await page.getByRole('button', { name: 'New code' }).click();
+  const form = page.getByRole('dialog', { name: 'New discount code' });
+  await form.getByLabel('Code', { exact: true }).fill('MENU');
+  await form.getByLabel('Percent off').fill('10');
+  await form.getByRole('button', { name: 'Make code' }).click();
+  const more = page.getByRole('button', { name: 'More for MENU' });
+  await expect(more).toBeVisible();
+
+  // The products' names come after the codes.
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`**/workspaces/${id}/items**`, async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await page.reload();
+  await more.click();
+  const menu = page.getByRole('menu', { name: 'More for MENU' });
+  const items = menu.getByRole('menuitem');
+  await expect(items).toHaveText([
+    'Copy code',
+    'Change',
+    'Turn off',
+    'Delete code',
+  ]);
+  answer();
+  await expect(menu).toContainText('Copy link to Test brushes');
+  expect((await items.allTextContents()).sort()).toEqual([
+    'Change',
+    'Copy code',
+    'Copy link to Test brushes',
+    'Copy link to Test wallpapers',
+    'Delete code',
+    'Turn off',
+  ]);
 });
 
 test('only the owner and admins see the page’s codes (#263)', async ({

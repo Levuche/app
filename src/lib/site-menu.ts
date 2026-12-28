@@ -47,6 +47,7 @@ const OFFERS = new Set([
   'service-card',
   'booking-card',
   'membership-card',
+  'pricing-table',
   'lead-magnet',
 ]);
 /** Sections that list things, and the setting the list is in. */

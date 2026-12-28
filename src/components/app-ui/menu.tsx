@@ -145,7 +145,9 @@ export function Menu({
         )}
       >
         {ordered.map((item, index) => (
-          <div key={item.label}>
+          // By place: two items can say the same, as two products can share a
+          // name, and React leaves doubles behind when keys repeat.
+          <div key={index}>
             {index === firstDestructive && index > 0 ? (
               <hr className="border-lv-line -mx-1 my-1 border-0 border-t" />
             ) : null}

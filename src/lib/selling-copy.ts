@@ -75,6 +75,14 @@
  *   questions (productsTable.newService, sheet.service), and the deposit
  *   line on the section and the buy page's lines
  *   (BUYER_SELLING_WORDS.service).
+ * - Not on a board, added for memberships (#346): the Membership section's
+ *   name and hint (section.membership), its two Needs a fix lines
+ *   (needsAFix 'membership-setup' and 'membership-changed'), the sale
+ *   card's lines (saleCard.membership), New membership and its form
+ *   (productsTable.newMembership, sheet.membership), and what buyers read
+ *   (BUYER_SELLING_WORDS.membership), who sees a section
+ *   (section.whoSees), Selling > Members (members), and the members area and a member's own page
+ *   (MEMBER_WORDS).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -142,6 +150,8 @@ export const SELLING_GATES = [
   'shipping-missing',
   'service-setup',
   'service-changed',
+  'membership-setup',
+  'membership-changed',
   'policies-missing',
   'seller-contact-missing',
   'sell-kind',
@@ -177,6 +187,22 @@ const PRICE = {
   free: 'Free',
   /** A shipped product whose sizes differ in price (#349). */
   from: (least: Money) => `From ${least}`,
+  /** A membership's monthly price (#346). */
+  aMonth: (price: Money) => `${price} a month`,
+};
+
+/** How a membership's prices, trial and renewal read (#346). */
+const MEMBERSHIP_LINES = {
+  every: {
+    month: PRICE.aMonth,
+    year: (price: Money) => `${price} a year`,
+  },
+  trial: (days: number) =>
+    days === 1 ? 'Free for the first day' : `Free for the first ${days} days`,
+  renews: {
+    month: 'Renews every month until you cancel.',
+    year: 'Renews every year until you cancel.',
+  },
 };
 
 /**
@@ -309,6 +335,16 @@ const NEEDS_A_FIX: Readonly<Record<SellingGateCode, FixLine>> = {
       `${section}: its packages, deposit, delivery time or questions changed. Confirm them to put it back on sale.`,
     fix: () => 'Open the section',
   },
+  'membership-setup': {
+    line: (section) =>
+      `${section}: its membership isn’t complete. It needs 1 to 4 tiers with different names and a monthly price each.`,
+    fix: () => 'Open your products',
+  },
+  'membership-changed': {
+    line: (section) =>
+      `${section}: its tiers, prices, perks or free trial changed. Confirm them to put it back on sale.`,
+    fix: () => 'Open the section',
+  },
   'policies-missing': {
     // `ships`: something on the page is shipped (#349).
     line: (_section, ships) =>
@@ -373,6 +409,29 @@ export const CREATOR_SELLING_WORDS = {
     service: {
       name: 'Service',
       hint: 'Work you do for one buyer, with your questions',
+    },
+    /** A Membership, ui's PricingTable selling one (#346). Not on a board. */
+    membership: {
+      name: 'Membership',
+      hint: 'Up to 4 tiers fans join by the month or the year',
+      /** In the editor, before a membership is picked. */
+      empty: 'Your tiers',
+      emptyHint: 'Pick a membership in this section’s settings to show them.',
+    },
+    /** Who sees a section (#383), on a page that sold a membership. */
+    whoSees: {
+      label: 'Who sees it',
+      hint: 'Sections for members show on your members area, never on your page.',
+      /** Under it once it's for members. Its pictures keep an open address. */
+      pictures:
+        'Anyone who has the address of a picture in it can still open that picture.',
+      everyone: 'Everyone',
+      any: 'All members',
+      from: (tier: string) => `${tier} members and higher tiers`,
+      /** A tier it was set to that no membership here has now. */
+      gone: 'A tier you no longer have',
+      /** Under the section's name in the list. */
+      note: (who: string) => `Only for members: ${who}`,
     },
   },
 
@@ -569,6 +628,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'Calls people booked on your page. Move one, cancel it with a full refund, or mark who came.',
       },
+      members: {
+        name: 'Members',
+        intro:
+          'Who pays for your memberships, and when they pay next. End a membership here.',
+      },
       emails: {
         name: 'Emails',
         intro: 'Write to the buyers and sign-ups who said yes to your news.',
@@ -628,6 +692,7 @@ export const CREATOR_SELLING_WORDS = {
         requests:
           'Requests show here once your page can sell and a buyer orders a service.',
         bookings: 'Booked calls show here once your page can sell them.',
+        members: 'Your members show here once your page can sell memberships.',
         emails:
           'You can write to people here once your page can sell and someone says yes to your news.',
         affiliates:
@@ -680,6 +745,8 @@ export const CREATOR_SELLING_WORDS = {
       },
       title: 'Your codes',
       make: 'New code',
+      /** On a code's card while it's turned on or off. */
+      saving: 'Saving…',
       standing: {
         active: 'Active',
         off: 'Off',
@@ -1011,6 +1078,58 @@ export const CREATOR_SELLING_WORDS = {
     },
   },
 
+  /** Selling > Members (#386). Not on a board. */
+  members: {
+    label: 'Members',
+    all: 'All',
+    filtersLabel: 'Members by how they stand',
+    groups: {
+      active: 'Active',
+      trial: 'Free trial',
+      'payment-failed': 'Payment failed',
+      ending: 'Ending',
+      ended: 'Ended',
+    },
+    columns: {
+      member: 'Member',
+      tier: 'Tier',
+      next: 'Next payment',
+      status: 'Status',
+      end: 'End the membership',
+    },
+    every: MEMBERSHIP_LINES.every,
+    movesTo: (tier: string) => `Then moves to ${tier}`,
+    noDate: 'Waiting for a payment',
+    ends: 'Ends',
+    ended: 'Ended',
+    none: 'No members yet',
+    noneLead: 'When someone joins your membership, they show here.',
+    noneHere: 'Nobody here right now',
+    cantLoad: 'We can’t read your members right now.',
+    tryAgain: 'Try again',
+    more: (count: number) =>
+      `Showing your ${count} newest members. Older ones are in Orders.`,
+    end: {
+      button: 'End',
+      open: (name: string) => `End ${name}’s membership`,
+      title: 'End this membership?',
+      who: (name: string, tier: string) => `${name}, ${tier}`,
+      later:
+        'When this period ends: they keep what they paid for until then and aren’t charged again.',
+      now: 'Now: they lose the membership at once and aren’t charged again.',
+      refund:
+        'Ending it gives no money back. To give back what they paid, refund it in',
+      order: 'their order',
+      /** On the button while it's sent. */
+      ending: 'Ending…',
+      nowButton: 'End it now',
+      laterButton: 'End it when the period ends',
+      endedNow: 'The membership ended',
+      endsLater: 'It ends when this period does',
+      failed: 'That didn’t go through, so nothing changed. Try again.',
+    },
+  },
+
   /** Selling > Bookings (#372). Not on a board; the list is Buildbase's. */
   bookings: {
     /** Paid after their hold ran out, when the time was full. */
@@ -1302,6 +1421,8 @@ export const CREATOR_SELLING_WORDS = {
     newCall: 'New call',
     /** Shown when the page's selling has a service type (#348). */
     newService: 'New service',
+    /** Shown when the page's selling has a membership type (#346). */
+    newMembership: 'New membership',
     filtersLabel: 'Show products',
     all: 'All',
     statuses: {
@@ -1320,6 +1441,7 @@ export const CREATOR_SELLING_WORDS = {
       call: 'Call',
       physical: 'Shipped product',
       service: 'Service',
+      membership: 'Membership',
     } as Record<string, string>,
     columns: {
       product: 'Product',
@@ -1386,6 +1508,7 @@ export const CREATOR_SELLING_WORDS = {
           `It starts as a draft: half an hour long, weekdays 9 to 5. ${rules} You can change all of it next.`,
       },
       newServiceTitle: 'New service',
+      newMembershipTitle: 'New membership',
       /**
        * What kind of product the sheet holds (#365): a download and a free
        * download are kinds of their own, and one never becomes the other.
@@ -1404,6 +1527,9 @@ export const CREATOR_SELLING_WORDS = {
         /** Custom work (#348). */
         service:
           'Work you do for one buyer after they pay, such as a review or a portrait. Give it up to 3 packages and a delivery time, then add your questions beside this form once it’s saved.',
+        /** A membership (#346). */
+        membership:
+          'Fans pay every month or every year, and get what you promise for as long as they pay.',
       },
       /** A price its kind of product can't take (#365), and what to do. */
       crossed: {
@@ -1446,6 +1572,8 @@ export const CREATOR_SELLING_WORDS = {
         call: 'Not on your page yet. Add a Booking section in the editor and pick it there.',
         service:
           'Not on your page yet. Add a Service section in the editor and pick it there.',
+        membership:
+          'Not on your page yet. Add a Membership section in the editor and pick it there.',
       },
       /**
        * The same, for a draft: a section's list offers only products that
@@ -1461,8 +1589,69 @@ export const CREATOR_SELLING_WORDS = {
         call: 'Not on your page yet. Publish it first, then add a Booking section in the editor and pick it there.',
         service:
           'Not on your page yet. Publish it first, then add a Service section in the editor and pick it there.',
+        membership:
+          'Not on your page yet. Put it on sale first, then add a Membership section in the editor and pick it there.',
       },
       openEditor: 'Open the editor',
+      /** A membership's own form (#346, #382). */
+      membership: {
+        name: 'Name',
+        nameHint: 'What fans read, like “The studio club”.',
+        nameProblem: 'Give it a name.',
+        summary: 'In a few words',
+        tiers: 'Tiers',
+        tiersLead: (most: number) =>
+          `Give it 1 to ${most} tiers, the lowest first. A higher tier also sees everything the lower ones do.`,
+        tier: (n: number) => `Tier ${n}`,
+        tierName: 'Tier name',
+        tierMissing: 'Name this tier.',
+        tierSame: 'Another tier has this name.',
+        month: (currency: string) => `Price a month, in ${currency}`,
+        monthProblem: 'Type a price above 0, like 5 or 7.50.',
+        year: (currency: string) => `Price a year, in ${currency}`,
+        yearHint: 'Leave it empty to sell this tier by the month only.',
+        yearProblem: 'Type a price above 0, or leave it empty.',
+        perks: 'What members get, one on each line',
+        perksProblem: (most: number, long: number) =>
+          `Up to ${most} lines, each up to ${long} characters.`,
+        add: 'Add a tier',
+        full: (most: number) => `That’s ${most} tiers, the most you can have.`,
+        up: (name: string) => `Move ${name} up`,
+        down: (name: string) => `Move ${name} down`,
+        remove: (name: string) => `Remove ${name}`,
+        /** Under the tiers, once it has been on sale. */
+        keep: 'Members who already pay keep their price and their tier, even when you change or remove them here.',
+        trial: 'Free trial',
+        trialHint:
+          'Fans give their card when they join and pay when the trial ends, unless they cancel.',
+        trialDays: 'Free days',
+        trialProblem: (most: number) =>
+          `Type a whole number from 1 to ${most}.`,
+        welcome: 'Welcome message',
+        welcomeHint: 'Members read it when they join. Nobody else sees it.',
+        community: 'Invite link',
+        communityHint:
+          'Such as a link to your group chat. Only members see it. Someone who leaves keeps their place there until you remove them yourself.',
+        communityProblem: 'Paste the whole link, starting with https://.',
+        refunds: 'Refunds',
+        refundsHint:
+          'What fans read before they pay, beside your Refund policy.',
+        /** The buttons: a draft, then on sale. */
+        save: 'Save draft',
+        saveLive: 'Save changes',
+        saving: 'Saving…',
+        publish: 'Put on sale',
+        publishHint:
+          'Then add a Membership section to your page and pick it there. Fans see it once you publish your page.',
+        unpublish: 'Take off sale',
+        unpublishHint:
+          'Nobody new can join. Members keep their membership and go on paying.',
+        deleteDraft: 'Delete draft',
+        /** Followed by Buildbase's own reason. */
+        failed: 'Couldn’t save that.',
+        fix: 'Fix what’s marked above, then save again.',
+        readOnly: 'Only the owner and admins can change this.',
+      },
       /** A service's deposit and questions (#348), beside its form. */
       service: {
         title: 'Deposit and questions',
@@ -1703,6 +1892,8 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** A deposit whose rest hasn't come in, or never will: "$45 of $90". */
     paidOf: (paid: Money, total: Money) => `${paid} of ${total}`,
+    /** A membership (#346): what's paid each month or year. */
+    eachTime: (amount: Money) => `${amount} each time`,
     noun: 'orders',
     download: 'Download as a spreadsheet',
     more: (n: number) =>
@@ -1756,6 +1947,21 @@ export const CREATOR_SELLING_WORDS = {
       /** After cantRefund when no reason came back (#1040). */
       tryAgain: 'Try again in a moment.',
       nothingLeft: 'This order is fully refunded.',
+      /** A membership (#346): each month or year is a payment of its own. */
+      member: {
+        joined: 'Joined on',
+        pays: 'Member pays',
+        payments: 'Payments',
+        reading: 'Reading the payments…',
+        cantRead: 'Can’t show the payments right now. Open this order again.',
+        /** Beside a payment's date. */
+        change: 'move to another tier',
+        back: (amount: Money) => `${amount} refunded`,
+        none: 'Nothing has been paid yet, so there’s nothing to refund. To stop the membership, end it in Members.',
+        all: 'The latest payment is fully refunded.',
+        refund: (amount: Money) =>
+          `This sends the latest payment, ${amount}, back to the member’s card. Their membership ends at once and their card isn’t charged again. It can’t be undone.`,
+      },
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
         'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
@@ -1951,6 +2157,23 @@ export const CREATOR_SELLING_WORDS = {
       changed:
         'Its packages, deposit, delivery time or questions changed. Confirm them to put it back on sale.',
       confirmNew: 'Confirm the changes',
+    },
+    /** A Membership (#346). Not on a board. */
+    membership: {
+      facts:
+        'Selling a membership: you’re the seller, members pay you until they cancel, you give them what you promise and you handle refunds.',
+      termsHeading: 'Seller terms: memberships',
+      renews: 'Each one renews until the member cancels.',
+      trial: MEMBERSHIP_LINES.trial,
+      /** A tier's fee lines, under its name and price. */
+      planSplit: (tier: string, price: Money) => `${tier}, ${price}`,
+      /** Above the fee lines. */
+      eachPayment: 'For each payment:',
+      changed:
+        'Its tiers, prices, perks or free trial changed. Confirm them to put it back on sale. Members who already pay keep their price.',
+      confirmNew: 'Confirm the changes',
+      confirmAgain:
+        'Changing its tiers, a price, the perks or the trial asks you to confirm again. Members who already pay keep their price.',
     },
     /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
     smallPrint: (feePercent: string) => ({
@@ -2216,6 +2439,8 @@ export const CREATOR_SELLING_WORDS = {
     noName: 'No name given',
     standing: {
       paid: 'Paid',
+      /** A membership (#346), in place of Paid. */
+      joined: 'Joined',
       'part-paid': 'Deposit paid',
       'partly-refunded': 'Partly refunded',
       refunded: 'Refunded',
@@ -2280,6 +2505,9 @@ export const BUYER_SELLING_WORDS = {
   buyNote: {
     'not-sold-here': 'Not sold where you are.',
     'own-product': 'You can’t buy your own product.',
+    /** Joining twice with one email (#382). */
+    'already-member':
+      'You’re already a member here with this email. To see or change your membership, open Your purchases at the bottom of the page.',
     /** A second claim by the same email (#365), or one too soon after. */
     'claimed-already':
       'You’ve already claimed this. Check your email for the link, or try again in a few minutes.',
@@ -2330,6 +2558,53 @@ export const BUYER_SELLING_WORDS = {
 
   /** How a price reads on /buy (#357). */
   price: PRICE,
+
+  /** A membership (#346), on its section and /buy. Not on a board. */
+  membership: {
+    ...MEMBERSHIP_LINES,
+    /** /buy for a membership (#382). Not on a board. */
+    buy: {
+      plans: 'Pick how you join',
+      plan: (tier: string, period: 'month' | 'year') =>
+        `${tier}, ${period === 'month' ? 'by the month' : 'by the year'}`,
+      trial: (days: number) =>
+        `You pay nothing today. Your card is charged after ${days === 1 ? 'a free day' : `${days} free days`}, and then every month or year, as you pick.`,
+      noTrial: 'You’ve had your free trial here.',
+      changed:
+        'The price or the free trial changed since you opened this page, so please read it again.',
+      paysToday: 'You pay today, and then every month or year, as you pick.',
+      stop: 'Cancel any time under Your purchases on this page, and you keep it until the time you paid for ends.',
+      /**
+       * The box to tick before joining. Changing it raises
+       * RENEWS_WORDING_VERSION (selling/membership-buy.ts).
+       */
+      agree: (
+        creator: string,
+        price: Money | null,
+        trialDays: number | string
+      ) =>
+        `I agree to pay ${creator} ${price ?? 'the price I pick, every month or every year'}, plus any tax${
+          trialDays
+            ? `, after ${trialDays === 1 ? 'a free day' : `${trialDays} free days`}`
+            : ''
+        }, until I cancel. My card is charged each time.`,
+      /** In place of "used only for this order". */
+      card: (creator: string) =>
+        `You pay ${creator} through Stripe, which keeps your card details for the payments you agree to. ${creator} and Levuche never see your full card number.`,
+    },
+    /** The order page of a membership. */
+    order: {
+      title: 'Your membership',
+      free: (day: string, price: Money) =>
+        `It’s free until ${day}. Then it’s ${price}, plus any tax, until you cancel.`,
+      next: (day: string, price: Money) =>
+        `Your next payment is on ${day}: ${price}, plus any tax.`,
+      ends: (day: string) => `It ends on ${day} and won’t renew.`,
+      over: 'It has ended.',
+      open: 'Open the members area',
+      manage: 'See, change or cancel your membership',
+    },
+  },
 
   /** A service (#348), on its section and /buy. Not on a board. */
   service: {
@@ -2962,6 +3237,7 @@ export const BUYER_ACCOUNT_WORDS = {
     download: 'Download',
     call: 'Call',
     service: 'Custom work',
+    membership: 'Membership',
     shipped: 'Sent to you',
     tip: 'Tip',
     other: 'Order',
@@ -2970,6 +3246,7 @@ export const BUYER_ACCOUNT_WORDS = {
     download: 'Get your files',
     call: 'See the booking',
     service: 'See how it’s going',
+    membership: 'See your membership',
     shipped: 'Track it',
     tip: 'See your order',
     other: 'See your order',
@@ -3005,6 +3282,124 @@ export const BUYER_ACCOUNT_WORDS = {
         `Sent by Levuche for ${creator}.`,
       ].join('\n\n'),
   },
+} as const;
+
+/**
+ * The members area (#383) and a member's own membership (#384), beside the
+ * words ui's MembersArea and SubscriptionManage bring. Not on a board.
+ */
+export const MEMBER_WORDS = {
+  /** The browser tab, and the link to it from Your purchases. */
+  area: 'Members area',
+  open: 'Open the members area',
+  membership: 'Your membership',
+  closed: {
+    title: 'This is for members',
+    lead: (seller: string) =>
+      `Join ${seller}’s membership to see what’s in here.`,
+    /** Signed in, with no membership that opens it now. */
+    signedIn: (email: string) =>
+      `You’re signed in as ${email}, which has no membership here right now.`,
+    join: 'See the membership',
+    signIn: 'I’m a member: sign in',
+    account: 'Your purchases',
+  },
+  busy: 'We can’t check your membership right now. Please try again in a minute.',
+  /** In an open members area with no section for this member yet. */
+  empty: 'There’s nothing in here yet. Come back soon.',
+  /** What's beside a tier's name on the membership's page. */
+  tier: (tier: string, price: Money) => `${tier}, ${price}`,
+  stopped:
+    'You can’t open the members area right now. If you got a refund, it stays closed.',
+  /** A move that waits for the end of the period. */
+  moves: {
+    line: (tier: string) => `You move to ${tier} on`,
+    stay: 'Keep the tier I have',
+  },
+  /** By the month, on a membership that also sells years. */
+  yearly:
+    'To pay by the year instead, cancel this one. When it ends, join again and pick a year.',
+  monthly:
+    'To pay by the month instead, cancel this one. When it ends, join again and pick a month.',
+  nothingToday: 'Nothing today',
+  /** The price went up between the two presses. */
+  changed: 'What you pay today changed, so please check it again.',
+  /** Said once, after a press. */
+  done: {
+    cancelled: 'Your membership won’t renew. You keep it until it ends.',
+    over: 'Your membership has ended, and your card won’t be charged for it again.',
+    kept: 'Your membership renews again as before.',
+    moved: 'You’re on your new tier.',
+    moves: 'Your new tier starts when this period ends.',
+    stays: 'You keep the tier you have.',
+    failed: 'That didn’t go through, so nothing changed.',
+    unsure:
+      'We didn’t get an answer in time. Check below how your membership stands before you try again.',
+  },
+} as const;
+
+/**
+ * Emails to a member about what they pay (#385), sent for the creator.
+ * Buildbase sends the receipt of the first payment and everything about a
+ * payment that failed; these are the rest. Plain text. Not on a board. The
+ * days before a charge and these words wait for a lawyer's look
+ * (docs/SELLING.md).
+ */
+export const MEMBER_EMAIL_WORDS = {
+  /** When Buildbase gives no name for the page. */
+  someone: 'the page you joined',
+  each: (price: Money, yearly: boolean) =>
+    `${price} a ${yearly ? 'year' : 'month'}, plus any tax`,
+  trial: {
+    subject: (seller: string) => `Your free trial with ${seller} has started`,
+    body: (title: string, day: string, price: string) =>
+      `Your free trial of ${title} has started. It’s free until ${day}. After that your card is charged ${price}, until you cancel. Cancel before ${day} and you pay nothing.`,
+  },
+  'trial-ends': {
+    subject: (seller: string) => `Your free trial with ${seller} ends soon`,
+    body: (title: string, day: string, price: string) =>
+      `Your free trial of ${title} ends on ${day}. After that your card is charged ${price}, until you cancel. Cancel before ${day} and you pay nothing.`,
+  },
+  renewed: {
+    subject: (seller: string) => `Your membership with ${seller} renewed`,
+    body: (title: string, day: string) =>
+      `Your membership renewed: ${title}. It’s paid until ${day}.`,
+  },
+  'year-ends': {
+    subject: (seller: string) => `Your year with ${seller} renews soon`,
+    body: (title: string, day: string, price: string) =>
+      `Your yearly membership renews on ${day}: ${title}. Your card is charged that day: ${price}. Cancel before then and you won’t be charged.`,
+  },
+  /** Once a year to someone who pays by the month. */
+  'each-year': {
+    subject: (seller: string) => `You’re still a member of ${seller}`,
+    body: (title: string, day: string, price: string) =>
+      `A reminder we send once a year: you pay for ${title}, at ${price}, until you cancel. Your next payment is on ${day}.`,
+  },
+  cancelled: {
+    subject: (seller: string) => `Your membership with ${seller} won’t renew`,
+    body: (title: string, day: string) =>
+      `Your membership won’t renew: ${title}. It ends on ${day}, and you won’t be charged again.`,
+  },
+  kept: {
+    subject: (seller: string) => `Your membership with ${seller} goes on`,
+    body: (title: string, day: string, price: string) =>
+      `Your membership goes on: ${title}. The next payment is on ${day}, at ${price}.`,
+  },
+  ended: {
+    subject: (seller: string) => `Your membership with ${seller} has ended`,
+    body: (title: string) =>
+      `Your membership has ended: ${title}. You won’t be charged again.`,
+  },
+  moved: {
+    subject: (seller: string) => `Your membership with ${seller} changed`,
+    // No day: a move that waited starts as its first month is charged.
+    body: (title: string, price: string) =>
+      `You’re now on ${title}, for ${price}.`,
+  },
+  manage: 'See, change or cancel your membership, signed in with this email:',
+  look: 'See what you’ve bought, signed in with this email:',
+  soldBy: (seller: string) => `Sold by ${seller}. Sent by Levuche for them.`,
 } as const;
 
 /**

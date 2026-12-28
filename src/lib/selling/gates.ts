@@ -27,6 +27,7 @@ import { BOOKING_CARD, type CallTimes, lengthWords } from './calls.ts';
 import {
   cardCurrent,
   onlyLengthChanged,
+  onlyMembershipChanged,
   onlyServiceChanged,
   type SaleCard,
   type TermsState,
@@ -42,6 +43,7 @@ import {
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
+import { MEMBERSHIP_TYPE, type MembershipTerms } from './memberships.ts';
 import { SERVICE_TYPE, type ServiceTerms } from './services.ts';
 import { productPriceWords } from './service-words.ts';
 import {
@@ -172,6 +174,11 @@ export interface LiveItem {
    * other type.
    */
   service?: ServiceTerms | null;
+  /**
+   * A membership (#346): its tiers, prices and trial; null when a page
+   * can't sell it as it is. Left out for any other type.
+   */
+  membership?: MembershipTerms | null;
   variants: {
     id: string;
     prices: LivePrice[];
@@ -330,6 +337,12 @@ function checkSection(
     (!item.service || item.variants.some((one) => one.ready === false))
   )
     return { gate: { code: 'service-setup' } };
+  // Every tier a buyer can join gives access to the members area.
+  if (
+    item.typeKey === MEMBERSHIP_TYPE &&
+    (!item.membership || item.variants.some((one) => one.ready === false))
+  )
+    return { gate: { code: 'membership-setup' } };
   const variant = item.variants.find((one) => one.id === variantId);
   if (!variant) return { gate: { code: 'product-gone' } };
   // A download with no published file, link, key or message: buyers
@@ -416,9 +429,14 @@ function checkSection(
         // service's packages (#348), as the picker and the page say it.
         price: shipped
           ? cardWords(card, CREATOR_SELLING_WORDS.price)
-          : item.service
+          : item.service || item.membership
             ? productPriceWords(
-                { ...terms, currency: price.currency, service: item.service },
+                {
+                  ...terms,
+                  currency: price.currency,
+                  service: item.service,
+                  membership: item.membership,
+                },
                 CREATOR_SELLING_WORDS.price
               )
             : priceWords(price),
@@ -441,6 +459,8 @@ function checkSection(
     };
   if (terms && onlyServiceChanged(confirmed, card))
     return { gate: { code: 'service-changed' } };
+  if (terms && onlyMembershipChanged(confirmed, card))
+    return { gate: { code: 'membership-changed' } };
   return sameProduct
     ? { gate: { code: 'price-changed', newPrice: priceWords(price) } }
     : { gate: { code: 'section-unconfirmed' } };
@@ -657,6 +677,7 @@ export function gateLine(
     case 'free-countries':
     case 'call-place':
     case 'service-setup':
+    case 'membership-setup':
       // The product is made in Selling > Products (#1065).
       return to(paths.sellingProducts, words.fix?.() ?? '');
     default:

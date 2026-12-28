@@ -51,6 +51,15 @@ export const ownerAffiliatesOn = (env: SellingEnv): boolean =>
 export const discountCodesOn = (env: SellingEnv): boolean =>
   sellingBuilt(env) && env.DISCOUNT_CODES === 'on';
 
+/**
+ * Whether creators are offered memberships (#346): the deploy's
+ * `MEMBERSHIPS`, "on" only where Buildbase has the membership type
+ * (docs/DEPLOY.md). Off, no one is offered the section, so no live page can
+ * promise what it can't sell. One that has it keeps it.
+ */
+export const membershipsOn = (env: SellingEnv): boolean =>
+  sellingBuilt(env) && env.MEMBERSHIPS === 'on';
+
 /** Production's app address: the dev-only skip below never applies there. */
 const PRODUCTION_APP_URL = 'https://app.levuche.com';
 

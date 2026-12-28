@@ -13,8 +13,8 @@
  * It is the editor's own sections, with their settings, a design and where
  * each section sits on a computer. The website writes it (Levuche/website,
  * src/lib/home/hand-off.ts). Anyone could write one by hand, so it is read as
- * strictly as a form: here, no address of any kind but a link inside the
- * page and Levuche's own pictures, and no CSS; then each section by the
+ * strictly as a form: here, no address of any kind but Levuche's own
+ * pictures and samples and made-up ones to replace, and no CSS; then each section by the
  * editor's own checks (`check`, savedProps in blocks.ts) and the design by
  * readDesign.
  *
@@ -22,6 +22,8 @@
  */
 import type { SiteLookName } from '@levuche/ui';
 import type { SiteSnapshot } from './db.ts';
+import { isSampleLink } from './sample-addresses.ts';
+import { PRODUCTION_WEBSITE_URL, websiteUrl } from './site.ts';
 
 const LOOKS = [
   'clean',
@@ -57,8 +59,21 @@ export const HOME_START_MAX = 24_000;
 /** The most sections it can put on a page. */
 const MAX_SECTIONS = 24;
 
-/** The home page's own pictures, on levuche.com in every environment. */
-const PICTURE = /^https:\/\/levuche\.com\/home\/pages\/[a-z0-9-]{1,40}\.webp$/;
+/**
+ * The home page's own pictures, and its sample clip and song: on levuche.com,
+ * or on the website this app goes with (dev.levuche.com on dev).
+ */
+const FILE =
+  /^\/(?:home\/pages\/[a-z0-9-]{1,40}\.webp|examples\/sample-(?:video\.mp4|song\.mp3))$/;
+const isOurFile = (value: string) =>
+  [PRODUCTION_WEBSITE_URL, websiteUrl].some(
+    (site) =>
+      value.startsWith(`${site}/`) && FILE.test(value.slice(site.length))
+  );
+
+/** A link with a made-up address, which Publish asks its owner to change. */
+const isPlaceholder = (value: string) =>
+  /^(?:https|mailto):[a-z0-9@./-]{1,80}$/.test(value) && isSampleLink(value);
 
 /** Anything that could be an address, or CSS that could hold one. */
 const ADDRESS = /:\/\/|^\s*(?:\/|[a-z][a-z0-9+.-]*:\S)|\burl\s*\(/i;
@@ -90,7 +105,10 @@ function words(value: unknown, max: number): string | undefined {
 function plain(value: unknown, depth = 0): unknown {
   if (depth > 8) return undefined;
   if (typeof value === 'string')
-    return PICTURE.test(value) || TYPEFACE.test(value) || !ADDRESS.test(value)
+    return isOurFile(value) ||
+      isPlaceholder(value) ||
+      TYPEFACE.test(value) ||
+      !ADDRESS.test(value)
       ? value.slice(0, 600)
       : undefined;
   if (typeof value === 'number')

@@ -31,6 +31,7 @@ import {
   typeTakesMode,
   withFiles,
 } from '../selling/download-files.ts';
+import { MEMBERSHIP_TABLE } from '../selling/memberships.ts';
 import { SERVICE_CARD } from '../selling/services.ts';
 import { TIP_JAR } from '../selling/tips.ts';
 import { sellingPaths } from '../selling/gates.ts';
@@ -955,6 +956,13 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
     if (block.type === SERVICE_CARD)
       throw new McpToolError(
         'A Service’s product is the creator’s to make and pick, in Levuche. Tell them the section is there and waits for it.',
+        { code: 'invalid_arguments' }
+      );
+
+    // Nor a Membership's (#346): its tiers, prices and trial.
+    if (block.type === MEMBERSHIP_TABLE)
+      throw new McpToolError(
+        'A Membership’s tiers and prices are the creator’s to make and pick, in Levuche. Tell them the section is there and waits for them.',
         { code: 'invalid_arguments' }
       );
 

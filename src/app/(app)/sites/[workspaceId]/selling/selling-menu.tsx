@@ -15,6 +15,7 @@ import {
   LockIcon,
   PagesIcon,
   PencilIcon,
+  StarIcon,
   StoreIcon,
   TagIcon,
   TruckIcon,
@@ -28,6 +29,7 @@ import {
   sellingTabPath,
   type SellingTab,
 } from '@/lib/selling/tabs';
+import { MEMBERSHIP_TYPE } from '@/lib/selling/memberships';
 import { SERVICE_TYPE } from '@/lib/selling/services';
 import { SHIPPED_TYPE } from '@/lib/selling/shipped';
 import { CALL_TYPE } from '@/lib/selling/calls';
@@ -43,6 +45,7 @@ const ICONS: Record<SellingTab, React.ReactNode> = {
   orders: <BagIcon />,
   requests: <PencilIcon />,
   bookings: <CalendarIcon />,
+  members: <StarIcon />,
   emails: <ChatIcon />,
   affiliates: <UsersIcon />,
   payouts: <CardIcon />,
@@ -65,6 +68,7 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
       'orders',
       'requests',
       'bookings',
+      'members',
       'emails',
       'affiliates',
       'payouts',
@@ -81,7 +85,7 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
  * Selling's own menu (#1065), as Settings' is: docked beside the screen
  * from 1024 px, and a row of links that scrolls sideways above it on
  * smaller screens. The screen open now is lit. Shipping (#349), Bookings
- * (#372) and Requests (#395) show only where pages can sell them, once
+ * (#372), Members (#386) and Requests (#395) show only where pages can sell them, once
  * Buildbase has the type, as New shipped product, New call and New service do. Emails shows only
  * where the deploy has it on (`emails`, #279), as Discount codes (`codes`,
  * #263).
@@ -107,6 +111,9 @@ export function SellingMenu({
     current === 'bookings' || itemTypes.some((one) => one.key === CALL_TYPE);
   const services =
     current === 'requests' || itemTypes.some((one) => one.key === SERVICE_TYPE);
+  const memberships =
+    current === 'members' ||
+    itemTypes.some((one) => one.key === MEMBERSHIP_TYPE);
   const waiting = useFansWaiting(workspaceId, affiliates);
   // On a phone the row scrolls sideways: bring the screen open now into it.
   const row = useRef<HTMLElement>(null);
@@ -123,6 +130,7 @@ export function SellingMenu({
       .filter((tab) => tab !== 'shipping' || ships)
       .filter((tab) => tab !== 'bookings' || calls)
       .filter((tab) => tab !== 'requests' || services)
+      .filter((tab) => tab !== 'members' || memberships)
       .filter((tab) => emails || tab !== 'emails')
       .filter((tab) => codes || tab !== 'codes')
       .filter((tab) => affiliates || tab !== 'affiliates')

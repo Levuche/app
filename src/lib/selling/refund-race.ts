@@ -9,11 +9,17 @@
  *
  * An order paid in parts (#395) still goes back one payment at a time
  * (`refundSteps`): each step says what the step before it left refunded.
+ * Of a membership (#346) only its latest payment goes back.
  * A platform from before the selling release refuses a body with
  * `seenRefunded`, and the SDK then asks once more without it, so a refund
  * there works as it did.
  */
-import { readSaleDetail, refundSteps, type SaleDetail } from './sales.ts';
+import {
+  latestPeriod,
+  readSaleDetail,
+  refundSteps,
+  type SaleDetail,
+} from './sales.ts';
 
 /** What an order stands at after somebody else refunded it, minor units. */
 export interface RefundRace {
@@ -66,13 +72,19 @@ export async function refundWhatIsLeft<T>({
   const why = reason ? { reason } : {};
   let seen = shown.refunded;
   let steps = refundSteps(shown);
-  if (shown.inParts) {
+  if (shown.inParts || shown.renews) {
     // The list leaves payments out, so the order is read on its own first.
     const raw = await read();
     const now = raw === null ? null : readSaleDetail(raw);
     if (!now) return { last: null, raced: null, done: false };
     const raced = raceOf(now, seen);
     if (raced) return { last: raw, raced, done: false };
+    // A membership renewed meanwhile: not the payment the sheet showed.
+    if (
+      shown.renews &&
+      latestPeriod(now.payments)?.id !== latestPeriod(shown.payments)?.id
+    )
+      return { last: raw, raced: null, done: false };
     steps = refundSteps(now);
   }
   let last: T | null = null;

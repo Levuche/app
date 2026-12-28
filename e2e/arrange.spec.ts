@@ -339,6 +339,43 @@ test('a section takes a size with one press on the page itself, and it stays (#5
   ).toHaveAttribute('aria-pressed', 'true');
 });
 
+// The preview is what the page will look like, so the editor's frame round a
+// section adds nothing: no empty strip under it, and no short box beside a
+// taller one, as on a home page's color blocks.
+test('a section takes the same box in the editor as on the page', async ({
+  page,
+}) => {
+  await openEditor(page, 'Same box');
+  await seePreview(page);
+  await page
+    .getByRole('group', { name: 'Screen' })
+    .getByRole('button', { name: 'Computer', exact: true })
+    .click();
+  const cells = page.locator('[data-preview-screen] [data-grid-block]');
+  await expect(cells.first()).toBeVisible();
+  await expect
+    .poll(() =>
+      cells.evaluateAll((all) =>
+        all.flatMap((cell) => {
+          const frame = cell.querySelector('[data-block-frame]');
+          const section = [...(frame?.children ?? [])].find(
+            (part) => getComputedStyle(part).position !== 'absolute'
+          );
+          // A Featured product keeps its own height on the page too.
+          if (!section || section.matches('[data-block="featured-pack"]'))
+            return [];
+          const short =
+            cell.getBoundingClientRect().bottom -
+            section.getBoundingClientRect().bottom;
+          return Math.abs(short) < 1
+            ? []
+            : `${frame?.getAttribute('aria-label')}: ${short}`;
+        })
+      )
+    )
+    .toEqual([]);
+});
+
 test('arrow keys with Shift resize a section on the page, and the corner drags it (#551)', async ({
   page,
 }, testInfo) => {

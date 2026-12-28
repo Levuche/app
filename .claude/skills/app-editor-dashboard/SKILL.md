@@ -1679,6 +1679,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
     below", settings "Edit", delete "Remove", which removes at once).
     Read-only users get `<PreviewMode>` and no frame handlers. The editor
     owns the block list; blocks never draw their own editor buttons.
+  - **The frame adds nothing to the page's look.** `AS_ON_THE_PAGE`
+    (`edit/editor-preview.tsx`) makes a framed section fill its place and
+    takes the add button's room out of the gap below, so the preview's boxes
+    are the page's own. `e2e/arrange.spec.ts` checks it; anything new inside
+    the frame has to be positioned, not in the flow.
   - **Typing never waits for the page.** The preview is `EditorPreview`
     (`edit/editor-preview.tsx`), which draws the sections and the look from
     React's deferred copy: the key shows in its box, the page follows in
@@ -1893,6 +1898,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   (`service-setup.tsx`, `src/lib/selling/service-draft.ts`), which also
   gives the item the `manual` benefit an order needs to be marked
   delivered. "New service" shows only where Buildbase has the type.
+  Membership (`pricing-table`, #346) has a form of its own,
+  `selling/membership-form.tsx`, since Buildbase's has no tiers with two
+  periods: tiers, perks, trial, welcome message, invite link. "New
+  membership" shows only where Buildbase has the type. The editor draws its
+  tiers through `PRODUCT_MEMBERSHIP_SHOWN`.
   A service whose packages differ in price reads "From" its least
   everywhere a creator sees its price: the section's list and sale card
   (`productPriceWords`), the Products table (`productRows`) and Publish's
@@ -1945,6 +1955,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
+  Selling > Members (#386, `members/page.tsx`) lists Buildbase's
+  subscriptions (`readAllMembers`, `memberRow`), with the tier's name from
+  the page's own presses. Buildbase's `SellerSubscriptions` can't end one,
+  so the table is ours; End calls `SalesApi.cancelSubscription`.
   Selling > Requests (#395, `requests/page.tsx`, `requests/[orderId]`) lists
   custom work (`requestOf`: Buildbase's sale joined with `service_orders`)
   in six groups. One request is a page of its own, not a sheet, with the

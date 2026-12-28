@@ -269,6 +269,16 @@ export const SECTION_DRAWINGS: Readonly<
     bar(3.5, 17.4, 9, 1.8, 'soft'),
     bar(18.5, 16, 10, 4.6, 'ink', 1.5),
   ],
+  // A Membership (#346): tiers side by side, the middle one picked.
+  'pricing-table': [
+    box(2.5, 5.5, 8, 13.5, 1.5),
+    bar(12, 3.5, 8, 17, 'ink', 1.5),
+    box(21.5, 5.5, 8, 13.5, 1.5),
+    bar(4.3, 8.5, 4.4, 1.6),
+    bar(4.3, 12, 4.4, 1.4, 'soft'),
+    bar(23.3, 8.5, 4.4, 1.6),
+    bar(23.3, 12, 4.4, 1.4, 'soft'),
+  ],
   'top-picks': [
     star(6, 6, 3),
     bar(11, 5, 16, 2),

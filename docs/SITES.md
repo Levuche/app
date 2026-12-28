@@ -919,6 +919,9 @@ The Worker needs, per deploy:
   reused.
 - Optional `DISCOUNT_CODES`: `on` takes creators' discount codes on `/buy`
   ([SELLING.md](SELLING.md#discount-codes-263)). Set it in the app Worker too.
+- Optional `MEMBERSHIP_EXTRAS`: `on` asks Buildbase for no second free trial
+  of a membership ([below](#memberships)), only once Buildbase takes it
+  ([DEPLOY.md](DEPLOY.md)). Set it in the app Worker too.
 - Optional `BUYER_EMAILS`: `on` asks buyers about the seller's emails
   ([below](#emails-from-the-seller-279)) and sends what creators write to
   them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)
@@ -1100,6 +1103,94 @@ Unlike a tip's message, answers that can't be kept stop the buyer there: the
 creator couldn't do the work without them, and the checkout ends unpaid.
 They are never logged, never on the live page and never read by an agent
 tool.
+
+### Memberships
+
+A Membership (#346, ui's `pricing-table`) sells one item of Buildbase's
+`membership` type: up to 4 tiers, each paid by the month and, when the
+creator gives it a second price, by the year. Each tier and period is a
+variant of the item, named by its options `tier` and `period`, because a
+variant has one price in each currency. `readMembership`
+(`src/lib/selling/memberships.ts`) reads the item, and null means a page
+can't sell it: the picker leaves it out and the `membership-setup` gate
+names it.
+
+Put on sale confirms all of it: `sale_confirmations.membership` keeps the
+tiers, prices, perks and free trial as one JSON text (`membershipText`), so
+any change makes the press stale (`membership-changed`), as a new price
+does. The section draws from that text alone. Its Monthly and Yearly switch
+is CSS, and every Join is a link to `/buy/<section>?plan=<variant>`.
+
+ui's table takes a product on each plan and none on the section. `blockInfo`
+in `src/lib/blocks.ts` gives it the `sell` every other selling section has,
+so a save keeps the pick.
+
+Buildbase's type has to take it: two option axes, the `access` and `message`
+benefits, `levuche_members` among the access types a seller may give, a
+month and a year, free trials, and 40 variants, since retired ones count.
+Variants have no `rank`: Buildbase then tells a move up from a move down by
+price, for an old price and a retired tier too. The welcome and the invite
+link are one `message`, always there (`membersNote`): Buildbase gives a
+member the benefits the item had when they paid, and shows each one's words
+of today, so a welcome added later reaches everyone.
+
+Members keep what they pay for when the creator changes a tier. Once a
+membership has been on sale, `withMembershipDraft`
+(`src/lib/selling/membership-draft.ts`) never removes a tier or a period: it
+retires it, so nobody new can join it and Buildbase goes on charging the
+members it has.
+
+**Joining on `/buy`** (#382, `src/lib/selling/membership-buy.ts`). The page
+lists each tier by the month and the year at the prices the press confirmed,
+with the one its Join link was on picked (`?plan=<variant id>`), says when
+the card is charged and how to stop, and needs one ticked box: the yes to
+being charged again. `buyer_consents` keeps that yes as `renews`, with the
+version and hash of its words; `RENEWS_WORDING_VERSION` goes up when the
+words change. Only the tier and period are read from the form: the price and
+the free days are Buildbase's. What the form showed of both is posted back
+(`terms-seen`): when it isn't what the page has now, the form is drawn again,
+unticked, and says so. Discount codes aren't taken. Where buyers can't sign in
+(`BUYER_ACCOUNTS`), nobody can join, since nobody could cancel.
+
+Before a checkout, the Worker looks at the memberships this email has on the
+page (`membershipsOfEmail`). One that still runs stops a second
+(`already-member`). Someone who had their free trial here sees the form again
+saying that they pay today, and their next press sends `skipTrial`, once
+`MEMBERSHIP_EXTRAS` is `on`; until then they get the trial again. If the memberships
+can't be read, nothing starts and the page says it's busy.
+
+The order page says when the membership is paid next, links to the members
+area and to the member's own membership, and shows its welcome.
+
+**Sections for members** (#383). A section's `membersOnly` says who sees it:
+`all` members, or a tier's id for that tier and every tier that costs as
+much or more (`src/lib/selling/members-only.ts`). `versionSnapshot` and a
+preview link take such sections out as they read the page, so nothing after
+them can show, link or answer for one: not the page, its head, its sitemap,
+a form's send or a copied look. Only `accountAnswer` reads the whole version,
+for `/members`. An uploaded picture in one keeps its open address
+(`/files/<id>`), and the editor says so.
+
+**The members area**, `/members` (`sites/src/members.ts`), is there once the
+page has had a membership on sale, also while the page is paused. A buyer
+signs in as for `/account`. Buildbase's list of that email's orders from
+this page's workspace gives the membership orders, and each order is read by
+its token. It opens when the order gives `access` to `levuche_members` of
+this workspace now (`givesAccess`), never by the subscription's status: that
+access lasts through a trial, a failed payment's days and a cancelled period
+already paid for, and ends with a refund. A course opens the same way with
+its own resource type. The tier comes from every Put on sale press the page
+kept (`soldTiers`), so a member of a changed or removed tier keeps their
+place. When Buildbase can't be read, the page answers 503 and says to try
+again, never that someone isn't a member.
+
+**A member's own membership**, `/account/membership?order=<id>` (#384):
+cancel at the end of the period, keep it, move to another tier of the same
+period, take back a move that waits, and pay a failed payment. The forms post
+an order's id, looked for among the signed-in email's own orders; the
+subscription is read from that order, never taken from the browser. A move
+shows what is charged today first and goes ahead only at that amount or
+less. Nothing here is kept, indexed or logged with an email.
 
 ## The order page
 
@@ -1682,9 +1773,13 @@ screen at `/staff/showcases`.
   the page itself (`initialView`), not on its list of sections. It is the editor's own sections with
   their settings, a design and a computer arrangement, so a new layout or
   kind of page on levuche.com needs nothing here. `src/lib/home-start.ts`
-  drops every address but Levuche's own pictures (`levuche.com/home/pages/`)
-  and every CSS, then each section goes through `savedProps` and the design
-  through `readDesign`, as any save does. The address is the one the home
+  drops every address but Levuche's own pictures and its sample clip and song
+  (on levuche.com, or on the website this app goes with) and the made-up links
+  Publish asks an owner to change (`sample-addresses.ts`), and every CSS. Then
+  each section goes through `savedProps` and the design through `readDesign`,
+  as any save does. An editor look keeps the page width and spacing the home
+  page drew it with (`keptSizing`). So the page here is the one they saw, with
+  every picture, price and link there to replace. The address is the one the home
   page showed when they typed a name and it's free, else with four letters
   more. The same page again opens Your pages. The website writes it in
   `src/lib/home/hand-off.ts`: release the app first.

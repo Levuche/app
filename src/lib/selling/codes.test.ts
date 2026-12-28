@@ -19,6 +19,7 @@ import {
   fullCode,
   leastCharge,
   linksOf,
+  saleTakesCode,
   newCodeDraft,
   NO_END,
   orderCode,
@@ -320,4 +321,19 @@ test('an order names its code as the buyer typed it', () => {
   );
   assert.equal(orderCode({ coupon: null }), null);
   assert.equal(orderCode({ coupon: { code: 'X', discount: 0 } }), null);
+});
+
+test('what a section sells takes a code only with one price, paid at once', () => {
+  const sale = { typeKey: 'download', amount: 500 };
+  assert.equal(saleTakesCode(sale), true);
+  assert.equal(saleTakesCode({ ...sale, priceMode: 'fixed' }), true);
+  assert.equal(saleTakesCode({ ...sale, priceMode: 'pwyw' }), false);
+  // A free claim's press is kept as fixed at 0, so no link offers a code.
+  assert.equal(
+    saleTakesCode({ ...sale, priceMode: 'fixed', amount: 0 }),
+    false
+  );
+  assert.equal(saleTakesCode({ typeKey: 'call', amount: 0 }), false);
+  assert.equal(saleTakesCode({ ...sale, typeKey: 'tip' }), false);
+  assert.equal(saleTakesCode({ ...sale, typeKey: 'membership' }), false);
 });

@@ -427,6 +427,10 @@ held by `form-action`.
   `buyer_consents`. Never start a checkout that saves a card without it,
   and raise `CARD_WORDING_VERSION` when its words change. The same box
   carries a UK buyer's yes to start now (`start-now`).
+- A membership (#382, `docs/SITES.md` "Memberships") is never joined without
+  the same box's yes to being charged again (`renews`). Raise
+  `RENEWS_WORDING_VERSION` when its words change, and take the price and the
+  free days from Buildbase's item, never from the form.
 - A discount code (#263, `sites/src/codes.ts`) is asked for only on
   something with one price, paid at once, and only while the page has a code
   (`sites.codes_until`). Send Buildbase `fullCode(siteId, code)` and show
@@ -622,6 +626,32 @@ newNonce(token)`; without it the form is only drawn again. A read that says
 - The minimum stays above 0: Buildbase documents a free claim only for
   `free` mode, a 100% coupon and BuyButton free, not for a checkout with
   amount 0. A dev check of amount 0 is still to do.
+
+### Memberships (#346)
+
+- A Membership (`pricing-table`) sells one item of type `membership`: up to
+  4 tiers, a monthly price each and an optional yearly one, a trial of up to
+  30 days. Tier × period = one variant (options `tier`, `period`).
+  `readMembership` (`src/lib/selling/memberships.ts`) is the one reader; null
+  means a page can't sell it (gate `membership-setup`).
+- The press keeps it as one text (`sale_confirmations.membership`), compared
+  whole in `cardCurrent` (gate `membership-changed`).
+- Never remove a tier or period of a membership that was ever on sale:
+  `withMembershipDraft` retires it (`membership-draft.ts`), since members
+  still pay it. Match a member to a tier by `variant.optionValues.tier`,
+  never by the order's first line: that stays as bought after a switch.
+- Members-only sections (`membersOnly`, #383) are taken out in
+  `versionSnapshot` and `drawPreview` (`publicSnapshot`). A new read of
+  `versions.snapshot` for a visitor must go through one of them. Only
+  `accountAnswer` reads `wholeSnapshot`, for `/members`.
+- `/members` and `/account/membership` (`sites/src/members.ts`): access is
+  `givesAccess` on the order's holdings, never the subscription's status,
+  and Buildbase out of reach is `busy`, never "not a member". Changes go by
+  an order of the signed-in email; a buyer's cancel is `at_period_end`.
+- A move's `dueNow` falls by the second, so confirm takes the agreed amount
+  or less, not only the same.
+- ui's table has no `sell` on the section. `blockInfo` in `blocks.ts` adds
+  it; read a block's settings there, not from ui, or a save drops the pick.
 
 ### Services (#348)
 
@@ -1381,7 +1411,10 @@ things watch for that:
   sees it until the form is sent, so `/new` can't redirect on what is in it:
   decide in `quickCopy`. Never log it or put it in a query. Its sections are
   the editor's own and go through `savedProps`; keep `plain()` dropping every
-  address, since anyone can write such a link by hand. The editor opens on
+  address but our own files and the made-up ones (`isPlaceholder`), since
+  anyone can write such a link by hand. The website draws the page with the
+  same sections and settings, so change a section's look in Levuche/ui, never
+  in one of the two. The editor opens on
   the page itself on a phone (`initialView`), for this and any quick copy.
 - A copy leaves out the example's own "Make yours" band (#1107): any section
   that links to `/new` or `/like/` on the app, found by its link

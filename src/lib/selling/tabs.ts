@@ -15,6 +15,7 @@ export const SELLING_TABS = [
   'orders',
   'requests',
   'bookings',
+  'members',
   'emails',
   'affiliates',
   'payouts',

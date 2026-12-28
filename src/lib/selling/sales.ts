@@ -119,9 +119,10 @@ export interface SaleLine {
   typeKey: string;
   quantity: number;
   /**
-   * What the buyer paid for the line, and what was refunded of it. A line
-   * that ships leaves out its shipping, which the sheet names on its own
-   * and Buildbase counts in the line's total (#349).
+   * The line's price, and what was refunded of it. A discount code (#263)
+   * isn't off it yet: the sheet takes it off under Money. A line that ships
+   * leaves out its shipping, which the sheet names on its own and Buildbase
+   * counts in the line's total (#349).
    */
   total: number;
   refunded: number;
@@ -159,6 +160,10 @@ export interface SaleShip {
 /** One payment of an order: what it took and what went back of it. */
 export interface SalePayment {
   id: string;
+  /** `full`, a membership's `renewal` or `change` of tier, or a part's. */
+  kind: string;
+  /** When it was paid, ISO; empty when not given. */
+  at: string;
   amount: number;
   refunded: number;
 }
@@ -170,10 +175,23 @@ function readPayments(order: Record<string, unknown>): SalePayment[] {
     .filter((one) => typeof one.id === 'string' && HEX24.test(one.id))
     .map((one) => ({
       id: one.id as string,
+      kind: text(one.kind, 40),
+      at: text(one.paidAt, 40),
       amount: count(one.amount),
       refunded: count(one.refunded),
     }));
 }
+
+/**
+ * A membership's latest month or year paid for (#346): what Refund gives
+ * back, and the one that keeps access open. Null when nothing was paid yet,
+ * as in a free trial. The price of a move to another tier is no period.
+ */
+export const latestPeriod = (payments: readonly SalePayment[]) =>
+  payments
+    .filter(({ kind }) => kind === 'full' || kind === 'renewal')
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+    .at(-1) ?? null;
 
 /**
  * The refunds that give back all that is left of an order, in the order to
@@ -182,11 +200,19 @@ function readPayments(order: Record<string, unknown>): SalePayment[] {
  * Buildbase refuses a refund that names no payment there, so each payment
  * with something left is its own step, oldest first. None when its
  * payments aren't known (the list leaves them out): read the order on its
- * own first, and never ask for a refund that names no payment.
+ * own first, and never ask for a refund that names no payment. A
+ * membership's is its latest payment by name: without one, Buildbase gives
+ * back the first ever made and shuts the member out, and goes on charging.
  */
 export function refundSteps(
-  sale: Pick<SaleDetail, 'inParts' | 'payments'>
+  sale: Pick<SaleDetail, 'inParts' | 'payments' | 'renews'>
 ): { paymentId?: string }[] {
+  if (sale.renews) {
+    const latest = latestPeriod(sale.payments);
+    return latest && latest.amount > latest.refunded
+      ? [{ paymentId: latest.id }]
+      : [];
+  }
   if (!sale.inParts) return [{}];
   return sale.payments
     .filter((one) => one.amount > one.refunded)
@@ -212,8 +238,15 @@ export interface SaleDetail extends SaleRow {
    * for good when the request was declined before it was.
    */
   paid: number;
-  /** What is left to refund. */
+  /** What is left to refund; of a membership, of its latest payment. */
   refundable: number;
+  /**
+   * A membership (#346): `total`, `paid`, `appFee` and `sellerAmount` are
+   * then of each payment, and its payments are in `payments`.
+   */
+  renews: boolean;
+  /** Whether `payments` was read: the list leaves it out. */
+  paymentsRead: boolean;
   /** Whether Buildbase takes the order in parts (#395): a deposit, then the rest. */
   inParts: boolean;
   /**
@@ -339,8 +372,8 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     quantity: count(line.quantity) || 1,
     total:
       line.ships === true && count(line.subtotal)
-        ? count(line.subtotal) - count(line.discount)
-        : count(line.total),
+        ? count(line.subtotal)
+        : count(line.total) + count(line.discount),
     refunded: count(line.refunded),
     ships: line.ships === true,
     options: (Array.isArray(line.options) ? line.options : [])
@@ -361,6 +394,12 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     .filter((refund) => refund.amount > 0);
   const parts = orderPartsOf(order);
   const paid = parts?.paid ?? row.total;
+  const renews =
+    typeof order.subscriptionId === 'string' &&
+    HEX24.test(order.subscriptionId);
+  const payments = readPayments(order);
+  const latest = renews ? latestPeriod(payments) : null;
+  const shares = sharesOf(order, paid, row.total);
   return {
     ...row,
     seller: text(record(order.seller).displayName, 200) || null,
@@ -372,12 +411,18 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
       }))
       .filter((item) => HEX24.test(item.id)),
     lines,
-    ...keptOf(order, sharesOf(order, paid, row.total), row.refunded),
+    ...(renews ? shares : keptOf(order, shares, row.refunded)),
     paid,
     // Of a price in parts (#395), only what came in can go back.
-    refundable: Math.max(paid - row.refunded, 0),
+    refundable: renews
+      ? latest
+        ? Math.max(latest.amount - latest.refunded, 0)
+        : 0
+      : Math.max(paid - row.refunded, 0),
+    renews,
+    paymentsRead: Array.isArray(order.payments),
     inParts: parts !== null,
-    payments: readPayments(order),
+    payments,
     refunds,
     discount: orderCode(order),
     shape: text(order.shape, 40),

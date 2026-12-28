@@ -122,6 +122,35 @@ questions**:
 Changing a package, the deposit, the delivery time or a question asks you
 to confirm the section again.
 
+### A membership
+
+If your page offers them, fans can join a membership by the month or the
+year and pay until they cancel. Choose **New membership**, then:
+
+- **Tiers**: give it one to four, the lowest first, each with a monthly
+  price. Add a yearly price to let fans pay for a year at once. Write what
+  members get, one thing on each line.
+- **Free trial** lets fans start with up to 30 free days. They give their
+  card when they join and pay when the trial ends, unless they cancel.
+- **Welcome message** and **Invite link** are for members only. Someone who
+  leaves keeps their place in your group until you remove them yourself.
+
+**Put on sale** saves it and lets a section sell it. If you change or
+remove a tier or a price later, members who already pay keep theirs, and
+new members get the new one. **Take off sale** stops new members joining;
+the ones you have stay and go on paying.
+
+Once it's been on sale, sections of your page have **Who sees it**. Set one
+to **All members**, or to a tier and the higher ones, and it leaves your
+page: only those members see it, in your **members area**, at your page's
+address with `/members` after it. Members sign in there with a link we
+email them. Someone who has a picture's own address can still open that
+picture.
+
+Members cancel, change tier or fix a failed payment themselves, under
+**Your purchases** at the bottom of your page. Someone who cancels keeps
+the membership until the time they paid for ends.
+
 ## Discount codes
 
 If your page offers them, **Discount codes** lets you give buyers some money
@@ -147,7 +176,7 @@ good. Orders made with it stay as they are.
 The money off comes out of what you'd get, and shipping isn't discounted. A
 code never takes the whole price off: to give something away, make a
 [free download](free-downloads.md). Codes don't work on tips, on pay what
-you want, or on a service with a deposit.
+you want, on a membership, or on a service with a deposit.
 
 ## Put a product on sale on your page
 
@@ -156,7 +185,7 @@ A product reaches buyers through a section of your page.
 1. In the editor, choose **Add a section**, then **Featured product** or
    **Product in a list** for a download or something you ship, **Free
    download** for a free one, **Tip jar** for tips, **Service** for work you
-   do, or **Booking** for a call. A Booking section can also link to a
+   do, **Membership** for a membership, or **Booking** for a call. A Booking section can also link to a
    booking page you have elsewhere; then it sells nothing here.
 2. Open the section and pick your product. If it's still a draft,
    publish it in your **Store**, under **Products**, first. An empty title
@@ -289,6 +318,25 @@ the app. It shows the time, the call's name and the buyer's first name.
 Keep the address to yourself. **Make a new address** ends the old one, and
 **Turn it off** ends it with none after. Changes can take a few hours to
 show, as each app looks when it likes.
+
+## Members
+
+Everyone who pays for your memberships: their tier, what they pay, when
+they pay next and how they stand. **Payment failed** means their card was
+refused: they get an email with a link to pay, and lose the membership if
+they don't in time.
+
+**End** stops someone's membership when the period they paid for ends, or
+right away. Ending it gives no money back: to do that, refund their order in
+**Orders** as well. **Refund** there gives back their latest payment, and
+their membership then ends by itself. In a free trial nothing was paid, so
+there's nothing to refund.
+
+Members get an email when a free trial starts and before it's charged, when
+their membership renews, changes or ends, and a month before a yearly one
+renews. Someone who pays by the month also hears once a year what they pay
+and how to cancel. If your page is offline for a week, or you delete it,
+memberships stop renewing.
 
 ## Emails to buyers
 

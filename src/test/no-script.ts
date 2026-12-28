@@ -87,10 +87,13 @@ export function noScriptProblems(html: string): string[] {
     // A control ui keeps hidden until the page runs a script, as a Copy
     // button or a play button over the browser's own player.
     if (attributes.has('hidden')) continue;
-    // A tick box that CSS alone reads, such as a moving strip's pause.
+    // A tick box or radio that CSS alone reads, such as a moving strip's
+    // pause or a Membership's Monthly and Yearly (#346).
     if (
       tag === 'input' &&
-      attributes.get('type')?.toLowerCase() === 'checkbox' &&
+      ['checkbox', 'radio'].includes(
+        attributes.get('type')?.toLowerCase() ?? ''
+      ) &&
       attributes.has('data-css-switch')
     )
       continue;
@@ -122,6 +125,9 @@ export function noScriptProblems(html: string): string[] {
       problems.push(`a <${tag} role="${role}">`);
     else if (action) problems.push(`a <${tag}${withAction}>`);
     else if (
+      // The frame and the choices of such a switch are drawn round too.
+      tag !== 'label' &&
+      tag !== 'fieldset' &&
       /(^|\s)rounded-site-button(\s|$)/.test(attributes.get('class') ?? '')
     )
       problems.push(`a button drawn as a <${tag}> with no link`);

@@ -29,6 +29,10 @@ import {
   BUYER_ACCOUNT_WORDS,
   BuyerAccountView,
 } from '../../src/components/page-account-view';
+import {
+  MEMBER_WORDS,
+  MembersPageView,
+} from '../../src/components/page-members-view';
 import { SiteFooter } from '../../src/components/site-footer';
 import { PageBadge } from '../../src/components/page-badge';
 import {
@@ -966,6 +970,7 @@ export const render: Renderer = {
           invalid={view.invalid}
           tip={view.tip}
           service={view.service}
+          membership={view.membership}
           ship={view.ship}
           shippingHref={policyHref('shipping')}
           call={view.call}
@@ -1009,36 +1014,56 @@ export const render: Renderer = {
     madeWith,
   }) {
     const design = snapshot ? readDesign(snapshot.theme) : {};
+    const [tab, path] = {
+      access: [BUYER_ACCOUNT_WORDS.signIn, ACCESS_PATH],
+      account: [BUYER_ACCOUNT_WORDS.link, ACCOUNT_PATH],
+      members: [MEMBER_WORDS.area, 'members'],
+      membership: [MEMBER_WORDS.membership, 'account/membership'],
+    }[view.view];
+    const footer = snapshot ? (
+      <SiteFooter
+        legal={snapshot.legal}
+        policies={policies}
+        base={pages}
+        report={reportUrl(app, site.handle, path)}
+        handle={site.handle}
+        website={website}
+        tagLinks={snapshot.settings?.tagLinks}
+        madeWith={madeWith}
+      />
+    ) : undefined;
+    // A member's sections, as a page draws its own: links to the creator's
+    // own pages go to them.
+    const sections =
+      view.view === 'members' && view.state === 'open'
+        ? withOwnBase(view.sections, pages)
+        : [];
     return document({
-      title: `${view.view === 'access' ? BUYER_ACCOUNT_WORDS.signIn : BUYER_ACCOUNT_WORDS.link} | ${name}`,
+      title: `${tab} | ${name}`,
       // Never the emailed link's own address: its token stays out of the head.
-      url: `${site.base}/${view.view === 'access' ? ACCESS_PATH : ACCOUNT_PATH}`,
+      url: `${site.base}/${path}`,
       noindex: true,
       inApp,
       design,
       look,
-      children: (
-        <BuyerAccountView
-          view={view}
-          seller={name}
-          home={`${pages}/`}
-          theme={snapshot ? designTheme(design) : undefined}
-          footer={
-            snapshot ? (
-              <SiteFooter
-                legal={snapshot.legal}
-                policies={policies}
-                base={pages}
-                report={reportUrl(app, site.handle, ACCOUNT_PATH)}
-                handle={site.handle}
-                website={website}
-                tagLinks={snapshot.settings?.tagLinks}
-                madeWith={madeWith}
-              />
-            ) : undefined
-          }
-        />
-      ),
+      children:
+        view.view === 'members' || view.view === 'membership' ? (
+          <MembersPageView
+            view={view}
+            sections={sections}
+            seller={name}
+            theme={snapshot ? pageTheme(design, sections) : undefined}
+            footer={footer}
+          />
+        ) : (
+          <BuyerAccountView
+            view={view}
+            seller={name}
+            home={`${pages}/`}
+            theme={snapshot ? designTheme(design) : undefined}
+            footer={footer}
+          />
+        ),
     });
   },
   order({

@@ -15,6 +15,9 @@ import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 import { migratedD1 } from '../../test/d1.ts';
 
+// Memberships are sold here too, where selling is on (#346).
+process.env.MEMBERSHIPS = 'on';
+
 const {
   addSection,
   draftTools,
@@ -280,6 +283,13 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             type: 'service-card',
             name: 'Service',
             shows: 'Work you do for one buyer, with your questions',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
+          {
+            type: 'pricing-table',
+            name: 'Membership',
+            shows: 'Up to 4 tiers fans join by the month or the year',
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
@@ -1506,6 +1516,7 @@ const SELLING_SECTIONS = [
   ['pack-row', 'Product in a list'],
   ['tip-jar', 'Tip jar'],
   ['service-card', 'Service'],
+  ['pricing-table', 'Membership'],
 ] as const;
 
 test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {

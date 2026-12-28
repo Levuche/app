@@ -153,6 +153,7 @@ export default async function BuyersPage({ params }: Props) {
                     amount: card.ok.shown.card.amount,
                     currency: card.ok.shown.card.currency,
                     service: card.ok.service?.terms,
+                    membership: card.ok.membership?.terms,
                   },
                   CREATOR_SELLING_WORDS.price
                 )
@@ -163,6 +164,7 @@ export default async function BuyersPage({ params }: Props) {
                 currency: card.ok.shown.card.currency,
                 choices: card.ok.shown.card.choices,
                 service: card.ok.service?.terms,
+                membership: card.ok.membership?.terms,
               }}
               buyAmount={buyAmount(card.ok.shown.card)}
               claim={card.ok.shown.card.priceMode === 'free'}

@@ -218,8 +218,8 @@ test('an order paid in parts is refunded one payment at a time', () => {
   assert.equal(both.inParts, true);
   assert.equal(both.refundable, 4200);
   assert.deepEqual(both.payments, [
-    { id: id(21), amount: 2100, refunded: 0 },
-    { id: id(22), amount: 2100, refunded: 0 },
+    { id: id(21), kind: 'deposit', at: '', amount: 2100, refunded: 0 },
+    { id: id(22), kind: 'balance', at: '', amount: 2100, refunded: 0 },
   ]);
   assert.deepEqual(refundSteps(both), [
     { paymentId: id(21) },
@@ -374,15 +374,66 @@ test('an order paid at once is one refund of what is left', () => {
   assert.ok(whole);
   assert.equal(whole.inParts, false);
   assert.deepEqual(refundSteps(whole), [{}]);
-  // Its payments don't change that: a subscription's renewals are payments
-  // too, and its order isn't in parts.
-  const renewed = readSaleDetail(
+  // Reading its one payment doesn't change that.
+  const read = readSaleDetail(
     sale({
       payments: [{ id: id(31), kind: 'full', amount: 1200, refunded: 0 }],
     })
   );
-  assert.ok(renewed);
-  assert.deepEqual(refundSteps(renewed), [{}]);
+  assert.ok(read);
+  assert.deepEqual(refundSteps(read), [{}]);
+});
+
+test('of a membership, the latest month goes back, never the first', () => {
+  const member = (payments?: object[], more = {}) => {
+    const detail = readSaleDetail(
+      sale({
+        subscriptionId: id(9),
+        ...(payments ? { payments } : {}),
+        ...more,
+      })
+    );
+    assert.ok(detail);
+    return detail;
+  };
+  const pay = (n: number, kind: string, month: number, more = {}) => ({
+    id: id(n),
+    kind,
+    amount: 1200,
+    refunded: 0,
+    paidAt: `2027-0${month}-05T00:00:00.000Z`,
+    ...more,
+  });
+  const three = [
+    pay(31, 'full', 1),
+    pay(32, 'renewal', 2),
+    pay(33, 'renewal', 3),
+  ];
+  const now = member(three);
+  assert.deepEqual(refundSteps(now), [{ paymentId: id(33) }]);
+  assert.equal(now.refundable, 1200);
+  // A move's price is paid later than its month, and is no month.
+  assert.deepEqual(
+    refundSteps(member([...three, pay(34, 'change', 4, { amount: 300 })])),
+    [{ paymentId: id(33) }]
+  );
+  // Refunded already, or never paid as in a free trial: nothing to give.
+  const back = member([three[0], { ...three[1], refunded: 1200 }], {
+    refunded: 1200,
+  });
+  assert.deepEqual([back.refundable, refundSteps(back)], [0, []]);
+  assert.deepEqual(refundSteps(member([])), []);
+  // The list has no payments: nothing is refunded until they're read.
+  const listed = member();
+  assert.deepEqual(
+    [
+      listed.renews,
+      listed.paymentsRead,
+      listed.refundable,
+      refundSteps(listed),
+    ],
+    [true, false, 0, []]
+  );
 });
 
 /** A shirt sold and posted, as the list answers it; made up. */
@@ -415,6 +466,17 @@ const shirt = (over: Record<string, unknown> = {}, fulfilment = 'due') =>
     ],
     ...over,
   });
+
+test('a line reads its price before a discount code, as Money takes it off (#263)', () => {
+  const line = { itemTitle: 'Test wallpapers', subtotal: 1200 };
+  const coupon = { code: 'x', discount: 300 };
+  const read = (over: object) =>
+    readSaleDetail(sale({ total: 900, coupon, lines: [{ ...line, ...over }] }))
+      ?.lines[0]?.total;
+  assert.equal(read({ discount: 300, total: 900 }), 1200);
+  assert.equal(read({ discount: 300, total: 1400, ships: true }), 1200);
+  assert.equal(read({ total: 1200 }), 1200);
+});
 
 test('an order that ships reads its address, its rate and what was picked (#401)', () => {
   const detail = readSaleDetail(shirt());

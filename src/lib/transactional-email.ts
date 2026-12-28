@@ -43,6 +43,12 @@ export interface TextEmail {
    */
   signIn?: true;
   /**
+   * A notice about what the person pays, such as a free trial about to be
+   * charged: it reaches someone who unsubscribed. Never for anything else,
+   * and only where Buildbase takes it (./selling/member-extras.ts).
+   */
+  mandatory?: true;
+  /**
    * Who it is from, when that isn't Levuche: the name shown as the sender
    * and where a reply goes. The sending address stays Levuche's own.
    */
@@ -114,6 +120,7 @@ export async function askToSend(
                 text: email.text,
                 ...(email.html ? { html: email.html } : {}),
                 ...(email.signIn ? { category: 'auth' } : {}),
+                ...(email.mandatory ? { mandatory: true } : {}),
                 ...(email.fromName ? { fromName: email.fromName } : {}),
                 ...(email.replyTo ? { replyTo: email.replyTo } : {}),
                 ...(email.unsubscribeUrl
