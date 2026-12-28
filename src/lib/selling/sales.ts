@@ -119,9 +119,10 @@ export interface SaleLine {
   typeKey: string;
   quantity: number;
   /**
-   * What the buyer paid for the line, and what was refunded of it. A line
-   * that ships leaves out its shipping, which the sheet names on its own
-   * and Buildbase counts in the line's total (#349).
+   * The line's price, and what was refunded of it. A discount code (#263)
+   * isn't off it yet: the sheet takes it off under Money. A line that ships
+   * leaves out its shipping, which the sheet names on its own and Buildbase
+   * counts in the line's total (#349).
    */
   total: number;
   refunded: number;
@@ -339,8 +340,8 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     quantity: count(line.quantity) || 1,
     total:
       line.ships === true && count(line.subtotal)
-        ? count(line.subtotal) - count(line.discount)
-        : count(line.total),
+        ? count(line.subtotal)
+        : count(line.total) + count(line.discount),
     refunded: count(line.refunded),
     ships: line.ships === true,
     options: (Array.isArray(line.options) ? line.options : [])

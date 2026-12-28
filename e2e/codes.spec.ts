@@ -258,6 +258,10 @@ test('a creator makes a code, a buyer pays less with it, and the order says so (
   await page.goto(orders);
   await page.getByRole('button', { name: /^Open the order for/ }).click();
   await expect(page.locator('[data-order-discount="SUMMER"]')).toBeVisible();
+  // The price, what the code took off and what was paid add up.
+  await expect(page.locator('[data-order-sheet]')).toContainText(
+    /Test wallpapers\s*\$12[\s\S]*SUMMER\s*−\$3\s*Buyer paid\s*\$9/
+  );
   await page.goto(screen);
   await expect(card).toContainText('used 1 of 50 times');
 

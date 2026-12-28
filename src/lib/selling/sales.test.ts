@@ -416,6 +416,17 @@ const shirt = (over: Record<string, unknown> = {}, fulfilment = 'due') =>
     ...over,
   });
 
+test('a line reads its price before a discount code, as Money takes it off (#263)', () => {
+  const line = { itemTitle: 'Test wallpapers', subtotal: 1200 };
+  const coupon = { code: 'x', discount: 300 };
+  const read = (over: object) =>
+    readSaleDetail(sale({ total: 900, coupon, lines: [{ ...line, ...over }] }))
+      ?.lines[0]?.total;
+  assert.equal(read({ discount: 300, total: 900 }), 1200);
+  assert.equal(read({ discount: 300, total: 1400, ships: true }), 1200);
+  assert.equal(read({ total: 1200 }), 1200);
+});
+
 test('an order that ships reads its address, its rate and what was picked (#401)', () => {
   const detail = readSaleDetail(shirt());
   assert.deepEqual(detail?.lines[0].options, ['Size: Large']);
