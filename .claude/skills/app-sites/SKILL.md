@@ -427,6 +427,10 @@ held by `form-action`.
   `buyer_consents`. Never start a checkout that saves a card without it,
   and raise `CARD_WORDING_VERSION` when its words change. The same box
   carries a UK buyer's yes to start now (`start-now`).
+- A membership (#382, `docs/SITES.md` "Memberships") is never joined without
+  the same box's yes to being charged again (`renews`). Raise
+  `RENEWS_WORDING_VERSION` when its words change, and take the price and the
+  free days from Buildbase's item, never from the form.
 - A discount code (#263, `sites/src/codes.ts`) is asked for only on
   something with one price, paid at once, and only while the page has a code
   (`sites.codes_until`). Send Buildbase `fullCode(siteId, code)` and show

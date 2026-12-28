@@ -602,12 +602,17 @@ export function OrderView({
             // A free claim (#365) reads "Free", never "$0.00".
             order.total.amount === 0
               ? BUYER_SELLING_WORDS.price.free
-              : came
-                ? SERVICE.paidOf(
-                    formatPrice({ amount: came.paid, currency: cur }),
-                    formatPrice(order.total)
+              : order.membership
+                ? // What it costs each time: a free trial has paid nothing.
+                  BUYER_SELLING_WORDS.membership.every[order.membership.period](
+                    formatPrice(order.membership.price)
                   )
-                : formatPrice(order.total)
+                : came
+                  ? SERVICE.paidOf(
+                      formatPrice({ amount: came.paid, currency: cur }),
+                      formatPrice(order.total)
+                    )
+                  : formatPrice(order.total)
           }
           seller={order.seller}
           state={

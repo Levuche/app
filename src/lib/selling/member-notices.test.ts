@@ -155,6 +155,20 @@ beforeEach(async () => {
     .run();
 });
 
+test('a notice reaches someone who unsubscribed, once Buildbase takes that', async () => {
+  subs.set(hex(1), sub(1));
+  for (const [n, on] of [undefined, 'on'].entries()) {
+    mails = [];
+    const body = event(`m${n}`, 'item_subscription.renewed', {
+      subscription: sub(1),
+    });
+    const more = { ...env, MEMBERSHIP_EXTRAS: on };
+    assert.equal(await takeMemberEvent(more, settings, body, NOW), 'done');
+    // Buildbase refuses the whole email for a field it doesn't know.
+    assert.equal('mandatory' in mails[0], on === 'on');
+  }
+});
+
 test('each event of a membership is one email, once', async () => {
   const cases: [string, Record<string, unknown>, RegExp][] = [
     [

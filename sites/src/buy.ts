@@ -118,6 +118,10 @@ import {
   RENEWS_WORDING_VERSION,
 } from '../../src/lib/selling/membership-buy.ts';
 import { membershipOf } from '../../src/lib/selling/memberships.ts';
+import {
+  memberExtrasOn,
+  type MemberExtrasEnv,
+} from '../../src/lib/selling/member-extras.ts';
 import { membershipsOfEmail } from './members.ts';
 import { serviceOf, tierOf } from '../../src/lib/selling/services.ts';
 import {
@@ -232,13 +236,8 @@ import { buyersBase, type Located, type SitesConfig } from './locate.ts';
 import { withoutQueries } from './log.ts';
 import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
-export interface BuyEnv extends OrderMetadataEnv, MailFromSellerEnv {
-  /**
-   * "on" once the environment's Buildbase takes `skipTrial` on a checkout
-   * (#382): someone who had their free trial pays from the first day. One
-   * that doesn't would refuse the checkout for it.
-   */
-  SKIP_TRIAL?: string;
+export interface BuyEnv
+  extends OrderMetadataEnv, MailFromSellerEnv, MemberExtrasEnv {
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
@@ -1567,9 +1566,7 @@ async function answerBuy(
     if (has.member) return page('already-member', read, 409);
     const { noTrial, ...rest } = joined.values;
     const pays =
-      env.SKIP_TRIAL?.trim() === 'on' &&
-      has.hadTrial &&
-      membership.trialDays > 0;
+      memberExtrasOn(env) && has.hadTrial && membership.trialDays > 0;
     if (pays !== (noTrial === true))
       return page('open', read, 200, {
         values: {

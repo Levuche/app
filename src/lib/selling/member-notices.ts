@@ -22,6 +22,7 @@ import { MEMBER_EMAIL_WORDS } from '../selling-copy.ts';
 import { askToSend, emailTaken } from '../transactional-email.ts';
 import { sellingDb, type SellingEnv } from './db.ts';
 import { senderName } from './mail-from.ts';
+import { memberExtrasOn, type MemberExtrasEnv } from './member-extras.ts';
 import { type MailSettings, mailDay } from './service-mails.ts';
 
 /**
@@ -242,8 +243,10 @@ export function memberEmail(kind: MailKind, one: Paying, link: string | null) {
 /** `refused`: this address gets nothing from Buildbase, today or tomorrow. */
 type Result = 'done' | 'again' | 'refused';
 
+type MemberEnv = SellingEnv & MemberExtrasEnv;
+
 interface Work {
-  env: SellingEnv;
+  env: MemberEnv;
   settings: MailSettings;
 }
 
@@ -333,6 +336,7 @@ async function tell(
       ...memberEmail(kind, one, link),
       fromName: senderName(one.seller || MEMBER_EMAIL_WORDS.someone),
       ...(contact ? { replyTo: contact } : {}),
+      ...(memberExtrasOn(work.env) ? { mandatory: true as const } : {}),
     },
     `member-${id}`,
     work.settings.fetchFn
@@ -465,7 +469,7 @@ export function readMemberEvent(
  * the daily job, so Buildbase never has to send the event again.
  */
 export async function takeMemberEvent(
-  env: SellingEnv,
+  env: MemberEnv,
   settings: MailSettings,
   parsed: unknown,
   now = new Date()
@@ -659,7 +663,7 @@ async function remind(work: Work, one: Paying, now: Date, night: MemberNight) {
 
 /** The daily job's part. Counts only in what it answers. */
 export async function runMemberNight(
-  env: SellingEnv,
+  env: MemberEnv,
   settings: MailSettings,
   now = new Date()
 ): Promise<MemberNight> {

@@ -175,7 +175,7 @@ good. Orders made with it stay as they are.
 The money off comes out of what you'd get, and shipping isn't discounted. A
 code never takes the whole price off: to give something away, make a
 [free download](free-downloads.md). Codes don't work on tips, on pay what
-you want, or on a service with a deposit.
+you want, on a membership, or on a service with a deposit.
 
 ## Put a product on sale on your page
 

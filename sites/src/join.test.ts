@@ -101,7 +101,7 @@ before(async () => {
     BUILDBASE_SERVER_URL: 'https://bb.test',
     CHECKOUT_HOSTS: 'checkout.stripe.com',
     BUY_ITEM_CACHE_SECONDS: '0',
-    SKIP_TRIAL: 'on',
+    MEMBERSHIP_EXTRAS: 'on',
   };
   await env.DB.prepare(
     `UPDATE ops_flags SET value = 1 WHERE name = 'selling'`
@@ -116,7 +116,7 @@ beforeEach(() => {
   had = [];
   ordersStatus = 200;
   checkouts = [];
-  env.SKIP_TRIAL = 'on';
+  env.MEMBERSHIP_EXTRAS = 'on';
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const json = (status: number, value: unknown) =>
@@ -400,7 +400,7 @@ test('one free trial for each person, and they read it before they pay', async (
   assert.equal(checkouts.length, 1);
   // Until Buildbase takes it, nobody is told they pay today and then isn't
   // charged.
-  env.SKIP_TRIAL = undefined;
+  env.MEMBERSHIP_EXTRAS = undefined;
   had = [{ status: 'ended', trialDays: 7 }];
   assert.equal((await press(at, { ...BUYER, variant: 'v1' })).status, 303);
   assert.equal('skipTrial' in checkouts[1], false);

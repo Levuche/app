@@ -95,6 +95,16 @@ const price: Schema = {
       required: ['percentBps'],
       properties: { percentBps: integer },
     },
+    // Paid again each month or year, after free days if it has them.
+    recurring: {
+      type: 'object',
+      required: ['interval'],
+      properties: {
+        interval: { type: 'string', enum: ['month', 'year'] },
+        intervalCount: integer,
+        trialDays: integer,
+      },
+    },
     retired: { type: 'boolean', const: false },
   },
 };
@@ -134,6 +144,8 @@ export const item: Schema = {
           id: string,
           label: string,
           rank: integer,
+          // What a tier gives, in the seller's words.
+          terms: string,
           prices: { type: 'array', items: price },
           stock: {
             type: 'object',

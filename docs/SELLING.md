@@ -434,8 +434,9 @@ from the webhook's `onMemberEvent` and the sites Worker's daily job.
   and 5 days, money that went back until it's settled). The webhook answers
   200 either way.
 - An address that unsubscribed from Levuche's emails gets none of these:
-  Buildbase refuses them (`refused` in the daily job's line). It needs a way
-  to send a payment notice through the API before memberships go live.
+  Buildbase refuses them (`refused` in the daily job's line), unless
+  `MEMBERSHIP_EXTRAS` is `on` ([DEPLOY.md](DEPLOY.md)). It has to be before
+  memberships go live.
 - Prices are the membership's own, "plus any tax". A discount that goes on
   isn't in them.
 - The member's address comes from Buildbase's answer. It
