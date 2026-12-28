@@ -1773,9 +1773,13 @@ screen at `/staff/showcases`.
   the page itself (`initialView`), not on its list of sections. It is the editor's own sections with
   their settings, a design and a computer arrangement, so a new layout or
   kind of page on levuche.com needs nothing here. `src/lib/home-start.ts`
-  drops every address but Levuche's own pictures (`levuche.com/home/pages/`)
-  and every CSS, then each section goes through `savedProps` and the design
-  through `readDesign`, as any save does. The address is the one the home
+  drops every address but Levuche's own pictures and its sample clip and song
+  (on levuche.com, or on the website this app goes with) and the made-up links
+  Publish asks an owner to change (`sample-addresses.ts`), and every CSS. Then
+  each section goes through `savedProps` and the design through `readDesign`,
+  as any save does. An editor look keeps the page width and spacing the home
+  page drew it with (`keptSizing`). So the page here is the one they saw, with
+  every picture, price and link there to replace. The address is the one the home
   page showed when they typed a name and it's free, else with four letters
   more. The same page again opens Your pages. The website writes it in
   `src/lib/home/hand-off.ts`: release the app first.

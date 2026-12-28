@@ -745,6 +745,8 @@ export const CREATOR_SELLING_WORDS = {
       },
       title: 'Your codes',
       make: 'New code',
+      /** On a code's card while it's turned on or off. */
+      saving: 'Saving…',
       standing: {
         active: 'Active',
         off: 'Off',

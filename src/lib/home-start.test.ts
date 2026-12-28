@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../test/load-ui.ts';
 import { homeDraft, HOME_START_MAX, readHomeStart } from './home-start.ts';
+import { isSampleLink, isSamplePicture } from './sample-addresses.ts';
+import { websiteUrl } from './site.ts';
 
 const encode = (value: unknown) =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -102,6 +104,39 @@ test('nothing in it leads anywhere: no address, no CSS, no product', () => {
     ],
     background: {},
   });
+});
+
+test('Levuche’s own pictures and samples stay, and made-up links to change', () => {
+  const kept = {
+    href: 'https://example.com/your-link',
+    image: PICTURE,
+    icon: `${websiteUrl}/home/pages/n-dog-trainer-3.webp`,
+    video: 'https://levuche.com/examples/sample-video.mp4',
+    song: 'https://levuche.com/examples/sample-song.mp3',
+    account: 'https://instagram.com/example',
+    mail: 'mailto:you@example.com',
+  };
+  const dropped = {
+    a: 'https://levuche.com/home/pages/../../dashboard',
+    b: 'https://levuche.com.bad.example/home/pages/loaf-0.webp',
+    c: 'https://levuche.com/examples/other.mp4',
+    d: 'https://instagram.com/somebody',
+    e: 'https://notexample.com/your-link',
+    f: 'mailto:you@bad.test',
+    g: 'https://example.com/?to=https://bad.test',
+    h: 'https://user@example.com:1/x',
+  };
+  const start = readHomeStart(
+    encode({
+      ...ana,
+      blocks: [{ type: 'link-list', props: { ...kept, ...dropped } }],
+    })
+  );
+  assert.deepEqual(start?.blocks[0].props, kept);
+  // Publish names each of them, so none goes live by mistake.
+  for (const [name, value] of Object.entries(kept))
+    if (!/video|song/.test(name))
+      assert.ok(isSampleLink(value) || isSamplePicture(value), value);
 });
 
 test('ordinary words keep their colons, slashes and times', () => {

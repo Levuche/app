@@ -207,6 +207,10 @@ test('a creator makes a code, a buyer pays less with it, and the order says so (
   await shot('form');
   await form.getByRole('button', { name: 'Make code' }).click();
   await expect(form).toBeHidden();
+  // It closes without saying that the code it just made is taken.
+  await expect(page.locator('#discount-code')).not.toContainText(
+    'You already have this code'
+  );
   const card = page.locator('[data-discount-code="SUMMER"]');
   await expect(card).toContainText(
     '25% off Test wallpapers, used 0 of 50 times, one use for each buyer'
@@ -254,6 +258,10 @@ test('a creator makes a code, a buyer pays less with it, and the order says so (
   await page.goto(orders);
   await page.getByRole('button', { name: /^Open the order for/ }).click();
   await expect(page.locator('[data-order-discount="SUMMER"]')).toBeVisible();
+  // The price, what the code took off and what was paid add up.
+  await expect(page.locator('[data-order-sheet]')).toContainText(
+    /Test wallpapers\s*\$12[\s\S]*SUMMER\s*−\$3\s*Buyer paid\s*\$9/
+  );
   await page.goto(screen);
   await expect(card).toContainText('used 1 of 50 times');
 

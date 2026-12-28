@@ -5,7 +5,7 @@ import { isSafeHref, type PageLayouts } from '@levuche/ui';
 import { notFound } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
 import { PrivacyReminder } from '@/components/privacy-reminder';
-import { TrackOnce } from '@/components/track-outcome';
+import { TrackPageStarted } from '@/components/track-outcome';
 import { detailsKind, withSavedLayouts } from '@/lib/blocks';
 import { addOnOffer, PAGES_FEATURE, priceWords } from '@/lib/billing';
 import { currentSessionId } from '@/lib/buildbase';
@@ -199,7 +199,7 @@ export default async function EditPage({ params, searchParams }: Props) {
   return (
     <>
       {made === '1' || start === '1' ? (
-        <TrackOnce name="site_created" trackKey={`${workspaceId}:created`} />
+        <TrackPageStarted workspaceId={workspaceId} />
       ) : null}
       <main className="px-gutter py-page mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6">
         {strip ? (
