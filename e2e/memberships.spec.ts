@@ -306,6 +306,24 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   await expect(page.locator('[data-member-note="kept"]')).toBeVisible();
   await expect(page.locator('[data-membership="trial"]')).toBeVisible();
 
+  // A refused card says so where they manage it, with a link to pay.
+  const orderId = new URL(mine).searchParams.get('order');
+  const stands = (fields: object) =>
+    post(request, '/e2e/membership', { orderId, ...fields });
+  await stands({
+    status: 'past_due',
+    latestInvoiceUrl: 'https://invoice.stripe.com/i/made-up',
+  });
+  await page.goto(mine);
+  await expect(page.locator('[data-payment-failed]')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
+    'href',
+    'https://invoice.stripe.com/i/made-up'
+  );
+  await expectNoA11yViolations(page);
+  await shot('refused');
+  await stands({ status: 'trialing', latestInvoiceUrl: null });
+
   // The creator sees who joined and what they pay, and ends it.
   await signInAs(page, creator);
   await page.goto(members);

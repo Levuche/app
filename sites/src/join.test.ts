@@ -192,6 +192,7 @@ afterEach(() => {
 
 const renderer = {
   buy: ({ view }: { view: unknown }) => JSON.stringify(view),
+  page: ({ sales }: { sales?: unknown }) => JSON.stringify({ sales }),
   missing: ({ why }: { why: string }) => JSON.stringify({ missing: why }),
 } as unknown as Renderer;
 
@@ -279,6 +280,15 @@ const yeses = async (siteId: string) =>
       .bind(siteId)
       .all()
   ).results.map((one) => ({ ...one }));
+
+test('the live page has every tier the press confirmed', async () => {
+  const { at } = await live('join-live');
+  const answer = await visit(new URL('/', at).href);
+  const { sales } = JSON.parse(await answer.text());
+  const blockId = at.split('/').at(-1)!;
+  assert.deepEqual(sales[blockId].membership, TERMS);
+  assert.equal(sales[blockId].buyHref, `/buy/${blockId}`);
+});
 
 test('the page asks which tier and how often, and says how it renews', async () => {
   const { at } = await live('join-page');

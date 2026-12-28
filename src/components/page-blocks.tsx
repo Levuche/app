@@ -641,9 +641,12 @@ function membershipSection(
     plans: _plans,
     ...props
   }: Record<string, unknown>,
-  sale: SectionSale | null
+  sale: SectionSale | null,
+  forVisitors: boolean
 ) {
   const terms = sale ? sale.membership : (draft as MembershipTerms | undefined);
+  // What to do in the editor is no visitor's to read.
+  if (!terms && forVisitors) return null;
   const currency = sale?.currency ?? (typeof picked === 'string' ? picked : '');
   const empty = CREATOR_SELLING_WORDS.section.membership;
   const selling = {
@@ -705,7 +708,7 @@ function drawReady(
     if (block.type === 'lead-magnet') return freeDownload(block.props, sale);
     if (block.type === SERVICE_CARD) return serviceSection(block.props, sale);
     if (block.type === MEMBERSHIP_TABLE)
-      return membershipSection(block.props, sale);
+      return membershipSection(block.props, sale, forVisitors);
     if (block.type === 'pack-row')
       return (
         <PackRow
