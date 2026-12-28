@@ -124,8 +124,8 @@ to confirm the section again.
 
 ### A membership
 
-Fans join a membership by the month or the year and pay until they cancel.
-Choose **New membership**, then:
+If your page offers them, fans can join a membership by the month or the
+year and pay until they cancel. Choose **New membership**, then:
 
 - **Tiers**: give it one to four, the lowest first, each with a monthly
   price. Add a yearly price to let fans pay for a year at once. Write what

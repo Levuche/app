@@ -1099,6 +1099,7 @@ test('an agent adds Featured product, never on sale, and can’t put it on sale'
     expect.objectContaining({ type: 'lead-magnet', can_add: true }),
     expect.objectContaining({ type: 'tip-jar', can_add: true }),
     expect.objectContaining({ type: 'service-card', can_add: true }),
+    expect.objectContaining({ type: 'pricing-table', can_add: true }),
   ]);
   const refused = await call(
     request,

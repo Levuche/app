@@ -96,8 +96,8 @@ function madeDraft(home: HomeStart) {
     home,
     home.look ? lookDesign(home.look) : readDesign(home.theme),
     (type, props) =>
-      (isEditorBlock(type) && !hidden.includes(type)) ||
-      (selling && isSellingBlock(type))
+      !hidden.includes(type) &&
+      (isEditorBlock(type) || (selling && isSellingBlock(type)))
         ? savedProps(type, props)
         : null
   );

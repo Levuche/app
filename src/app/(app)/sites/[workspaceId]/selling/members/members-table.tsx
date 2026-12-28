@@ -206,7 +206,7 @@ function EndSheet({
   const sales = useSalesApi();
   const ready = Boolean(useSaaSAuth().user?.id);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'at_period_end' | 'now' | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const el = dialog.current;
@@ -220,7 +220,7 @@ function EndSheet({
   };
   const end = async (mode: 'at_period_end' | 'now') => {
     if (!row) return;
-    setBusy(true);
+    setBusy(mode);
     setFailed(false);
     try {
       await sales.cancelSubscription(workspaceId, row.id, mode);
@@ -230,7 +230,7 @@ function EndSheet({
     } catch {
       setFailed(true);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   const later = row?.group !== 'ending';
@@ -276,20 +276,22 @@ function EndSheet({
               type="button"
               data-end-now
               className={buttonClasses(later ? 'outline' : 'primary')}
-              disabled={busy || !ready}
+              disabled={busy !== null || !ready}
               onClick={() => void end('now')}
             >
-              {WORDS.end.nowButton}
+              {busy === 'now' ? WORDS.end.ending : WORDS.end.nowButton}
             </button>
             {later ? (
               <button
                 type="button"
                 data-end-later
                 className={buttonClasses('primary')}
-                disabled={busy || !ready}
+                disabled={busy !== null || !ready}
                 onClick={() => void end('at_period_end')}
               >
-                {WORDS.end.laterButton}
+                {busy === 'at_period_end'
+                  ? WORDS.end.ending
+                  : WORDS.end.laterButton}
               </button>
             ) : null}
           </DialogActions>

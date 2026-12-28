@@ -1118,6 +1118,8 @@ export const CREATOR_SELLING_WORDS = {
       refund:
         'Ending it gives no money back. To give back what they paid, refund it in',
       order: 'their order',
+      /** On the button while it's sent. */
+      ending: 'Ending…',
       nowButton: 'End it now',
       laterButton: 'End it when the period ends',
       endedNow: 'The membership ended',

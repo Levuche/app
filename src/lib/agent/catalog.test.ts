@@ -11,6 +11,9 @@ import {
 } from '@buildbase/sdk/mcp';
 import '../../test/load-ui.ts';
 
+// Memberships are sold here too, where selling is on (#346).
+process.env.MEMBERSHIPS = 'on';
+
 const {
   agentToolCatalog,
   agentTools,

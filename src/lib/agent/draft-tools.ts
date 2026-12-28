@@ -135,7 +135,11 @@ function sectionType(type: unknown) {
  */
 function addableType(site: Site | null, type: unknown) {
   if (typeof type === 'string' && isSellingBlock(type)) {
-    if (!site || !sellingVisible(site.site, process.env))
+    if (
+      !site ||
+      !sellingVisible(site.site, process.env) ||
+      withoutKey(process.env).includes(type)
+    )
       throw new McpToolError(CREATOR_SELLING_WORDS.agent.notOnThisPage, {
         code: 'invalid_arguments',
       });
@@ -682,8 +686,12 @@ async function sellingSections(
   if (siteId === undefined) return {};
   const site = await openSite(ctx, siteId);
   if (!sellingVisible(site.site, process.env)) return {};
+  const without = withoutKey(process.env);
+  const offered = SELLING_CHOICES.filter(
+    (choice) => !without.includes(choice.type)
+  );
   return {
-    selling_sections: SELLING_CHOICES.map((choice) => ({
+    selling_sections: offered.map((choice) => ({
       type: choice.type,
       name: choice.label,
       shows: choice.hint,

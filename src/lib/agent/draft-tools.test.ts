@@ -15,6 +15,9 @@ import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 import { migratedD1 } from '../../test/d1.ts';
 
+// Memberships are sold here too, where selling is on (#346).
+process.env.MEMBERSHIPS = 'on';
+
 const {
   addSection,
   draftTools,
