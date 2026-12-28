@@ -9,6 +9,7 @@ const {
   productsShown,
   productsWaiting,
   sectionsByItem,
+  SOLD_ROWS_MAX,
   soldByItem,
   soldSince,
   typeName,
@@ -37,7 +38,11 @@ const item = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 
 test('a row has the title, type, status and first price in words', () => {
-  const [row] = productRows([item('a')], { onPage: {}, sold: {}, words });
+  const [row] = productRows([item('a')], {
+    onPage: {},
+    sold: soldByItem([]),
+    words,
+  });
   assert.deepEqual(row, {
     id: 'a',
     title: 'Guide a',
@@ -92,14 +97,14 @@ test('a service whose packages differ in price reads "From" its least (#348)', (
     });
   const [differ] = productRows([packages(1100, 2300)], {
     onPage: {},
-    sold: {},
+    sold: soldByItem([]),
     words,
   });
   assert.equal(differ.price, 'From $11');
   // The same price for each package is that price, with no "From".
   const [same] = productRows([packages(1100, 1100)], {
     onPage: {},
-    sold: {},
+    sold: soldByItem([]),
     words,
   });
   assert.equal(same.price, '$11');
@@ -107,7 +112,7 @@ test('a service whose packages differ in price reads "From" its least (#348)', (
   // section sells by its packages or sizes says "From".
   const [download] = productRows(
     [{ ...packages(1100, 2300), typeKey: 'download' }],
-    { onPage: {}, sold: {}, words }
+    { onPage: {}, sold: soldByItem([]), words }
   );
   assert.equal(download.price, '$11');
 });
@@ -118,7 +123,11 @@ test('a free product reads as Free and counts people who claimed (#365)', () => 
       { id: 'v', prices: [{ id: 'p', mode: 'free', currency: 'usd' }] },
     ],
   });
-  const [row] = productRows([free], { onPage: {}, sold: { f: 3 }, words });
+  const [row] = productRows([free], {
+    onPage: {},
+    sold: soldByItem([{ itemId: 'f', units: 3 }]),
+    words,
+  });
   assert.equal(row.price, 'Free');
   assert.equal(row.amount, 0);
   assert.equal(row.free, true);
@@ -139,8 +148,11 @@ test('sold is null for every row when the figures did not load', () => {
 
 test('rows without an id are left out', () => {
   assert.equal(
-    productRows([null, {}, { _id: '' }, 'x'], { onPage: {}, sold: {}, words })
-      .length,
+    productRows([null, {}, { _id: '' }, 'x'], {
+      onPage: {},
+      sold: soldByItem([]),
+      words,
+    }).length,
     0
   );
 });
@@ -178,8 +190,36 @@ test('units add up across an item’s variants', () => {
       { itemId: 'a', units: 1 },
       { itemId: 'b', units: 4 },
     ]),
-    { a: 3, b: 4 }
+    { units: { a: 3, b: 4 }, all: true }
   );
+});
+
+test('every product that sold is counted, past the five best sellers', () => {
+  const rows = ['a', 'b', 'c', 'd', 'e', 'f'].map((itemId) => ({
+    itemId,
+    units: 1,
+  }));
+  const [sixth, none] = productRows([item('f'), item('g')], {
+    onPage: {},
+    sold: soldByItem(rows),
+    words,
+  });
+  assert.equal(sixth.sold, 1);
+  assert.equal(none.sold, 0);
+});
+
+test('a product a full list of best sellers leaves out is unknown, never 0', () => {
+  const rows = Array.from({ length: SOLD_ROWS_MAX }, (_, i) => ({
+    itemId: `best-${i}`,
+    units: 2,
+  }));
+  const [best, left] = productRows([item('best-0'), item('later')], {
+    onPage: {},
+    sold: soldByItem(rows),
+    words,
+  });
+  assert.equal(best.sold, 2);
+  assert.equal(left.sold, null);
 });
 
 test('the sold range starts 364 days back', () => {
@@ -204,7 +244,7 @@ test('products are searched by any column, counted, filtered and sorted (#1065)'
     ],
     {
       onPage: { a: [{ label: 'Featured product', blockId: 's1' }] },
-      sold: { a: 3, b: 7 },
+      sold: { units: { a: 3, b: 7 }, all: true },
       words,
     }
   );

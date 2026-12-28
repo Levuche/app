@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  bestSellersOf,
   ItemEditor,
   itemDraftOf,
   type ItemView,
@@ -231,9 +230,7 @@ export function ProductsTable({
   const stats = useSellerStats(workspaceId, range);
   const { itemTypes } = useItemTypes();
 
-  const sold = stats.data
-    ? soldByItem(bestSellersOf(stats.data.items ?? []))
-    : null;
+  const sold = stats.data ? soldByItem(stats.data.items ?? []) : null;
   const rows = productRows(items, {
     onPage,
     sold,

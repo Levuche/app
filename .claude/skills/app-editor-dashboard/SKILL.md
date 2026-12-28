@@ -2115,6 +2115,10 @@ shown }` to `POST /api/sites/[workspaceId]/sale-card`: an agent gets
   Spotify always need the address). Fields carry `data-setting` paths;
   `src/lib/edit-paths.ts` reads and sets values by path, so a part picked on
   the page focuses its field.
+- The Products table's Sold column sums every row Buildbase answers
+  (`soldByItem`), never the SDK's `bestSellersOf`, which keeps five.
+  Buildbase names ten variants at most: past that, a product it leaves out
+  reads "–", not 0.
 - Settings controls (#174, milestone "Compact settings", plan in #173):
   `src/components/settings-fields.tsx` only picks a control per field
   type (`SettingControl`) and keeps the exports (`SettingsFields`,
