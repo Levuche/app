@@ -1395,6 +1395,13 @@ things watch for that:
   opens the same copy (`ownCopyOf`, by the person's own Buildbase id). Build
   any new link to it with `quickCopyHref` (`src/lib/quick-copy.ts`), which
   keeps only `utm_*` and `ref`.
+- A page made on levuche.com's home page comes to `/new?…&quick=1&made=1`
+  after the `#` (`src/lib/home-start.ts`, docs/SITES.md). The server never
+  sees it until the form is sent, so `/new` can't redirect on what is in it:
+  decide in `quickCopy`. Never log it or put it in a query. Its sections are
+  the editor's own and go through `savedProps`; keep `plain()` dropping every
+  address, since anyone can write such a link by hand. The editor opens on
+  the page itself on a phone (`initialView`), for this and any quick copy.
 - A copy leaves out the example's own "Make yours" band (#1107): any section
   that links to `/new` or `/like/` on the app, found by its link
   (`withoutMakeYours`, `src/lib/make-yours.ts`), so no showcase needs

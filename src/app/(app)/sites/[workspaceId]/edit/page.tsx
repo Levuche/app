@@ -69,7 +69,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * one of its settings (#734). `?made=1` is a page
  * a quick copy just made (#1110), and `?start=1` one the form just made,
  * which opens on the Design tab asking for its look first (#18): both count
- * as `site_created`. Publish is a sheet in the editor; the publish screen stays for
+ * as `site_created`. On a phone the first shows the page itself, since the
+ * person has just seen it, and not the list of its sections. Publish is a sheet in the editor; the publish screen stays for
  * buying the page and for what happened after.
  */
 export default async function EditPage({ params, searchParams }: Props) {
@@ -228,6 +229,7 @@ export default async function EditPage({ params, searchParams }: Props) {
             initialSelected={typeof block === 'string' ? block : undefined}
             initialSetting={typeof setting === 'string' ? setting : undefined}
             initialTab={tab === 'design' ? 'design' : 'sections'}
+            initialView={made === '1' ? 'preview' : 'edit'}
             firstLook={start === '1'}
             logo={
               <LogoField

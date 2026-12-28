@@ -101,6 +101,8 @@ exchange and cookie as anyone.
    **Continue as guest** too.
    The quick copy is made at once with a generated free address
    (#1110, `src/lib/quick-copy.ts`), and a second visit opens the same copy.
+   With `&made=1`, the page they made on levuche.com's home page waits in the
+   tab while they sign in (docs/SITES.md).
 2. **Shown.** Read a guest only with `isGuest(user)` from `getUser()`, and
    show a person with `shownName` and `shownEmail` (`src/lib/guest.ts`):
    a guest is "Guest", and Buildbase's placeholder address

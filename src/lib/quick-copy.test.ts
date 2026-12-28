@@ -99,3 +99,20 @@ test('a signed-out visitor with an example’s link came to copy it', () => {
   assert.equal(at('/?showcase=abc'), false);
   assert.equal(at('/sites/abc/edit?showcase=abc'), false);
 });
+
+test('a name they typed on the home page is tried as it is first', () => {
+  const [first, second] = quickHandles('anas-cafe', 5, { exact: true });
+  assert.equal(first, 'anas-cafe');
+  assert.match(second, /^anas-cafe-[a-z2-9]{4}$/);
+  // A kept name, or one too short, is never given.
+  assert.notEqual(quickHandles('admin', 5, { exact: true })[0], 'admin');
+  assert.notEqual(quickHandles('a', 5, { exact: true })[0], 'a');
+  // Nothing in it an address can hold.
+  assert.match(quickHandles('日本', 1, { exact: true })[0], /^page-/);
+});
+
+test('someone who made a page on the home page may start as a guest too', () => {
+  const search = new URLSearchParams('quick=1&made=1');
+  assert.equal(cameToCopy('/new', search), true);
+  assert.equal(cameToCopy('/', search), false);
+});
