@@ -184,10 +184,9 @@ before(async () => {
               },
             }),
             holding('message', {
-              content: given ? { text: 'Welcome in!' } : null,
-            }),
-            holding('link', {
-              content: given ? { url: 'https://chat.example/join' } : null,
+              content: given
+                ? { text: 'Welcome in!\n\nhttps://chat.example/join' }
+                : null,
             }),
           ],
           subscription: one.sub,
@@ -526,12 +525,13 @@ test('a move shows what it costs first, and charges no more than that', async ()
   assert.equal(changes.length, 1);
   // A move that waits is taken back before another.
   sub.pendingChange = {
-    to: { variantId: 'v1' },
+    to: { variantId: 'v1', amount: 700 },
     effectiveAt: '2027-01-28T10:00:00.000Z',
   };
   const waits = await membership(id);
   assert.ok(waits.state === 'shown');
   assert.deepEqual(waits.movesTo, { name: 'Fan', date: '2027-01-28' });
+  assert.equal(waits.member.nextCharge?.amount, 700);
   assert.deepEqual(waits.moves, []);
   await press({ do: 'stay', order: id });
   assert.deepEqual(changes.at(-1), {

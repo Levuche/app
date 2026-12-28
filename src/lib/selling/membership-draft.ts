@@ -19,7 +19,9 @@ import {
   PERIOD_AXIS,
   PERK_MAX,
   PERKS_MAX,
+  membersNote,
   perksOf,
+  readMembersNote,
   TIER_AXIS,
   TIER_NAME_MAX,
   TRIAL_DAYS_MAX,
@@ -105,15 +107,17 @@ export function membershipDraftOf(item: Fields | null): MembershipDraft {
     .map((one) => active(one)?.recurring)
     .map((one) => (isRecord(one) ? one.trialDays : null))
     .find((one) => typeof one === 'number');
-  const benefits = list(item?.benefits);
+  const note = readMembersNote(
+    list(item?.benefits).find((one) => one.kind === 'message')?.text
+  );
   return {
     title: text(item?.title),
     summary: text(item?.summary),
     refundPolicy: text(item?.refundPolicy),
     trial: typeof trial === 'number' ? String(trial) : null,
     tiers: tiers.length ? tiers : [newTier()],
-    welcome: text(benefits.find((one) => one.kind === 'message')?.text),
-    community: text(benefits.find((one) => one.kind === 'link')?.url),
+    welcome: note.welcome ?? '',
+    community: note.community ?? '',
   };
 }
 
@@ -329,7 +333,7 @@ export function withMembershipDraft(
   const variants: Fields[] = [];
   const placed = new Set<unknown>();
   const moved: { id: string; label: string }[] = [];
-  tiers.forEach((tier, at) => {
+  tiers.forEach((tier) => {
     const terms = perksOf(tier.perks).join('\n');
     for (const period of MEMBERSHIP_PERIODS) {
       const here = oldVariants.find(
@@ -359,12 +363,18 @@ export function withMembershipDraft(
         continue;
       }
       if (was) placed.add(was);
-      const { terms: _terms, benefitIds: _some, ...rest } = was ?? {};
+      const {
+        terms: _terms,
+        benefitIds: _some,
+        // Buildbase tells a move up from one down by price when no variant
+        // has a rank, and so for a retired tier and an old price too.
+        rank: _rank,
+        ...rest
+      } = was ?? {};
       variants.push({
         ...rest,
         id: was ? was.id : newId('v'),
         optionValues: { [TIER_AXIS]: tier.id, [PERIOD_AXIS]: period },
-        rank: at * 2 + (period === 'year' ? 1 : 0),
         prices: pricesFor(
           list(was?.prices),
           {
@@ -384,13 +394,6 @@ export function withMembershipDraft(
   for (const one of oldVariants)
     if (!placed.has(one) && keptVariant(one))
       variants.push({ ...one, prices: list(one.prices).map(retire) });
-  // Ranks are each used once: what's on sale comes first.
-  const ranked = variants.map((one, at) =>
-    list(one.prices).some((price) => price.retired !== true)
-      ? one
-      : { ...one, rank: 100 + at }
-  );
-
   const values: Fields[] = tiers.map((one) => ({
     id: one.id,
     label: one.name,
@@ -400,7 +403,7 @@ export function withMembershipDraft(
     if (values.some((value) => value.id === one.id)) continue;
     // A value nobody can have bought leaves with its variants.
     if (
-      !ranked.some((variant) => on(variant, TIER_AXIS) === one.id) &&
+      !variants.some((variant) => on(variant, TIER_AXIS) === one.id) &&
       !published
     )
       continue;
@@ -434,7 +437,7 @@ export function withMembershipDraft(
         ],
       },
     ],
-    variants: ranked,
+    variants,
     benefits: [
       {
         id: text(of('access')?.id) || newId('b'),
@@ -442,22 +445,14 @@ export function withMembershipDraft(
         resourceType: MEMBERS_RESOURCE,
         resourceId: workspaceId,
       },
-      ...(welcome
-        ? [
-            {
-              ...(of('message') ?? { id: newId('b'), kind: 'message' }),
-              text: welcome,
-            },
-          ]
-        : []),
-      ...(community
-        ? [
-            {
-              ...(of('link') ?? { id: newId('b'), kind: 'link' }),
-              url: community,
-            },
-          ]
-        : []),
+      // Always there, and one: Buildbase gives a member the benefits the
+      // item had when they paid, and shows each one's words of today. A
+      // welcome or a link added, changed or cleared later reaches them all.
+      {
+        id: text(of('message')?.id) || newId('b'),
+        kind: 'message',
+        text: membersNote({ welcome, community }),
+      },
     ],
   };
 }

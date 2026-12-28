@@ -9,7 +9,11 @@
  * paid for, and is gone after a refund. A course opens the same way with a
  * resource type of its own.
  */
-import { MEMBERS_RESOURCE, MEMBERSHIP_TYPE } from './memberships.ts';
+import {
+  MEMBERS_RESOURCE,
+  MEMBERSHIP_TYPE,
+  readMembersNote,
+} from './memberships.ts';
 import type { SoldTier, SoldTiers } from './member-tiers.ts';
 
 export type MemberStatus =
@@ -183,18 +187,26 @@ export function readMember(
     type: MEMBERS_RESOURCE,
     id: workspaceId,
   });
-  const content = (kind: string) =>
+  const note = readMembersNote(
     opens
       ? record(
-          holdings.find((one) => one.kind === kind && one.state === 'available')
-            ?.content
-        )
-      : {};
-  const next = minor(sub.nextPeriodAmount);
+          holdings.find(
+            (one) => one.kind === 'message' && one.state === 'available'
+          )?.content
+        ).text
+      : null
+  );
   const periodEnd = day(sub.currentPeriodEnd);
   const pending = record(sub.pendingChange);
   const to = text(record(pending.to).variantId, 64);
   const moveDate = day(pending.effectiveAt);
+  const moves =
+    ID.test(to) && moveDate ? { variantId: to, date: moveDate } : null;
+  // While a move waits, Buildbase still counts the next payment at the old
+  // tier's price: what is charged then is the new one's.
+  const next = moves
+    ? minor(record(pending.to).amount)
+    : minor(sub.nextPeriodAmount);
   return {
     orderId,
     token,
@@ -217,12 +229,8 @@ export function readMember(
         ? { amount: next, date: periodEnd }
         : null,
     payUrl: status === 'payment-failed' ? https(sub.latestInvoiceUrl) : null,
-    moves:
-      status !== 'ending' && status !== 'ended' && ID.test(to) && moveDate
-        ? { variantId: to, date: moveDate }
-        : null,
-    welcome: text(content('message').text, 5000).trim() || null,
-    community: https(content('link').url),
+    moves: status !== 'ending' && status !== 'ended' ? moves : null,
+    ...note,
   };
 }
 

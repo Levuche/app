@@ -910,8 +910,8 @@ export function savedProps(
   const names = new Set([
     ...[...panel.settings, ...panel.look, ...panel.typed].map((f) => f.name),
     ...appOwnedSettings(type),
-    // Who sees it (#383), whatever the section: a save never makes one meant
-    // for members public by leaving the setting out.
+    // Who sees it (#383), whatever the section: a save that sends it keeps
+    // it, and one that sends none means everyone.
     MEMBERS_ONLY,
   ]);
   const who = props[MEMBERS_ONLY];

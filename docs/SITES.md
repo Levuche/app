@@ -1120,6 +1120,15 @@ ui's table takes a product on each plan and none on the section. `blockInfo`
 in `src/lib/blocks.ts` gives it the `sell` every other selling section has,
 so a save keeps the pick.
 
+Buildbase's type has to take it: two option axes, the `access` and `message`
+benefits, `levuche_members` among the access types a seller may give, a
+month and a year, free trials, and 40 variants, since retired ones count.
+Variants have no `rank`: Buildbase then tells a move up from a move down by
+price, for an old price and a retired tier too. The welcome and the invite
+link are one `message`, always there (`membersNote`): Buildbase gives a
+member the benefits the item had when they paid, and shows each one's words
+of today, so a welcome added later reaches everyone.
+
 Members keep what they pay for when the creator changes a tier. Once a
 membership has been on sale, `withMembershipDraft`
 (`src/lib/selling/membership-draft.ts`) never removes a tier or a period: it
