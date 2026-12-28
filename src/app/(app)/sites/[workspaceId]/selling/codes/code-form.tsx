@@ -152,6 +152,9 @@ export function CodeForm({
       return;
     }
     if (saving || (amountWaits && draft.kind === 'amount')) return;
+    // Nothing is wrong now. Once it's saved the code is in the list, and
+    // the closing form would say that it's taken.
+    setTried(false);
     if ((await onSave(draft)) !== 'taken') return;
     setHas(cleanCode(draft.code));
     document.getElementById(`${field}-code`)?.focus();
