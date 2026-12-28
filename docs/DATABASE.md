@@ -514,6 +514,12 @@ production's and dev's database, checks the export (`backupProblems` in
 than half its rows since the night before. `<production|dev>/latest.json`
 names the newest good copy and its row counts.
 
+Tables the app trims by itself are in `TRIMMED_TABLES` and their rows are
+never compared: the nightly job forgets a checkout nobody paid after two
+days, with its answers, so `service_orders` and `order_answers` can lose
+half their rows in one night on a quiet database (#1666). A new nightly
+clean-up adds its table there in the same pull request.
+
 A run that saved nothing or whose check failed is red, and so is one without
 a bucket. A copy whose check failed is kept, with what was wrong and the
 counts beside it in `<production|dev>/<time>.problems.json`, and
@@ -521,6 +527,16 @@ counts beside it in `<production|dev>/<time>.problems.json`, and
 **Database backup failed** (label `ops`), or adds a comment while it's open:
 GitHub mails a failed schedule only to whoever last changed its time, so
 watch this repository's issues.
+
+When a check failed, read the `.problems.json` in the bucket (the dashboard
+shows it on the object's page). Every later night compares with the same
+`latest.json`, so the run stays red until the cause is gone: rows that
+came back, or a change here for rows that left on purpose.
+
+"couldn't export the database (Cloudflare code 10000)" means the key of the
+`backup` environment can read D1 but not export it. An export locks the
+database, so the key needs **D1 Edit**; **D1 Read** is enough only for the
+size check.
 
 The log and the issues are public: they say saved, failed and which step,
 never a count, a size or what Wrangler said (`scripts/quiet-wrangler.mjs`).

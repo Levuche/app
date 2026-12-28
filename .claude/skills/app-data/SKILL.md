@@ -782,7 +782,16 @@ by `BACKUP_BUCKET`; `backupProblems` (`src/lib/backup-check.ts`) refuses an
 export missing one of `NEEDED_TABLES`, with no sites, or one where a table
 of 10 or more rows lost over half since the night before. A failure is red
 and opens an issue. A new table we can't lose joins `NEEDED_TABLES` after its
-migration ran on production; a dropped one joins `GONE_TABLES`. That log is
+migration ran on production; a dropped one joins `GONE_TABLES`; one a nightly
+job trims by itself joins `TRIMMED_TABLES` (rows never compared), or a quiet
+night's clean-up turns the run red: dev lost over half of `service_orders`
+and `order_answers` when unpaid checkouts were forgotten (#1666). A failed
+check leaves `latest.json` on the last good night, so every later run is red
+until the cause is gone; the reason is in the bucket's `.problems.json`,
+which the dashboard shows on the object's page. The key of the `backup`
+environment needs **D1 Edit**: an export locks the database, and Cloudflare
+answers a D1 Read key with code 10000 (D1 Read is enough for the size
+check). The script tests need `npm ci` (`aws4fetch`, `wrangler`). That log is
 public: a script there runs Wrangler through `scripts/quiet-wrangler.mjs`,
 and counts go only in the bucket. Restore into a new empty
 database, never over the live one (docs/DATABASE.md, Backups). Pictures in
