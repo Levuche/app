@@ -3270,6 +3270,12 @@ export const MEMBER_EMAIL_WORDS = {
     body: (title: string, day: string, price: string) =>
       `Your yearly membership renews on ${day}: ${title}. Your card is charged that day: ${price}. Cancel before then and you won’t be charged.`,
   },
+  /** Once a year to someone who pays by the month. */
+  'each-year': {
+    subject: (seller: string) => `You’re still a member of ${seller}`,
+    body: (title: string, day: string, price: string) =>
+      `A reminder we send once a year: you pay for ${title}, at ${price}, until you cancel. Your next payment is on ${day}.`,
+  },
   cancelled: {
     subject: (seller: string) => `Your membership with ${seller} won’t renew`,
     body: (title: string, day: string) =>

@@ -320,8 +320,9 @@ right away. Ending it gives no money back: to do that, refund their order in
 membership ends by itself.
 
 Members get an email when a free trial starts and before it's charged, when
-their membership renews, changes or ends, and three weeks before a yearly
-one renews. If your page is deleted or offline for a week, memberships stop
+their membership renews, changes or ends, and a month before a yearly one
+renews. Someone who pays by the month also hears once a year what they pay
+and how to cancel. If your page is deleted or offline for a week, memberships stop
 renewing.
 
 ## Emails to buyers

@@ -45,7 +45,10 @@ export const isMemberEvent = (name: string): name is MemberEventName =>
   Object.hasOwn(EVENT_KINDS, name);
 
 export type MailKind =
-  (typeof EVENT_KINDS)[MemberEventName] | 'trial-ends' | 'year-ends';
+  | (typeof EVENT_KINDS)[MemberEventName]
+  | 'trial-ends'
+  | 'year-ends'
+  | 'each-year';
 /** `money-back`: end it when its money went back. `page-gone`: since when. */
 export type NoticeKind = MailKind | 'money-back' | 'page-gone';
 
@@ -55,7 +58,7 @@ export const TRIAL_DAYS = 3;
 export const LONG_TRIAL_DAYS = 7;
 const LONG_TRIAL = 14;
 /** Before a yearly membership renews. */
-export const YEAR_DAYS = 21;
+export const YEAR_DAYS = 30;
 /** How long a page may be off before its members stop paying. */
 export const PAGE_GONE_DAYS = 7;
 /** An email later than this says something that's over. */
@@ -115,6 +118,7 @@ export interface Paying {
   price: { amount: number; currency: string };
   /** What the next payment is, once a move that waits has happened. */
   next: number;
+  startedAt: string | null;
   periodEnd: string | null;
   trialEnd: string | null;
   trialDays: number | null;
@@ -163,6 +167,7 @@ export function readPaying(value: unknown): Paying | null {
     yearly: recurring.interval === 'year',
     price: { amount, currency },
     next: minor(pending.amount) ?? minor(sub.nextPeriodAmount) ?? amount,
+    startedAt: timeOf(sub.createdAt),
     periodEnd: timeOf(sub.currentPeriodEnd),
     trialEnd: timeOf(sub.trialEnd),
     trialDays: minor(recurring.trialDays),
@@ -183,6 +188,7 @@ function applies(kind: MailKind, one: Paying): boolean {
     case 'renewed':
       return one.status === 'active' && !!one.periodEnd;
     case 'year-ends':
+    case 'each-year':
       return one.status === 'active' && !!one.periodEnd && !one.ending;
     // Ended at once instead: its own email says so. While a payment is
     // refused, the card may still be charged for this period.
@@ -223,6 +229,7 @@ export function memberEmail(kind: MailKind, one: Paying, link: string | null) {
     'trial-ends': () => words['trial-ends'].body(one.title, day, next),
     renewed: () => words.renewed.body(one.title, day),
     'year-ends': () => words['year-ends'].body(one.title, day, next),
+    'each-year': () => words['each-year'].body(one.title, day, next),
     cancelled: () => words.cancelled.body(one.title, day),
     kept: () => words.kept.body(one.title, day, next),
     ended: () => words.ended.body(one.title),
@@ -525,6 +532,19 @@ const inDays = (at: string | null, days: number, now: Date) => {
   return left > 0 && left <= days * DAY;
 };
 
+/** The day a membership turned a year or more old, for some days after. */
+function yearDay(one: Paying, now: Date): string | null {
+  if (!one.startedAt) return null;
+  const began = new Date(one.startedAt);
+  for (const year of [now.getUTCFullYear(), now.getUTCFullYear() - 1]) {
+    if (year <= began.getUTCFullYear()) return null;
+    const day = new Date(began);
+    day.setUTCFullYear(year);
+    if (day <= now && !isLate(day.getTime(), now)) return day.toISOString();
+  }
+  return null;
+}
+
 /** The reminder a membership is due now, if any. */
 export function reminderOf(one: Paying, now: Date): MailKind | null {
   if (one.ending) return null;
@@ -536,11 +556,10 @@ export function reminderOf(one: Paying, now: Date): MailKind | null {
     )
       ? 'trial-ends'
       : null;
-  return one.status === 'active' &&
-    one.yearly &&
-    inDays(one.periodEnd, YEAR_DAYS, now)
-    ? 'year-ends'
-    : null;
+  if (one.status !== 'active' || !one.periodEnd) return null;
+  if (one.yearly)
+    return inDays(one.periodEnd, YEAR_DAYS, now) ? 'year-ends' : null;
+  return yearDay(one, now) ? 'each-year' : null;
 }
 
 /** The days off counted for a page that's live again start over. */
@@ -652,7 +671,13 @@ async function leftovers(work: Work, now: Date, night: MemberNight) {
 async function remind(work: Work, one: Paying, now: Date, night: MemberNight) {
   const kind = reminderOf(one, now);
   if (!kind || night.reminded >= NIGHT_EMAILS) return;
-  const day = (kind === 'trial-ends' ? one.trialEnd : one.periodEnd)!;
+  const day = (
+    kind === 'trial-ends'
+      ? one.trialEnd
+      : kind === 'each-year'
+        ? yearDay(one, now)
+        : one.periodEnd
+  )!;
   const id = `${kind}:${one.id}:${day.slice(0, 10)}`;
   if (!(await claim(work.env, id, kind, one.id, now))) return;
   const result = await tell(work, id, kind, one);

@@ -401,6 +401,15 @@ test('a trial and a year are told before they’re charged, once', async () => {
   assert.equal(mails.length, 2);
 });
 
+test('someone who pays by the month hears once a year what they pay', async () => {
+  subs.set(hex(1), sub(1, { createdAt: on(-365) }));
+  await runMemberNight(env, settings, NOW);
+  await runMemberNight(env, settings, new Date(NOW.getTime() + DAY));
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].text, /once a year.*\$8 a month.*until you cancel/);
+  assert.match(mails[0].text, /cancel your membership/);
+});
+
 test('when a reminder is due', () => {
   const one = (more: Record<string, unknown>) => {
     const read = readPaying(sub(1, more));
@@ -420,7 +429,19 @@ test('when a reminder is due', () => {
   assert.equal(trial(7, 30), 'trial-ends');
   assert.equal(trial(2, 14, { cancelAtPeriodEnd: true }), null);
   assert.equal(
-    one({ recurring: { interval: 'year' }, currentPeriodEnd: on(22) }),
+    one({ recurring: { interval: 'year' }, currentPeriodEnd: on(31) }),
+    null
+  );
+  // By the month: once a year, on the day they joined.
+  const joined = (createdAt: string, more = {}) =>
+    one({ createdAt, currentPeriodEnd: on(9), ...more });
+  assert.equal(joined('2026-03-10T00:00:00.000Z'), 'each-year');
+  assert.equal(joined('2024-03-08T00:00:00.000Z'), 'each-year');
+  assert.equal(joined('2026-03-11T00:00:00.000Z'), null);
+  assert.equal(joined('2026-03-01T00:00:00.000Z'), null);
+  assert.equal(joined('2027-03-09T00:00:00.000Z'), null);
+  assert.equal(
+    joined('2026-03-10T00:00:00.000Z', { cancelAtPeriodEnd: true }),
     null
   );
   assert.equal(one({ currentPeriodEnd: on(2) }), null);
