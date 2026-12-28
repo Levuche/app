@@ -6,9 +6,11 @@
 //
 //   node scripts/backup-database.mjs <production|dev>
 //
-// Needs CLOUDFLARE_API_TOKEN with D1 read, CLOUDFLARE_ACCOUNT_ID, the R2 key
-// pair of scripts/r2-items.mjs and BACKUP_BUCKET (a repository variable);
-// without a bucket it fails, since nothing was saved. The export holds creators' content: it's written
+// Needs CLOUDFLARE_API_TOKEN with D1 Edit (an export locks the database, so
+// Cloudflare refuses a key with only D1 Read: code 10000, #1666),
+// CLOUDFLARE_ACCOUNT_ID, the R2 key pair of scripts/r2-items.mjs and
+// BACKUP_BUCKET (a repository variable); without a bucket it fails, since
+// nothing was saved. The export holds creators' content: it's written
 // only to this run's own temporary folder and the private bucket, never
 // printed and never kept as a workflow artifact. The log is public, so it
 // says saved or failed and no more: counts and what was wrong go in the

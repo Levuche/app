@@ -22,6 +22,7 @@ import {
   NEEDED_TABLES,
   sizeLinePassed,
   summarizeExport,
+  TRIMMED_TABLES,
 } from './backup-check.ts';
 import { standInR2 } from '../test/r2.ts';
 
@@ -54,7 +55,7 @@ function dump(
 const problems = (
   now: string,
   before?: string,
-  more: { gone?: readonly string[] } = {}
+  more: { gone?: readonly string[]; trimmed?: readonly string[] } = {}
 ) =>
   backupProblems(
     summarizeExport(now),
@@ -104,6 +105,35 @@ test('a table dropped on purpose is never compared with last night', () => {
     []
   );
   assert.deepEqual(GONE_TABLES, []);
+});
+
+test('a table the app trims by itself is never flagged for losing rows', () => {
+  const before = dump(12, { blocks: 13 });
+  assert.equal(problems(dump(12, { blocks: 6 }), before).length, 1);
+  const trimmed = ['blocks'];
+  assert.deepEqual(problems(dump(12, { blocks: 6 }), before, { trimmed }), []);
+  // It must still be there.
+  const without = dump(12, { tables: ['sites', 'pages'] });
+  assert.deepEqual(problems(without, before, { trimmed }), [
+    'The export has no blocks table.',
+  ]);
+  assert.deepEqual(TRIMMED_TABLES, ['service_orders', 'order_answers']);
+});
+
+test('every table the app trims is made by a migration and trimmed at night', () => {
+  const made = readdirSync('migrations')
+    .map((name) => readFileSync(join('migrations', name), 'utf8'))
+    .join('\n');
+  for (const table of TRIMMED_TABLES)
+    assert.match(made, new RegExp(`^CREATE TABLE ${table}\\b`, 'm'));
+  // What trims them: the nightly job forgets a checkout nobody paid, and its
+  // answers leave with it.
+  const night = readFileSync('sites/src/service-night.ts', 'utf8');
+  assert.match(night, /store\.forget\(/);
+  assert.match(
+    made,
+    /REFERENCES service_orders \(order_id\)\s+ON DELETE CASCADE/
+  );
 });
 
 test('every table a backup must hold is made by a migration', () => {
@@ -218,6 +248,31 @@ test('a backup that lost rows is red, and only the bucket says how many', () => 
     JSON.parse(readFileSync(join(kept, found ?? ''), 'utf8')).problems,
     ['sites went from 40 rows to 4 since the last backup.']
   );
+});
+
+test('unpaid orders the app forgot overnight leave the backup green', () => {
+  // Dev on 2026-12-28 (#1666): over half the orders and their answers left
+  // in one night, when the nightly job forgot the checkouts nobody paid.
+  const withOrders = (orders: number) => {
+    const lines = [whole(12)];
+    for (let i = 0; i < orders; i++)
+      lines.push(`INSERT INTO "service_orders" VALUES('o${i}');`);
+    for (let i = 0; i < orders * 2; i++)
+      lines.push(`INSERT INTO "order_answers" VALUES('a${i}');`);
+    return lines.join('\n');
+  };
+  const { run, files, kept } = world('trimmed');
+  assert.equal(run(withOrders(13)).status, 0);
+  const { status, log } = run(withOrders(6));
+  assert.equal(status, 0, log);
+  assert.equal(log, 'dev: saved, checks passed\n');
+  assert.deepEqual(
+    files().filter((name) => name.endsWith('.problems.json')),
+    []
+  );
+  const latest = JSON.parse(readFileSync(join(kept, 'latest.json'), 'utf8'));
+  assert.equal(latest.summary.rows.service_orders, 6);
+  assert.equal(latest.summary.rows.order_answers, 12);
 });
 
 test('a missing table is red', () => {
