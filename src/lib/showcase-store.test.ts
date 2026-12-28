@@ -34,7 +34,12 @@ import {
   showcaseCandidates,
 } from './showcase-store.ts';
 import { pageStore } from './page-store.ts';
-import { copyableShowcase, copyShowcase } from './showcase-copy.ts';
+import { homeDraft } from './home-start.ts';
+import {
+  copiedBlocks,
+  copyableShowcase,
+  copyShowcase,
+} from './showcase-copy.ts';
 import { keepPicture, type FileBucket } from './files.ts';
 import {
   FOREVER,
@@ -582,6 +587,69 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
   assert.deepEqual(
     (layouts.desktop as { i: string }[]).map((one) => one.i),
     [blocks[1].id]
+  );
+});
+
+test('a page made on the home page is copied as they made it, with the example’s pictures', async () => {
+  const bucket = memoryBucket();
+  const { store, site } = await page('ws-homefrom', 'homefrom');
+  const kept = await keepPicture(db, bucket, {
+    siteId: site.id,
+    by: 'staff1',
+    bytes: png(),
+  });
+  assert.ok('file' in kept);
+  const home = (await store.pages(site.id)).find((one) => one.isHome)!;
+  await store.addBlock(home.id, 'featured-link', {
+    title: 'Sourdough, week one',
+    image: `/files/${kept.file.id}`,
+    href: '#your-link',
+  });
+  await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
+  await setShowcasePermanent(db, site.id, true);
+  const source = await copyableShowcase(db, 'homefrom');
+  assert.ok(source);
+
+  const made = homeDraft(
+    {
+      name: 'Ana’s Café',
+      named: true,
+      address: 'anas-cafe',
+      sections: [
+        { id: 'faq', items: [{ title: 'Do you ship?', text: 'No.' }] },
+        { id: 'product', title: 'My cake book' },
+        { id: 'tips' },
+      ],
+    },
+    {
+      blocks: copiedBlocks(source.draft),
+      theme: { look: 'paper' },
+    },
+    { tips: true }
+  );
+  const mine = siteStore(db, { workspaceId: 'ws-homecopy' });
+  const copy = await mine.create('homecopy');
+  assert.ok(copy);
+  await copyShowcase(db, bucket, mine, {
+    source,
+    made,
+    siteId: copy.id,
+    by: 'u1',
+    isSelling: () => true,
+  });
+  const copyHome = (await mine.pages(copy.id)).find((one) => one.isHome)!;
+  const blocks = await mine.blocks(copyHome.id);
+  assert.deepEqual(
+    blocks.map((one) => one.type),
+    ['faq-list', 'featured-link', 'tip-jar', 'text-block']
+  );
+  assert.equal(blocks[1].props.title, 'My cake book');
+  assert.match(String(blocks[1].props.image), /^\/files\//);
+  assert.notEqual(blocks[1].props.image, `/files/${kept.file.id}`);
+  const layouts = await mine.layouts(copyHome.id);
+  assert.deepEqual(
+    (layouts.desktop as { i: string }[]).map((one) => one.i),
+    blocks.map((one) => one.id)
   );
 });
 

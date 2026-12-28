@@ -12,7 +12,7 @@ import {
   inspiredStartFrom,
   likeFrom,
 } from '@/lib/inspired';
-import { wantsQuick } from '@/lib/quick-copy';
+import { wantsMade, wantsQuick } from '@/lib/quick-copy';
 import { copyableShowcase, showcaseHome } from '@/lib/showcase-copy';
 import { database } from '@/lib/sites';
 import { ExampleChoice } from './example-choice';
@@ -32,7 +32,8 @@ interface Props {
    * page" badge and the public "Inspired by" screen (#8), and
    * ?showcase=<token>, from a permanent showcase's "Make a page like this"
    * (an exact copy of it), with ?quick=1 to make that copy at once
-   * (#1110).
+   * (#1110), and with &made=1 when they made their page on levuche.com's
+   * home page (home-start.ts), with or without a showcase.
    */
   searchParams: Promise<{
     handle?: string | string[];
@@ -42,6 +43,7 @@ interface Props {
     look?: string | string[];
     showcase?: string | string[];
     quick?: string | string[];
+    made?: string | string[];
   }>;
 }
 
@@ -55,6 +57,7 @@ export default async function NewSite({ searchParams }: Props) {
     look,
     showcase: copied,
     quick,
+    made,
   } = await searchParams;
   const wanted = (typeof asked === 'string' ? asked : '').trim().toLowerCase();
   const example = exampleFrom(picked);
@@ -67,18 +70,32 @@ export default async function NewSite({ searchParams }: Props) {
   // otherwise made at once, with no form.
   const quickHome =
     showcase && wantsQuick(quick) ? showcaseHome(showcase.draft) : null;
-  if (showcase && quickHome && typeof copied === 'string') {
-    const existing = await ownCopyOf(db, user.id, showcase.siteId);
+  // The page they made on levuche.com is in their browser, so only the form
+  // can say whether it was made before.
+  const making = wantsQuick(quick) && wantsMade(made);
+  if (making || (showcase && quickHome)) {
+    const existing =
+      showcase && !making
+        ? await ownCopyOf(db, user.id, showcase.siteId)
+        : null;
     if (existing) redirect(`/sites/${existing}/edit`);
+    const token = showcase && typeof copied === 'string' ? copied : undefined;
     return (
       <main className="font-app mx-auto flex w-full max-w-[40rem] flex-1 flex-col gap-6 p-4 md:p-6">
         <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
           Make a page
         </h1>
-        <ShowcaseChoice showcase={showcase} token={copied} />
+        {showcase && token && !making ? (
+          <ShowcaseChoice showcase={showcase} token={token} />
+        ) : null}
         <QuickCopyForm
-          token={copied}
-          name={inspiredName(quickHome, showcase.handle)}
+          token={token}
+          name={
+            showcase && quickHome
+              ? inspiredName(quickHome, showcase.handle)
+              : ''
+          }
+          made={making}
           guest={isGuest(user)}
           userId={user.id}
         />

@@ -196,27 +196,34 @@ export async function copyShowcase(
   bucket: FileBucket,
   store: ReturnType<typeof siteStore>,
   input: {
-    source: SharedShowcase;
+    source: Pick<SharedShowcase, 'siteId' | 'draft'>;
     siteId: string;
     by: string;
+    /**
+     * The page a visitor made on levuche.com from this example
+     * (home-start.ts): copied in place of the example's own pages, with
+     * nothing more left out.
+     */
+    made?: SiteSnapshot;
     isSelling?: (type: string) => boolean;
     /** Adds the example's other pages, by the workspace that has the copy. */
     pages?: ReturnType<typeof pageStore>;
   }
 ): Promise<void> {
-  const { source, siteId, by } = input;
-  const from = showcaseHome(source.draft);
+  const { source, siteId, by, made } = input;
+  const draft = made ?? source.draft;
+  const from = showcaseHome(draft);
   if (!from) return;
-  const others = (input.pages ? otherPages(source.draft) : []).map((page) => ({
+  const others = (input.pages ? otherPages(draft) : []).map((page) => ({
     page,
-    blocks: copiedBlocks(source.draft, input.isSelling, page),
+    blocks: copiedBlocks(draft, input.isSelling, page),
   }));
-  const blocks = copiedBlocks(source.draft, input.isSelling);
+  const blocks = made ? from.blocks : copiedBlocks(draft, input.isSelling);
   const files = await copyFiles(db, bucket, {
     fromSiteId: source.siteId,
     toSiteId: siteId,
     by,
-    value: { blocks, others, theme: source.draft.theme },
+    value: { blocks, others, theme: draft.theme },
   });
 
   const home = (await store.pages(siteId)).find((page) => page.isHome);
@@ -227,7 +234,7 @@ export async function copyShowcase(
     const added = await store.addBlock(home.id, block.type, block.props);
     if (added) sections.set(block.id, added.id);
   }
-  await store.setTheme(siteId, swapIds(source.draft.theme ?? {}, files));
+  await store.setTheme(siteId, swapIds(draft.theme ?? {}, files));
   await arrange(store, from, home, sections);
 
   for (const { page, blocks } of others) {

@@ -1151,6 +1151,91 @@ test('a first-time visitor to an example starts a copy of it as a guest', async 
   ).toMatch(new RegExp(`^${handle}-[a-z2-9]{4}$`));
 });
 
+test('a page made on levuche.com’s home page is still there after signing in, and becomes their page', async ({
+  page,
+}) => {
+  const ending = newHandle().slice(-6);
+  // As the home page sends it (Levuche/website, src/lib/home/hand-off.ts):
+  // a teacher, whose kind of page has no example page to copy.
+  const made = Buffer.from(
+    JSON.stringify({
+      v: 1,
+      name: `Ana’s Class ${ending}`,
+      named: true,
+      address: `anas-class-${ending}`,
+      tagline: 'Maths for small classes.',
+      theme: { colors: { bg: '#DCE7FF', accent: '#C93A20' } },
+      sections: [
+        { id: 'faq', items: [{ title: 'Which grades?', text: '3 to 6.' }] },
+        { id: 'profile' },
+        {
+          id: 'product',
+          title: 'My worksheets',
+          text: '20 to print.',
+          price: '$35',
+          button: 'Get them',
+        },
+      ],
+    })
+  ).toString('base64url');
+  const asked: string[] = [];
+  page.on('request', (one) => asked.push(one.url()));
+  await page.goto(`${APP}/new?quick=1&made=1#made=${made}`);
+  await expect(
+    page.getByRole('heading', { name: 'Keep the page you made' })
+  ).toBeVisible();
+  // What they made is out of the address before anything can read it there.
+  await expect(page).toHaveURL(/\/new\?quick=1&made=1$/);
+  await expectNoA11yViolations(page, 'main');
+  await page.screenshot({ path: test.info().outputPath('keep-sign-in.png') });
+  await page.getByRole('button', { name: 'Start my page' }).click();
+
+  await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?made=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  const blocks = d1<{ type: string; props: string }>(
+    `SELECT b.type, b.props FROM blocks b JOIN pages p ON p.id = b.page_id
+     JOIN sites s ON s.id = p.site_id
+     WHERE s.workspace_id = '${id}' AND p.path = '' ORDER BY b.position`
+  );
+  expect(blocks.map((one) => one.type)).toEqual([
+    'faq-list',
+    'creator-header',
+    'featured-link',
+    'text-block',
+  ]);
+  expect(JSON.parse(blocks[1].props)).toMatchObject({
+    name: `Ana’s Class ${ending}`,
+    tagline: 'Maths for small classes.',
+  });
+  expect(JSON.parse(blocks[2].props)).toMatchObject({
+    title: 'My worksheets',
+    price: { value: '$35' },
+  });
+  const [site] = d1<{ handle: string; theme: string }>(
+    `SELECT h.handle, s.theme FROM sites s
+     JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+     WHERE s.workspace_id = '${id}'`
+  );
+  // The address the home page showed, as nobody has it.
+  expect(site.handle).toBe(`anas-class-${ending}`);
+  expect(JSON.parse(site.theme).colors.bg.toLowerCase()).toBe('#dce7ff');
+  // They see it, with their words.
+  await expect(page.getByText('My worksheets').first()).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('kept-page.png') });
+  // It never went to a server in an address.
+  expect(asked.filter((one) => one.includes(made.slice(0, 40)))).toEqual([]);
+
+  // Pressing it again on the home page doesn't make a second one.
+  await page.goto(`${APP}/new?quick=1&made=1#made=${made}`);
+  await expect(page).not.toHaveURL(/\/new/);
+  expect(
+    d1<{ n: number }>(
+      `SELECT count(*) AS n FROM handles
+       WHERE kind = 'site' AND handle LIKE 'anas-class-${ending}%'`
+    )[0].n
+  ).toBe(1);
+});
+
 test('making a showcase of an address with no page makes the page too', async ({
   page,
 }) => {
