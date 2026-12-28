@@ -171,6 +171,46 @@ Buildbase console; agents never change webhooks.
 
 Until the events are added, nothing is sent and nothing changes.
 
+## Discount codes (#263)
+
+The owner and admins make codes in **Selling > Discount codes**: a percent
+or an amount off, on every product or the ones they pick, with a limit of
+uses, one use for each buyer, a start and an end. Off until
+`DISCOUNT_CODES` is `on` in the app and the sites Worker
+([DEPLOY.md](DEPLOY.md)); the screen's address then leads to Selling and its
+menu item is hidden. The code is `src/lib/selling/codes.ts` (the rules),
+`code-names.ts` (what a code is called), `sites/src/codes.ts` and
+`sites/src/buy.ts` (the buy page).
+
+- **Where they live.** Each is a coupon of Buildbase's, owned by the page's
+  workspace, made and changed with the person's own session. Buildbase
+  counts the uses, holds one from the press to pay and gives it back when
+  that checkout ends unpaid, 30 minutes later. So a code that's used up may
+  work again, and its page keeps asking for one.
+- **Names.** Buildbase takes a code once in the whole app, so each is kept
+  with its page's own start in front (`codeStart`, from the site id). The buy
+  page adds it, and `shownCode` takes it off on every screen, so two pages
+  can both have SUMMER. Always show a code with `shownCode`.
+- **Never free.** A percent stops at 99, and an amount off asks for an order
+  that leaves the least a card can be charged (`leastCharge`, Buildbase's own
+  list), so a code never makes a sale of $0, which has no payment page.
+- **What takes one.** Anything with one price paid at once: not a free
+  download, a tip, pay what you want, or a service with a deposit.
+- **On `/buy`.** The box shows only while the page has a code that works
+  (`sites.codes_until`, kept by `keepCodesInStep` when the screen opens and
+  after each change) or the address brings one (`/buy/<section>?code=SUMMER`,
+  the link the screen copies). **Apply** posts `code_check=1` and draws the
+  form again with the new price. The press checks the code once more: one
+  that can't be used, or that takes less off than the page last said
+  (`code_seen`), draws the form again before anything is paid.
+- **Asking Buildbase.** `POST /api/v1/public/cart/coupon` with the org key's
+  session. Buildbase lets one session ask 60 times a minute, and every buyer
+  shares it, so an answer is kept 15 seconds, a visitor asks at most 10 times
+  a minute on all pages together, and when it can't be asked the buyer may still continue:
+  Buildbase's checkout checks the code either way.
+- **Afterwards.** The order page, the order's sheet and the orders' CSV say
+  the code and what it took off, from the order's own `coupon`.
+
 ## Emails to buyers (#279)
 
 The owner and admins write to buyers who said yes on `/buy`

@@ -42,6 +42,7 @@ const order = (n: number, over: Partial<SaleDetail> = {}): SaleDetail => ({
   seller: null,
   items: [],
   refunds: [],
+  discount: null,
   shape: 'storefront',
   ship: null,
   ...over,
@@ -170,8 +171,17 @@ test('the CSV has a row an order, with its lines, buyer and money', () => {
   assert.match(lines[0], /^Order,Paid at \(UTC\),Products,Buyer,Email,Status,/);
   assert.equal(
     lines[1],
-    `${orders[2].id},2026-12-03T04:00:00.000Z,"Presets, Large × 2",Buyer 3,buyer3@example.com,Paid,USD,$3.00,$0.00,$2.88`
+    `${orders[2].id},2026-12-03T04:00:00.000Z,"Presets, Large × 2",Buyer 3,buyer3@example.com,Paid,USD,$3.00,$0.00,$2.88,,`
   );
+});
+
+test('an order bought with a discount code downloads and is found by it (#263)', () => {
+  const sold = order(5, { discount: { code: 'SUMMER', off: 125 } });
+  const [head, row] = ordersCsv([sold], words).trim().split(/\r?\n/);
+  assert.match(head, /,Discount code,Discount$/);
+  assert.match(row, /,SUMMER,\$1\.25$/);
+  assert.ok(orderTexts(sold, words).includes('SUMMER'));
+  assert.ok(!orderTexts(order(5), words).includes('SUMMER'));
 });
 
 test('an order shows, sorts, downloads and is found by what came in (#1482)', () => {

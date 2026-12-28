@@ -451,6 +451,17 @@ function OrderDetail({
         <section className={section}>
           <h3 className={head}>{WORDS.sheet.money}</h3>
           <dl className={sums}>
+            {detail.discount ? (
+              <>
+                <dt
+                  className="[overflow-wrap:anywhere]"
+                  data-order-discount={detail.discount.code}
+                >
+                  {WORDS.sheet.discount(detail.discount.code)}
+                </dt>
+                <dd className={sum}>−{money(detail.discount.off, cur)}</dd>
+              </>
+            ) : null}
             <dt>{WORDS.sheet.total}</dt>
             <dd className={sum}>{buyerPaid(detail, ORDER_WORDS)}</dd>
             {/* Before the fee and the seller's part, which are what's left. */}

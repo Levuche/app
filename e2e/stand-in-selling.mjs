@@ -126,6 +126,8 @@
 // - GET, POST /api/v1/public/workspaces/:id/sales/:orderId/shipments and
 //   POST .../shipments/:shipmentId/status: a sale's parcels, as its seller
 //   makes and moves them (#401).
+// - Sellers' discount codes (#263), and `couponCode` at a checkout: in
+//   e2e/stand-in-coupons.mjs.
 // - GET /api/docs/path?path=legal/seller-terms (or the fans' terms,
 //   legal/page-affiliate-terms) with the org API key: the
 //   made-up Seller terms (MADE_UP_SELLER_TERMS), as Start selling reads
@@ -220,6 +222,7 @@
 //
 // Every id, name and amount here is made up for the tests.
 import { MADE_UP_FAN_TERMS } from './stand-in-affiliates.mjs';
+import { createCoupons } from './stand-in-coupons.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   availableSlots,
@@ -1072,6 +1075,15 @@ export function createSelling({
     return { status: 200, body: guestBooking(kept) };
   }
 
+  /** Sellers' discount codes (#263), which a checkout may bring. */
+  const coupons = createCoupons({
+    now,
+    refusal,
+    invalid,
+    itemOf: (id) => items.get(id),
+    sellerId,
+  });
+
   function log(entry) {
     calls.push({ at: iso(), ...entry });
   }
@@ -1321,6 +1333,18 @@ export function createSelling({
       },
       body.amount
     );
+    if (body.couponCode) {
+      const refused = coupons.hold(
+        body.couponCode,
+        order,
+        entry.workspaceId,
+        body.email
+      );
+      if (refused) {
+        if (counted) variant.stock.available += quantity;
+        return refused;
+      }
+    }
     depositParts(order, chosen);
     // Work done by hand is owed until the seller marks it done.
     if (entry.content === 'manual') order.lines[0].fulfilment = 'due';
@@ -1473,6 +1497,7 @@ export function createSelling({
     if (!kept || (kept.order.checkout !== 'open' && !kept.payingPart))
       return undefined;
     const at = iso();
+    coupons.ended(kept.order, paid);
     const booked = kept.order.lines[0].booking;
     if (booked) booked.status = paid ? 'confirmed' : 'expired';
     if (kept.payingPart) {
@@ -1550,6 +1575,15 @@ export function createSelling({
   ) {
     const read = async () => (body ? await body() : {});
     const params = query ?? new URLSearchParams();
+
+    const coded = await coupons.route(method, path, {
+      headers,
+      query: params,
+      read,
+      member,
+      manager,
+    });
+    if (coded) return coded;
 
     // Test helpers.
     if (path === '/e2e/seller') {

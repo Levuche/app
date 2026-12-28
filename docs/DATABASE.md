@@ -138,13 +138,15 @@ kept when the page is removed for good, as a payment's record.
 `0107_memberships.sql` adds what a Membership's sale card showed, and
 `0108_member_notices.sql` is for `member_notices`, what a membership's
 events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385)).
+`0106_discount_codes.sql` is for `sites.codes_until`, until when the page
+has a discount code that works (#263; null for none): the codes themselves
+are Buildbase's ([SELLING.md](SELLING.md#discount-codes-263)).
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
 addresses a page holds and its reports:
 
 | Table                    | One row per                                                                                                                                                                                                                                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| --------------------     | -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------                                                                                                                                    |
 | `sites`                  | creator site (one per Buildbase workspace): status, live version, its policy links                                                                                                                                                                                                                                                       |
 | `showcase_links`         | share link of a showcase page (#565): token SHA-256, the token (0039, shown again to the team), who made it, when it ends (never since 0041; one per showcase)                                                                                                                                                                           |
 | `showcase_claims`        | claim of a showcase page (#566): who, their new workspace, the team's old one, 'paying', 'claimed' or 'lost' (paid too late: refund it)                                                                                                                                                                                                  |

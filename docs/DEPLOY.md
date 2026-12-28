@@ -590,6 +590,12 @@ environment, dev first, once `sites.seller_ref` and `sites.first_order_at`
 are filled for the pages that sold before. Off unless set; then a page is
 deleted as before.
 
+`DISCOUNT_CODES` (a plain variable, #263) switches on creators' discount
+codes: set it to `on` on both Workers, dev first. Buildbase needs no setting
+of its own: sellers' coupons come with selling, and the org key the sites
+Worker holds already checks one. Off, the screen isn't in the menu, and a
+buy page asks for no code and sends none, whatever its address says.
+
 `OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
 affiliate programs: set it to `on` on both Workers, dev first. On the sites
 Worker, a `?ref=` code on a creator's page then rides to the buy page and
