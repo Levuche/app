@@ -725,6 +725,11 @@ the private report. Build one on `dataScript` (`scripts/data-script.mjs`) and
 add its name to the workflow's list (docs/DATABASE.md, Scripts on a
 database). `archive-legal` is one: it writes only to the terms archive,
 never to the database, and the deploy runs it too with `--deploy`.
+`fill-sellers` gives pages that sold before migration 0094's writers (26 Dec 2026) their seller and first order's day, from Buildbase; run it before
+`WIND_DOWN` is on for that environment, or a page that sold can still be
+deleted (28 Dec 2026: one page on dev was like that). It writes the day
+itself and not through `noteFirstOrder`, which would bring a page its owner
+deleted back.
 
 ## Terms archive (R2 `TERMS_ARCHIVE`, #1550)
 

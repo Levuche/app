@@ -118,6 +118,11 @@
 //   (itemTypes.get): the item type of something shipped, with the countries
 //   it may go to (MADE_UP_SHIPS_TO). The list of every type isn't answered,
 //   so the app offers no product kind the tests don't ask for.
+// - GET /api/v1/public/workspaces/:id/calendar-sync (#265), PUT its
+//   /meeting, POST its /:provider/connect, PATCH and DELETE its /:provider
+//   (workspaces.calendarSync.*): the seller's calendar and meeting links.
+//   Connecting skips the provider's own page: the seller is sent straight
+//   back with calendar_sync=connected. Busy times aren't taken off here.
 // - GET /api/v1/server/commerce/shipping-rates?sellerId= with the org API key
 //   (server.commerce.shippingRates.list, #400): the same rates, as the sites
 //   Worker reads them for /buy. A checkout of a shipped product is refused
@@ -184,6 +189,9 @@
 //   does (name, amount, currency, countries and the rest).
 // - POST /e2e/take-slot { id, slotStart }: someone else takes every place
 //   on a call's time (#370), as a buyer paying meanwhile does.
+// - POST /e2e/calendar-sync { workspaceId, available?, status? }: which
+//   accounts can be connected (none, until a test says), and the state its
+//   connections are in now.
 // - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
 //   starts that many minutes from now, so its rules' windows close (#371).
 // - POST /e2e/stop-unsold { workspaceId, answer }: what the route below
@@ -537,6 +545,17 @@ export function createSelling({
   const invoicing = new Map();
   /** Workspace id -> its shipping rates (#349), oldest first. */
   const rates = new Map();
+  /** Workspace id -> its calendar and meeting links (#265). */
+  const calendarSyncs = new Map();
+  const calendarSyncOf = (workspaceId) => {
+    if (!calendarSyncs.has(workspaceId))
+      calendarSyncs.set(workspaceId, {
+        available: { google: false, microsoft: false, zoom: false },
+        connections: [],
+        meeting: { provider: 'none', linkUrl: null },
+      });
+    return calendarSyncs.get(workspaceId);
+  };
   /** Checkout and pause calls, oldest first. */
   const calls = [];
   /** Idempotency-Key -> what it asked, hashed, and the answer it got. */
@@ -1707,6 +1726,15 @@ export function createSelling({
       );
       return { status: 200, body: { docs: rates.get(workspaceId) } };
     }
+    if (method === 'POST' && path === '/e2e/calendar-sync') {
+      const { workspaceId, available, status } = await read();
+      if (!workspaceId)
+        return { status: 400, body: { message: 'workspaceId' } };
+      const kept = calendarSyncOf(workspaceId);
+      Object.assign(kept.available, available);
+      if (status) for (const one of kept.connections) one.status = status;
+      return { status: 200, body: kept };
+    }
     if (method === 'POST' && path === '/e2e/take-slot') {
       const { id, slotStart } = await read();
       const booking = items.get(id)?.item.booking;
@@ -2315,6 +2343,63 @@ export function createSelling({
       const made = rateView(ratesWorkspace, await read());
       rates.set(ratesWorkspace, [...own, made]);
       return { status: 201, body: made };
+    }
+
+    const [, syncWorkspace, syncPart, syncConnect] =
+      path.match(
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/calendar-sync(?:\/(meeting|google|microsoft|zoom)(\/connect)?)?$/
+      ) ?? [];
+    if (syncWorkspace) {
+      const refused = member?.(syncWorkspace);
+      if (refused) return refused;
+      const kept = calendarSyncOf(syncWorkspace);
+      const own = kept.connections.find((one) => one.provider === syncPart);
+      if (method === 'GET' && !syncPart) return { status: 200, body: kept };
+      if (method === 'PUT' && syncPart === 'meeting') {
+        const { provider, linkUrl = null } = await read();
+        if (provider === 'link' && !linkUrl)
+          return refusal(
+            422,
+            'CALENDAR_SYNC_REFUSED',
+            'Add the meeting link to use.',
+            [
+              {
+                path: 'linkUrl',
+                code: 'link_required',
+                message: 'Add the meeting link to use.',
+              },
+            ]
+          );
+        kept.meeting = { provider, linkUrl };
+        return { status: 200, body: kept };
+      }
+      if (method === 'POST' && syncConnect) {
+        if (!kept.available[syncPart])
+          return refusal(409, 'CALENDAR_SYNC_UNAVAILABLE', 'Not set up');
+        const back = new URL((await read()).returnUrl);
+        back.searchParams.set('calendar_sync', 'connected');
+        kept.connections = [
+          ...kept.connections.filter((one) => one.provider !== syncPart),
+          {
+            provider: syncPart,
+            status: 'active',
+            accountEmail: 'creator@example.com',
+            readBusy: true,
+            writeEvents: true,
+            connectedAt: iso(),
+            lastSyncAt: null,
+            lastError: null,
+            lastErrorAt: null,
+          },
+        ];
+        return { status: 200, body: { url: back.href } };
+      }
+      if (syncPart && !own)
+        return refusal(404, 'CALENDAR_CONNECTION_NOT_FOUND', 'Not connected');
+      if (method === 'PATCH') Object.assign(own, await read());
+      else if (method === 'DELETE')
+        kept.connections = kept.connections.filter((one) => one !== own);
+      return { status: 200, body: kept };
     }
 
     const [, ownWorkspace, ownItem] =
