@@ -188,6 +188,18 @@ test('a creator makes a code, a buyer pays less with it, and the order says so (
   await form.getByText('Only the products I pick').click();
   await form.getByText('Test wallpapers').click();
   await form.getByLabel('How many times it can be used').fill('50');
+  // A date its field can't take is never dropped in silence, nor a time
+  // with no day.
+  const ends = form.getByRole('group', { name: /^Ends/ });
+  await ends.getByLabel('Day').fill('31 Jan 2020');
+  await form.getByRole('button', { name: 'Make code' }).click();
+  await expect(ends).toContainText('or later');
+  await expect(ends.getByLabel('Day')).toBeFocused();
+  await ends.getByLabel('Day').fill('');
+  await ends.getByLabel('Time').fill('18:00');
+  await form.getByRole('button', { name: 'Make code' }).click();
+  await expect(ends).toContainText('Choose a day too, or clear the time.');
+  await ends.getByLabel('Time').fill('');
   await expectNoA11yViolations(page, '#discount-code');
   await shot('form');
   await form.getByRole('button', { name: 'Make code' }).click();

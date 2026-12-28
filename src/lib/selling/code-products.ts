@@ -16,29 +16,38 @@ export function codeProducts(
   items: readonly unknown[],
   words: PriceInWords
 ): {
-  products: { id: string; title: string; price: string }[];
+  products: { id: string; title: string; price: string; currency: string }[];
   currencies: string[];
 } {
   const uses = new Map<string, number>();
+  const currencyOf = new Map<string, string>();
   const priced = items.filter((item) => {
     if (typeof item !== 'object' || item === null) return false;
     const { status, typeKey, variants } = item as Record<string, unknown>;
     if (typeKey === TIP_TYPE || status === 'archived') return false;
-    const first = (Array.isArray(variants) ? variants : []).flatMap(
+    const prices = (Array.isArray(variants) ? variants : []).flatMap(
       (one: { prices?: unknown } | null) =>
         Array.isArray(one?.prices) ? one.prices : []
-    )[0];
-    const price = readLivePrice(first);
+    );
+    // A service whose every package has a deposit takes none.
+    if (prices.length && prices.every((one) => one?.deposit)) return false;
+    const price = readLivePrice(prices[0]);
     if (!price.currency || price.amount === null || !takesCodes(price))
       return false;
     const currency = price.currency.toLowerCase();
     uses.set(currency, (uses.get(currency) ?? 0) + 1);
+    currencyOf.set(String((item as { _id?: unknown })._id), currency);
     return true;
   });
   const currencies = [...uses].sort((a, b) => b[1] - a[1]).map(([one]) => one);
   return {
     products: productRows(priced, { onPage: {}, sold: null, words }).map(
-      ({ id, title, price }) => ({ id, title, price })
+      ({ id, title, price }) => ({
+        id,
+        title,
+        price,
+        currency: currencyOf.get(id) ?? '',
+      })
     ),
     currencies: currencies.length ? currencies : ['usd'],
   };

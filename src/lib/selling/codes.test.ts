@@ -11,6 +11,7 @@ import {
   codeProblems,
   codeRefusedAt,
   codeStart,
+  changedTerms,
   codesUntil,
   codeTerms,
   codeTyped,
@@ -184,6 +185,39 @@ test('where a code stands, and until when buyers are asked for one', () => {
     later
   );
   assert.equal(codesUntil([coupon({ endsAt: soon }), coupon()], NOW), NO_END);
+  // Its last use may only be held by a buyer who never pays.
+  assert.equal(
+    codesUntil([coupon({ maxRedemptions: 1, redeemed: 1, endsAt: soon })], NOW),
+    soon
+  );
+});
+
+test('only what changed about a code is sent', () => {
+  const kept = coupon({
+    startsAt: '2027-01-01T10:20:30.000Z',
+    maxRedemptions: 50,
+  });
+  const as = (over: Partial<CodeDraft>) => ({
+    ...draftOfCode(kept, 'usd'),
+    ...over,
+  });
+  assert.deepEqual(changedTerms(kept, as({})), {});
+  assert.deepEqual(changedTerms(kept, as({ percent: '15' })), {
+    percentBps: 1500,
+  });
+  assert.deepEqual(changedTerms(kept, as({ uses: '' })), {
+    maxRedemptions: null,
+  });
+  const five = coupon({
+    kind: 'amount',
+    percentBps: null,
+    amount: 500,
+    currency: 'usd',
+  });
+  assert.deepEqual(
+    changedTerms(five, { ...draftOfCode(five, 'eur'), amount: '6' }),
+    { amount: 600, currency: 'usd', minSubtotal: 650 }
+  );
 });
 
 test('every code is read, however many there are', async () => {
@@ -272,6 +306,11 @@ test('a code goes in an address and comes out again', () => {
   ];
   assert.deepEqual(linksOf({ itemIds: ['b'] }, links), [links[1]]);
   assert.equal(linksOf({ itemIds: [] }, links).length, 2);
+  // One product in two sections is one link.
+  assert.deepEqual(
+    linksOf({ itemIds: [] }, [...links, { ...links[0], url: 'z' }]),
+    links
+  );
 });
 
 test('an order names its code as the buyer typed it', () => {

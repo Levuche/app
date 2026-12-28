@@ -691,6 +691,8 @@ export const CREATOR_SELLING_WORDS = {
       amount: (money: string) => `${money} off`,
       on: {
         all: 'every product',
+        /** An amount off, where the page's prices are in several currencies. */
+        currency: (currency: string) => `every product priced in ${currency}`,
         one: (title: string) => title,
         some: (count: number) =>
           count === 1 ? '1 product' : `${count} products`,
@@ -744,15 +746,17 @@ export const CREATOR_SELLING_WORDS = {
           `Use ${least} to ${most} letters and numbers. A dash can go between them.`,
         takenProblem:
           'You already have this code. Choose another, or change that one.',
+        refusedCode: 'This code can’t be used. Choose another.',
         kind: 'What it takes off',
         kinds: { percent: 'A percentage', amount: 'An amount of money' },
         percent: 'Percent off',
-        percentHint: (least: string, most: string) =>
-          `From ${least} to ${most}.`,
+        percentHint: (least: string, most: string, left: string) =>
+          `From ${least} to ${most}. It works when at least ${left} is left to pay.`,
         percentProblem: (least: string, most: string) =>
           `Choose a whole number from ${least} to ${most}.`,
         amount: (currency: string) => `Amount off (${currency})`,
-        amountHint: 'A buyer can use it on an order that costs more than this.',
+        amountHint: (left: string) =>
+          `It works when at least ${left} is left to pay.`,
         amountProblem: 'Enter an amount in numbers, more than 0.',
         currency: 'Currency',
         items: 'What it works on',
@@ -766,16 +770,21 @@ export const CREATOR_SELLING_WORDS = {
         itemsCantLoad: 'Can’t show your products right now.',
         itemsProblem: (most: number) => `Pick from 1 to ${most} products.`,
         untitled: 'A product with no name',
+        /** Picked for a code before, and it can't be used on it now. */
+        itemGone: 'The code doesn’t work on this any more',
         uses: 'How many times it can be used',
         usesHint: 'By all buyers together. Leave it empty for no limit.',
         usesProblem: 'Enter a whole number, 1 or more, or leave it empty.',
         once: 'Each buyer can use it once',
         onceHint: 'By the email address they buy with.',
+        onceLaterHint:
+          'By the email address they buy with. Orders already made with it don’t count.',
         starts: 'Starts',
         startsHint: 'Leave it empty to start now.',
         ends: 'Ends',
         endsHint: 'Leave it empty to keep it going.',
         endsProblem: 'Choose an end that’s still to come, after the start.',
+        dayProblem: 'Choose a day too, or clear the time.',
         make: 'Make code',
         save: 'Save changes',
         cancel: 'Cancel',
@@ -2471,7 +2480,7 @@ export const BUYER_SELLING_WORDS = {
           'You’ve used that code already. If you left a payment unfinished, you can use it again in about 30 minutes.',
         'other-product': 'That code is for something else.',
         'too-much':
-          'That code takes off more than this costs, so it can’t be used here.',
+          'That code takes too much off this, so it can’t be used here.',
         deposit: 'Codes don’t work on something paid with a deposit.',
       },
     },

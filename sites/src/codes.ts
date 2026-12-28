@@ -19,6 +19,28 @@ const MOST_KEPT = 500;
 
 const checks = new Map<string, { until: number; read: CodeCheck }>();
 
+/**
+ * Where a visitor asks from, for counting: an IPv6 connection by its first
+ * 64 bits, since one home has all the addresses below them.
+ */
+export function visitorNetwork(ip: string): string {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head, tail] = ip.toLowerCase().split('::');
+  const front = head ? head.split(':') : [];
+  const back = tail ? tail.split(':') : [];
+  const parts = ip.includes('::')
+    ? [
+        ...front,
+        ...Array(Math.max(0, 8 - front.length - back.length)).fill('0'),
+        ...back,
+      ]
+    : front;
+  return parts
+    .slice(0, 4)
+    .map((one) => one.replace(/^0+(?=.)/, ''))
+    .join(':');
+}
+
 /** Forgets what this isolate keeps: for tests, and a code just refused. */
 export const forgetCodes = () => checks.clear();
 
@@ -92,7 +114,14 @@ export function drawCode(
   view: BuyView,
   value: string,
   found: CodeCheck | 'later' | null,
-  { ships = false, changed = false } = {}
+  {
+    ships,
+    changed = false,
+  }: {
+    /** What a shipped product's form says once this much is off. */
+    ships?: (off: number) => NonNullable<BuyView['ship']>;
+    changed?: boolean;
+  } = {}
 ): BuyView {
   if (found === null || found === 'later')
     return {
@@ -114,7 +143,9 @@ export function drawCode(
   return {
     ...view,
     priceLine,
-    ...(view.ship ? { ship: { ...view.ship, priceLine } } : {}),
+    ...(view.ship
+      ? { ship: { ...(ships?.(found.off) ?? view.ship), priceLine } }
+      : {}),
     code: {
       value,
       line: changed ? `${WORDS.changed} ${says}` : says,

@@ -4,6 +4,7 @@ import { siteStore } from '@/lib/db';
 import { emailFirst } from '@/lib/guest';
 import { siteAddress } from '@/lib/handle';
 import { takesCodes } from '@/lib/selling/codes';
+import { serviceOf } from '@/lib/selling/services';
 import { discountCodesOn } from '@/lib/selling/switches';
 import { sellingTabPath } from '@/lib/selling/tabs';
 import { TIP_TYPE } from '@/lib/selling/tips';
@@ -35,7 +36,8 @@ async function buyPages({ site }: Pick<SiteAccess, 'site'>) {
       .filter(
         (one) =>
           one.typeKey !== TIP_TYPE &&
-          takesCodes({ mode: one.priceMode ?? 'fixed' })
+          takesCodes({ mode: one.priceMode ?? 'fixed' }) &&
+          !serviceOf(one)?.tiers.every((tier) => tier.depositBps !== null)
       )
       .map((one) => ({
         itemId: one.itemId,

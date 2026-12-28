@@ -86,7 +86,8 @@ export const NO_END = '9999-12-31T00:00:00.000Z';
 /**
  * Until when the page's buy pages ask for a code (`sites.codes_until`): the
  * latest end among its codes that work now or will; null with none, and
- * then a buyer isn't asked for something nobody can have.
+ * then a buyer isn't asked for something nobody can have. One that's used up
+ * counts: a checkout left unpaid gives its use back, and nothing tells us.
  */
 export function codesUntil(
   coupons: readonly Pick<
@@ -96,7 +97,7 @@ export function codesUntil(
   now = Date.now()
 ): string | null {
   return coupons
-    .filter((one) => ['active', 'scheduled'].includes(standingOfCode(one, now)))
+    .filter((one) => !['off', 'ended'].includes(standingOfCode(one, now)))
     .map((one) =>
       one.endsAt ? new Date(Date.parse(one.endsAt)).toISOString() : NO_END
     )
@@ -266,6 +267,29 @@ export function codeTerms(draft: CodeDraft) {
     startsAt: momentOf(draft.startsAt),
     endsAt: momentOf(draft.endsAt),
   };
+}
+
+/**
+ * What changed about a code, for Buildbase: only that is sent, so two
+ * people changing different things don't undo each other. An amount, its
+ * currency and the least order it's for go together.
+ */
+export function changedTerms(
+  coupon: CodeCoupon,
+  draft: CodeDraft
+): Partial<ReturnType<typeof codeTerms>> {
+  const before = codeTerms(draftOfCode(coupon, draft.currency));
+  const now = codeTerms(draft);
+  const same = (name: string) =>
+    JSON.stringify(before[name as keyof typeof before]) ===
+    JSON.stringify(now[name as keyof typeof now]);
+  const money = ['amount', 'currency', 'minSubtotal'];
+  const moneySame = money.every(same);
+  return Object.fromEntries(
+    Object.entries(now).filter(([name]) =>
+      money.includes(name) ? !moneySame : !same(name)
+    )
+  );
 }
 
 /** A new code for Buildbase; its code and kind stay as made. */
@@ -455,7 +479,10 @@ export const linksOf = (
   links: readonly CodeLink[]
 ) =>
   links.filter(
-    (one) => !coupon.itemIds.length || coupon.itemIds.includes(one.itemId)
+    (one, at) =>
+      (!coupon.itemIds.length || coupon.itemIds.includes(one.itemId)) &&
+      // On sale in two places on the page, it's one link.
+      links.findIndex(({ itemId }) => itemId === one.itemId) === at
   );
 
 /** An address of this site with a code on it; as it was with none. */

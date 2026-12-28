@@ -20,9 +20,10 @@ import {
   type CodeCoupon,
   codeDates,
   type CodeDraft,
+  changedTerms,
+  cleanCode,
   codeInput,
   type CodeStanding,
-  codeTerms,
   linksOf,
   shownCode,
   standingOfCode,
@@ -39,6 +40,11 @@ const FORM = 'discount-code';
 const REMOVE = 'discount-code-remove';
 /** Links offered in one code's menu, so it stays a menu. */
 const LINKS_MOST = 5;
+
+/** A product's name as a menu's one line has room for it. */
+const short = (title: string) =>
+  title.length > TITLE_MOST ? `${title.slice(0, TITLE_MOST - 1)}…` : title;
+const TITLE_MOST = 28;
 
 const TONES: Record<CodeStanding, ChipTone> = {
   active: 'ok',
@@ -87,8 +93,11 @@ export function DiscountCodes({
         ? null
         : items.products;
   const titles = useMemo(
-    () => new Map(items.products.map((one) => [one.id, one.title])),
-    [items]
+    () =>
+      new Map(
+        read.items.map((one) => [String(one._id), String(one.title ?? '')])
+      ),
+    [read.items]
   );
   const links = buyPages.map((one) => ({
     ...one,
@@ -119,7 +128,7 @@ export function DiscountCodes({
 
   const form = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<CodeCoupon | null>(null);
-  const [refused, setRefused] = useState<'taken' | 'failed' | null>(null);
+  const [refused, setRefused] = useState(false);
   // A new number each time it opens, so the form starts again: it's a new
   // dialog then, so it opens once that one is on the page.
   const [opened, setOpened] = useState(0);
@@ -127,23 +136,31 @@ export function DiscountCodes({
     if (opened) form.current?.showModal();
   }, [opened]);
   const openForm = (coupon: CodeCoupon | null) => {
-    setRefused(null);
+    setRefused(false);
     setEditing(coupon);
     setOpened((n) => n + 1);
   };
   const save = async (draft: CodeDraft) => {
+    const changes = editing ? changedTerms(editing, draft) : null;
     const ended = editing
-      ? await update(editing._id, codeTerms(draft))
+      ? changes && Object.keys(changes).length
+        ? await update(editing._id, changes)
+        : 'saved'
       : await create(codeInput(draft, siteId));
-    setRefused(ended === 'saved' ? null : ended);
-    if (ended !== 'saved') return;
+    setRefused(ended === 'failed');
+    if (ended !== 'saved') {
+      // Somebody else may have changed it, deleted it or made the same one.
+      void refetch();
+      return ended;
+    }
     form.current?.close();
     if (editing) toast.show(WORDS.form.saved);
     else
-      toast.show(WORDS.form.made(draft.code.trim()), {
+      toast.show(WORDS.form.made(cleanCode(draft.code)), {
         detail: WORDS.form.madeDetail,
       });
     void keep();
+    return ended;
   };
 
   const removal = useRef<HTMLDialogElement>(null);
@@ -154,6 +171,7 @@ export function DiscountCodes({
     removal.current?.close();
     if (ended !== 'saved') {
       toast.show(WORDS.failed, { tone: 'err' });
+      void refetch();
       return;
     }
     toast.show(WORDS.removed);
@@ -164,6 +182,7 @@ export function DiscountCodes({
     const ended = await update(coupon._id, { active });
     if (ended !== 'saved') {
       toast.show(WORDS.failed, { tone: 'err' });
+      void refetch();
       return;
     }
     toast.show(active ? WORDS.nowOn : WORDS.nowOff);
@@ -242,6 +261,7 @@ export function DiscountCodes({
                   <Code
                     coupon={coupon}
                     titles={titles}
+                    several={items.currencies.length > 1}
                     items={[
                       {
                         label: WORDS.copy,
@@ -250,7 +270,7 @@ export function DiscountCodes({
                       ...linksOf(coupon, links)
                         .slice(0, LINKS_MOST)
                         .map((one) => ({
-                          label: WORDS.copyLink(one.title),
+                          label: WORDS.copyLink(short(one.title)),
                           onSelect: () =>
                             void copy(
                               withCode(one.url, code),
@@ -331,6 +351,7 @@ export function DiscountCodes({
           .filter((one) => one._id !== editing?._id)
           .map((one) => shownCode(one.code))}
         products={products}
+        titles={titles}
         currencies={items.currencies}
         saving={saving}
         refused={refused}
@@ -356,9 +377,12 @@ export function DiscountCodes({
 function Code({
   coupon,
   titles,
+  several,
   items,
 }: {
   coupon: CodeCoupon;
+  /** Whether the page's prices are in more than one currency. */
+  several: boolean;
   titles: ReadonlyMap<string, string>;
   items: Parameters<typeof Menu>[0]['items'];
 }) {
@@ -391,7 +415,9 @@ function Code({
                     )
               } ${
                 !coupon.itemIds.length
-                  ? WORDS.on.all
+                  ? several && coupon.kind === 'amount' && coupon.currency
+                    ? WORDS.on.currency(coupon.currency.toUpperCase())
+                    : WORDS.on.all
                   : only
                     ? WORDS.on.one(only)
                     : WORDS.on.some(coupon.itemIds.length)

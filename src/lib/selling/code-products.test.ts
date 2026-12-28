@@ -20,6 +20,11 @@ test('codes work on things with one price, never on tips or free things', () => 
       item('download', { mode: 'fixed', amount: 1200 }),
       item('call', { mode: 'fixed', amount: 2500, currency: 'eur' }),
       item('service', { mode: 'fixed', amount: 4000 }),
+      item('part-now', {
+        mode: 'fixed',
+        amount: 4000,
+        deposit: { percentBps: 5000 },
+      }),
       item('tip', { mode: 'pwyw', minimum: 100 }),
       item('free-download', { mode: 'free' }),
       item('old', { mode: 'fixed', amount: 100 }, { status: 'archived' }),
@@ -33,6 +38,10 @@ test('codes work on things with one price, never on tips or free things', () => 
     ['download', 'call', 'service']
   );
   assert.deepEqual(read.currencies, ['usd', 'eur']);
+  assert.deepEqual(
+    read.products.map((one) => one.currency),
+    ['usd', 'eur', 'usd']
+  );
   assert.deepEqual(codeProducts([], {} as never).currencies, ['usd']);
   assert.equal(takesCodes({ mode: 'fixed' }), true);
   assert.equal(takesCodes({ mode: 'pwyw' }), false);

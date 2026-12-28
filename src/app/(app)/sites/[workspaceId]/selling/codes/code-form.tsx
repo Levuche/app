@@ -12,16 +12,21 @@ import {
   CODE_LEAST,
   CODE_MOST,
   type CodeCoupon,
+  codeDates,
   type CodeDraft,
   type CodeProblem,
   codeProblems,
+  cleanCode,
   draftOfCode,
   ITEMS_MOST,
+  leastCharge,
   newCodeDraft,
   PERCENT_MOST,
   shownCode,
 } from '@/lib/selling/codes';
+import { formatPrice } from '@/lib/billing';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import type { CodeChange } from './use-codes';
 
 const WORDS = CREATOR_SELLING_WORDS.area.codes.form;
 const LEAST = '1%';
@@ -32,6 +37,29 @@ export interface CodeProduct {
   id: string;
   title: string;
   price: string;
+  currency: string;
+}
+
+/**
+ * A day or time typed that its field couldn't take, or a time with no day:
+ * the draft doesn't have it, so saving would leave it out unsaid.
+ */
+function unreadMoment(form: HTMLFormElement) {
+  for (const field of form.querySelectorAll('[data-date-time-field]')) {
+    const refused = field.querySelector<HTMLElement>(
+      'input[aria-invalid="true"]'
+    );
+    if (refused) return { at: refused, field: field.id, noDay: false };
+    const day = field.querySelector<HTMLInputElement>(
+      '[data-date-field] input'
+    );
+    const time = field.querySelector<HTMLInputElement>(
+      '[data-time-field] input'
+    );
+    if (day && !day.value.trim() && time?.value.trim())
+      return { at: day, field: field.id, noDay: true };
+  }
+  return null;
 }
 
 /**
@@ -45,6 +73,7 @@ export function CodeForm({
   coupon,
   others,
   products,
+  titles,
   currencies,
   saving,
   refused,
@@ -58,29 +87,53 @@ export function CodeForm({
   others: readonly string[];
   /** What a code can work on; null while loading, and 'failed'. */
   products: readonly CodeProduct[] | 'failed' | null;
+  /** The names of all the page's products, by id. */
+  titles: ReadonlyMap<string, string>;
   /** The currencies the page's prices are in, the usual one first. */
   currencies: readonly string[];
   saving: boolean;
-  /** Why Buildbase turned the last save down; null when it didn't. */
-  refused: 'taken' | 'failed' | null;
-  onSave: (draft: CodeDraft) => Promise<void>;
+  /** Whether the last save failed for no reason we can name. */
+  refused: boolean;
+  onSave: (draft: CodeDraft) => Promise<CodeChange>;
 }) {
   const field = useId();
-  const [draft, setDraft] = useState<CodeDraft>(() =>
+  const [typed, setDraft] = useState<CodeDraft>(() =>
     coupon ? draftOfCode(coupon, currencies[0]!) : newCodeDraft(currencies[0]!)
   );
   const [tried, setTried] = useState(false);
   const set = <K extends keyof CodeDraft>(key: K, value: CodeDraft[K]) =>
     setDraft((now) => ({ ...now, [key]: value }));
+  // The products may come after the form opened, and their currency with them.
+  const draft: CodeDraft =
+    coupon || currencies.includes(typed.currency)
+      ? typed
+      : { ...typed, currency: currencies[0]! };
+  // A currency nobody has read yet can't be guessed for an amount.
+  const amountWaits = !coupon && !Array.isArray(products);
   const wrong = () => codeProblems(draft, { taken: others });
-  const problems = new Set<CodeProblem>([
-    ...(tried ? wrong() : []),
-    ...(refused === 'taken' ? (['taken'] as const) : []),
-  ]);
+  // A code Buildbase has already, for as long as it's the one typed.
+  const [has, setHas] = useState<string | null>(null);
+  const [noDay, setNoDay] = useState<string | null>(null);
+  const problems = new Set<CodeProblem>(tried ? wrong() : []);
   const currency = draft.currency.toUpperCase();
+  const left = formatPrice({
+    amount: leastCharge(draft.currency),
+    currency: draft.currency,
+  });
+  const offered = Array.isArray(products)
+    ? products.filter(
+        (one) => draft.kind === 'percent' || one.currency === draft.currency
+      )
+    : [];
+  // Picked before, and no code works on it now: shown, to be unticked.
+  const gone = draft.itemIds.filter(
+    (one) => !offered.some(({ id }) => id === one)
+  );
 
-  const save = async (event: FormEvent) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const unread = unreadMoment(event.currentTarget);
+    setNoDay(unread?.noDay ? unread.field : null);
     setTried(true);
     const [first] = wrong();
     if (first) {
@@ -94,8 +147,14 @@ export function CodeForm({
       )?.focus();
       return;
     }
-    if (saving) return;
-    await onSave(draft);
+    if (unread) {
+      unread.at.focus();
+      return;
+    }
+    if (saving || (amountWaits && draft.kind === 'amount')) return;
+    if ((await onSave(draft)) !== 'taken') return;
+    setHas(cleanCode(draft.code));
+    document.getElementById(`${field}-code`)?.focus();
   };
 
   const pick = (item: string, on: boolean) =>
@@ -133,7 +192,9 @@ export function CodeForm({
                   ? WORDS.codeProblem(CODE_LEAST, CODE_MOST)
                   : problems.has('taken')
                     ? WORDS.takenProblem
-                    : undefined
+                    : has && has === cleanCode(draft.code)
+                      ? WORDS.refusedCode
+                      : undefined
               }
               value={draft.code}
               maxLength={CODE_MOST}
@@ -153,6 +214,14 @@ export function CodeForm({
                   value={kind}
                   label={WORDS.kinds[kind]}
                   checked={draft.kind === kind}
+                  disabled={kind === 'amount' && amountWaits}
+                  hint={
+                    kind !== 'amount' || !amountWaits
+                      ? undefined
+                      : products === null
+                        ? WORDS.itemsLoading
+                        : WORDS.itemsCantLoad
+                  }
                   onChange={() => set('kind', kind)}
                 />
               ))}
@@ -166,7 +235,7 @@ export function CodeForm({
             suffix="%"
             inputMode="numeric"
             autoComplete="off"
-            hint={WORDS.percentHint(LEAST, MOST)}
+            hint={WORDS.percentHint(LEAST, MOST, left)}
             error={
               problems.has('percent')
                 ? WORDS.percentProblem(LEAST, MOST)
@@ -195,7 +264,7 @@ export function CodeForm({
               label={WORDS.amount(currency)}
               inputMode="decimal"
               autoComplete="off"
-              hint={WORDS.amountHint}
+              hint={WORDS.amountHint(left)}
               error={problems.has('amount') ? WORDS.amountProblem : undefined}
               value={draft.amount}
               onChange={(event) => set('amount', event.target.value)}
@@ -229,15 +298,24 @@ export function CodeForm({
               <p className={quiet}>{WORDS.itemsLoading}</p>
             ) : products === 'failed' ? (
               <p className={quiet}>{WORDS.itemsCantLoad}</p>
-            ) : products.length ? (
+            ) : offered.length || gone.length ? (
               <div className="border-lv-line rounded-app-md flex max-h-56 flex-col gap-2 overflow-y-auto border p-3">
-                {products.map((one) => (
+                {offered.map((one) => (
                   <Checkbox
                     key={one.id}
                     label={one.title || WORDS.untitled}
                     hint={one.price || undefined}
                     checked={draft.itemIds.includes(one.id)}
                     onChange={(event) => pick(one.id, event.target.checked)}
+                  />
+                ))}
+                {gone.map((one) => (
+                  <Checkbox
+                    key={one}
+                    label={titles.get(one) || WORDS.untitled}
+                    hint={WORDS.itemGone}
+                    checked
+                    onChange={() => pick(one, false)}
                   />
                 ))}
               </div>
@@ -268,15 +346,28 @@ export function CodeForm({
         />
         <Checkbox
           label={WORDS.once}
-          hint={WORDS.onceHint}
+          hint={
+            coupon && !coupon.perBuyerOnce && coupon.redeemed > 0
+              ? WORDS.onceLaterHint
+              : WORDS.onceHint
+          }
           checked={draft.once}
           onChange={(event) => set('once', event.target.checked)}
         />
         <DateTimeField
+          id={`${field}-starts`}
           label={WORDS.starts}
           optional
           hint={WORDS.startsHint}
+          error={noDay === `${field}-starts` ? WORDS.dayProblem : undefined}
           value={draft.startsAt}
+          // Not one that started already, which stays as it is.
+          min={
+            coupon &&
+            codeDates(coupon).some((one) => one.edge === 'startsAt' && one.past)
+              ? undefined
+              : todayIn()
+          }
           onChange={(value) => set('startsAt', value)}
         />
         <DateTimeField
@@ -284,13 +375,19 @@ export function CodeForm({
           label={WORDS.ends}
           optional
           hint={WORDS.endsHint}
-          error={problems.has('ends') ? WORDS.endsProblem : undefined}
+          error={
+            noDay === `${field}-ends`
+              ? WORDS.dayProblem
+              : problems.has('ends')
+                ? WORDS.endsProblem
+                : undefined
+          }
           value={draft.endsAt}
           min={todayIn()}
           defaultTime="23:59"
           onChange={(value) => set('endsAt', value)}
         />
-        {refused === 'failed' ? (
+        {refused ? (
           <p role="alert" className="text-lv-danger m-0">
             {WORDS.failed}
           </p>

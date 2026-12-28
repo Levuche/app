@@ -181,8 +181,9 @@ menu item is hidden. The code is `src/lib/selling/codes.ts` (the rules),
 
 - **Where they live.** Each is a coupon of Buildbase's, owned by the page's
   workspace, made and changed with the person's own session. Buildbase
-  counts the uses, holds one while a buyer pays (30 minutes) and gives it
-  back when they leave.
+  counts the uses, holds one from the press to pay and gives it back when
+  that checkout ends unpaid, 30 minutes later. So a code that's used up may
+  work again, and its page keeps asking for one.
 - **Names.** Buildbase takes a code once in the whole app, so each is kept
   with its page's own start in front (`codeStart`, from the site id). The buy
   page adds it, and `shownCode` takes it off on every screen, so two pages
@@ -202,7 +203,7 @@ menu item is hidden. The code is `src/lib/selling/codes.ts` (the rules),
 - **Asking Buildbase.** `POST /api/v1/public/cart/coupon` with the org key's
   session. Buildbase lets one session ask 60 times a minute, and every buyer
   shares it, so an answer is kept 15 seconds, a visitor asks at most 10 times
-  a minute, and when it can't be asked the buyer may still continue:
+  a minute on all pages together, and when it can't be asked the buyer may still continue:
   Buildbase's checkout checks the code either way.
 - **Afterwards.** The order page, the order's sheet and the orders' CSV say
   the code and what it took off, from the order's own `coupon`.

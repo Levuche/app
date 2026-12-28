@@ -213,7 +213,7 @@ import {
 } from '../../src/lib/selling/times.ts';
 import { siteName } from '../../src/lib/sharing.ts';
 import { countryName } from '../../src/lib/stats-words.ts';
-import { checkCode, drawCode, forgetCodes } from './codes.ts';
+import { checkCode, drawCode, forgetCodes, visitorNetwork } from './codes.ts';
 import type { RateLimit } from './forms.ts';
 import { buyersBase, type Located, type SitesConfig } from './locate.ts';
 import { withoutQueries } from './log.ts';
@@ -381,7 +381,10 @@ export interface BuyView {
 interface CodesAsked {
   /** Null while nothing is picked; 'deposit' for what takes no code. */
   line: CodeLine | 'deposit' | null;
-  ships: boolean;
+  /** False when the page has no code: an address with one isn't asked about. */
+  any: boolean;
+  /** What shipping costs once a code takes this much off; none, not shipped. */
+  ships?: (off: number) => ShipView;
 }
 
 /** What serve.ts answers with. */
@@ -575,12 +578,13 @@ const codeOn = (
     code,
     line,
     keep: keepFor(env),
-    // As many as presses to buy, counted apart from them.
+    // As many as presses to buy, counted apart from them, and for all pages
+    // together: every page's checks share one limit at Buildbase.
     mayAsk: async () =>
       !env.BUY_LIMITER ||
       (
         await env.BUY_LIMITER.limit({
-          key: `code:${siteId}:${request.headers.get('CF-Connecting-IP') ?? ''}`,
+          key: `code:${visitorNetwork(request.headers.get('CF-Connecting-IP') ?? '')}`,
         })
       ).success,
     send: (path, body) => publicGet(key, path, body),
@@ -765,23 +769,38 @@ export async function serveBuy(ask: BuyAsk): Promise<BuyAnswer> {
       : formLeft(ask));
     const key = orgOf(ask.env)!;
     const { token } = key;
+    // The mark it had while that's fresh, so a press sent before counts.
+    const mark = await readNonce(token, form?.get(NONCE_FIELD));
     if (codes && !answer.view.code) {
       // What the box held wins over the address, also when it was emptied.
       const typed = codeTyped(
         form ? form.get(CODE_FIELD) : ask.url.searchParams.get(CODE_FIELD)
       );
       const code = cleanCode(typed);
+      let found: Awaited<ReturnType<typeof codeOn>> = null;
+      if (typed) {
+        // Only from an address, so nobody's link makes this ask Buildbase
+        // about a page that has no code at all.
+        found =
+          codes.any || form
+            ? await codeOn(ask, key, code, codes.line)
+            : { refusal: 'unknown' };
+        // Back from a payment page: the last use may be held by this very
+        // buyer's checkout, and only the next press can tell.
+        if (
+          ask.request.method !== 'POST' &&
+          mark?.round === 0 &&
+          found &&
+          found !== 'later' &&
+          'refusal' in found &&
+          found.refusal === 'used-up'
+        )
+          found = null;
+      }
       answer.view = typed
-        ? drawCode(
-            answer.view,
-            code || typed,
-            await codeOn(ask, key, code, codes.line),
-            codes
-          )
+        ? drawCode(answer.view, code || typed, found, codes)
         : { ...answer.view, code: { value: '' } };
     }
-    // The mark it had while that's fresh, so a press sent before counts.
-    const mark = await readNonce(token, form?.get(NONCE_FIELD));
     const nonce = mark?.round === 0 ? mark.nonce : await newNonce(token);
     return { ...answer, view: { ...answer.view, nonce } };
   }
@@ -881,7 +900,17 @@ async function answerBuy(
   // A code the address brings stays on it, so a call's times keep it.
   const linkCode = takesCode ? cleanCode(url.searchParams.get(CODE_FIELD)) : '';
   let asksCode = takesCode && (hasCodes || linkCode !== '');
-  const action = withCode(withRef(path, ref), linkCode);
+  // So does one typed on a call's form, or its box emptied.
+  const typedOnCall =
+    takesCode && post && sale.typeKey === CALL_TYPE
+      ? (await formOnce())?.get(CODE_FIELD)
+      : null;
+  const action = withCode(
+    withRef(path, ref),
+    typeof typedOnCall === 'string'
+      ? cleanCode(codeTyped(typedOnCall))
+      : linkCode
+  );
   // The order page (#191), on the address the buyer is on: the same as the
   // site's base, but for the local and test servers' plain http.
   const orderPath = `${path.slice(0, -`/buy/${blockId}`.length)}/order`;
@@ -959,6 +988,7 @@ async function answerBuy(
   };
   /** The shipped pick that was drawn last (#400), once it's whole. */
   let shipLine: CodeLine | null = null;
+  let shipsAt: ((off: number) => ShipView) | undefined;
   /** What a code comes off: what the form drawn says is bought. */
   const codeLine = (extra: Partial<BuyView>): CodesAsked['line'] => {
     if (!sale || extra.ship) return shipLine;
@@ -985,7 +1015,13 @@ async function answerBuy(
     status,
     view: view(state, read, extra),
     ...(state === 'open' && asksCode && !extra.call?.pick
-      ? { codes: { line: codeLine(extra), ships: Boolean(extra.ship) } }
+      ? {
+          codes: {
+            line: codeLine(extra),
+            any: hasCodes,
+            ...(extra.ship ? { ships: shipsAt } : {}),
+          },
+        }
       : {}),
   });
 
@@ -1168,14 +1204,19 @@ async function answerBuy(
     gone: string | null = null
   ) => {
     if (!shipped) return {};
-    const ship = shipView(
-      shipFacts(gone, mine),
-      pick,
-      BUYER_SELLING_WORDS.checkout.ship,
-      countryName,
-      problem
-    );
+    // Shipping goes by what's paid for the goods, so a code can end free
+    // shipping: said here, as Buildbase works it out for the payment page.
+    const shipsFor = (off: number) =>
+      shipView(
+        { ...shipFacts(gone, mine), off },
+        pick,
+        BUYER_SELLING_WORDS.checkout.ship,
+        countryName,
+        problem
+      );
+    const ship = shipsFor(0);
     if (asksCode) {
+      shipsAt = shipsFor;
       // At the price just drawn, whatever the address said before.
       const whole = checkShipPress(shipFacts(gone, true), {
         ...pick,
@@ -1311,6 +1352,20 @@ async function answerBuy(
   // Apply (#263): the form again with what the code does. Nothing else is
   // checked, counted or sent to Buildbase's checkout.
   if (asksCode && form.get(CODE_APPLY) === '1')
+    return (
+      gone ??
+      page('open', read, 200, {
+        values: typedBack,
+        ...drawShip(pick),
+        ...slotBack(),
+      })
+    );
+  // A code on a form drawn before codes were switched off: the form again at
+  // the whole price, before it's asked for on the payment page.
+  if (
+    !asksCode &&
+    (form.get(CODE_SEEN) || codeTyped(form.get(CODE_FIELD)) !== '')
+  )
     return (
       gone ??
       page('open', read, 200, {
@@ -1489,7 +1544,8 @@ async function answerBuy(
 
   // The discount code (#263), checked on what's bought now. One that can't
   // be used, or that takes less off than the page last said, draws the form
-  // again; when nobody can say, Buildbase's checkout decides.
+  // again; when nobody can say, Buildbase's checkout decides. It decides on
+  // one that's used up too: its last use may be held by this same press.
   const typedCode = asksCode ? codeTyped(form.get(CODE_FIELD)) : '';
   const code = cleanCode(typedCode);
   /** The form again, with what its code does now. */
@@ -1506,7 +1562,7 @@ async function answerBuy(
     return {
       ...again,
       view: drawCode(again.view, code || typedCode, found, {
-        ships: shipped,
+        ships: shipsAt,
         changed,
       }),
     };
@@ -1528,9 +1584,10 @@ async function answerBuy(
           }
     );
     if (found && found !== 'later') {
-      if ('refusal' in found) return gone ?? codeBack(found, 422);
       const seen = form.get(CODE_SEEN);
-      if (typeof seen === 'string' && seen && found.pay > Number(seen))
+      if ('refusal' in found) {
+        if (found.refusal !== 'used-up') return gone ?? codeBack(found, 422);
+      } else if (typeof seen === 'string' && seen && found.pay > Number(seen))
         return gone ?? codeBack(found, 200, true);
     }
   }

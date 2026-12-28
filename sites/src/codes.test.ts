@@ -24,6 +24,7 @@ import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { groupedD1 } from '../../src/test/selling-groups.ts';
 import { forgetBuyReads } from './buy.ts';
+import { visitorNetwork } from './codes.ts';
 import { type Renderer, serve, type SitesEnv } from './serve.ts';
 
 const TOKEN = `${STAND_IN_ORG}:e2e-not-a-key`;
@@ -283,18 +284,23 @@ const look = async (url: string, init?: RequestInit, own?: SitesEnv) =>
 const press = (
   at: string,
   fields: Record<string, string>,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  own?: SitesEnv
 ) =>
-  visit(at, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Origin: new URL(at).origin,
-      'CF-Connecting-IP': '203.0.113.9',
-      ...headers,
+  visit(
+    at,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: new URL(at).origin,
+        'CF-Connecting-IP': '203.0.113.9',
+        ...headers,
+      },
+      body: new URLSearchParams(fields).toString(),
     },
-    body: new URLSearchParams(fields).toString(),
-  });
+    own
+  );
 
 const ANA = { name: 'Ana', email: 'ana@example.com' };
 const form = async (site: Site, more: Record<string, string> = {}) => ({
@@ -375,7 +381,6 @@ test('a code typed and never applied counts too', async () => {
 
 test('a link brings its code, and the box can be emptied', async () => {
   const site = await sellingSite('download', { MAYA: { percentBps: 1000 } });
-  await keepCodesUntil(env.DB, site.siteId, null);
   const view = await look(`${site.at}?code=maya`);
   assert.equal(view.code?.seen, 900);
   assert.match(view.action, /\?code=MAYA$/);
@@ -390,6 +395,53 @@ test('a link brings its code, and the box can be emptied', async () => {
     303
   );
   assert.equal((await site.orders())[0].asked.couponCode, undefined);
+  // On a page with no code left, a link's is refused without asking.
+  await keepCodesUntil(env.DB, site.siteId, null);
+  forgetBuyReads();
+  checks = 0;
+  assert.match(
+    (await look(`${site.at}?code=NOBODY`)).code!.problem!,
+    /doesn’t work here/
+  );
+  assert.equal(checks, 0);
+});
+
+test('codes switched off after the form was drawn: the whole price first', async () => {
+  const site = await sellingSite('download', { SUMMER: { percentBps: 1000 } });
+  const fields = await form(site, { code: 'SUMMER', code_seen: '900' });
+  const off = { ...env, DISCOUNT_CODES: undefined };
+  const again = await press(site.at, fields, {}, off);
+  assert.equal(again.status, 200);
+  const view = (await again.json()) as View;
+  assert.equal(view.priceLine, '$10');
+  assert.equal(view.code, undefined);
+  assert.equal(view.values?.name, 'Ana');
+  assert.equal((await site.orders()).length, 0);
+  assert.equal((await press(site.at, await form(site), {}, off)).status, 303);
+});
+
+test('the buyer holding a code’s last use can go back and pay', async () => {
+  const site = await sellingSite('download', {
+    LAST: { percentBps: 1000, maxRedemptions: 1 },
+  });
+  const fields = await form(site, { code: 'LAST' });
+  const pressed = await press(site.at, fields);
+  const cookie = pressed.headers
+    .getSetCookie()
+    .map((one) => one.split(';')[0])
+    .join('; ');
+  const back = await look(`${site.at}?back=1`, { headers: { Cookie: cookie } });
+  assert.equal(back.code?.problem, undefined);
+  assert.equal(back.code?.value, 'LAST');
+  assert.equal((await press(site.at, fields)).status, 303);
+  assert.equal((await site.orders()).length, 1);
+  // Anybody else is told it's gone.
+  const other = await press(site.at, {
+    ...(await form(site, { code: 'LAST' })),
+    email: 'bo@example.com',
+  });
+  assert.equal(other.status, 422);
+  assert.match(((await other.json()) as View).code!.problem!, /is used up/);
 });
 const form2 = async (view: View, more: Record<string, string>) => ({
   ...ANA,
@@ -413,8 +465,8 @@ test('a code that can’t be used says why, and nothing is bought', async () => 
     ['OFFCODE', /doesn’t work here/],
     ['ENDED', /has ended/],
     ['LATER', /hasn’t started/],
-    ['BIG', /more than this costs/],
-    ['ALMOST', /more than this costs/],
+    ['BIG', /takes too much off/],
+    ['ALMOST', /takes too much off/],
   ] as const) {
     const answer = await press(site.at, await form(site, { code }));
     assert.equal(answer.status, 422, code);
@@ -459,7 +511,7 @@ test('a price that went up since is shown before anything is paid', async () => 
   );
 });
 
-test('one use for each buyer, held while they pay and given back if they leave', async () => {
+test('one use for each buyer, held while they pay and given back if they don’t', async () => {
   const site = await sellingSite('download', {
     ONCE: { percentBps: 1000, perBuyerOnce: true, maxRedemptions: 2 },
   });
@@ -554,7 +606,11 @@ test('one visitor can’t try codes without end', async () => {
   );
   assert.match(view.code!.line!, /can’t check this code right now/);
   assert.equal(checks, 0);
-  assert.deepEqual(seen, [`code:${site.siteId}:203.0.113.9`]);
+  // All pages together, and a home's IPv6 addresses as one.
+  assert.deepEqual(seen, ['code:203.0.113.9']);
+  assert.equal(visitorNetwork('2001:DB8:1:02:aaaa::1'), '2001:db8:1:2');
+  assert.equal(visitorNetwork('2001:db8::1'), '2001:db8:0:0');
+  assert.equal(visitorNetwork('::1'), '0:0:0:0');
 });
 
 test('a call keeps its code through the times, for every place', async () => {
@@ -580,6 +636,15 @@ test('a call keeps its code through the times, for every place', async () => {
   );
   const [order] = await site.orders();
   assert.equal(buildbase.checkoutPage(order.orderId!)!.total, 4000);
+  // One typed on the form goes along to another time too.
+  const typed = (await (
+    await press(site.at, {
+      ...fields,
+      code: 'summer',
+      code_check: '1',
+    })
+  ).json()) as View;
+  assert.match(typed.action, /code=SUMMER/);
 });
 
 test('a service takes a code on the package picked', async () => {

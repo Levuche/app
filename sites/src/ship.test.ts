@@ -21,6 +21,8 @@ import {
 import { siteStore } from '../../src/lib/db.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
+import { fullCode, NO_END } from '../../src/lib/selling/codes.ts';
+import { keepCodesUntil } from '../../src/lib/selling/codes-until.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { forgetBuyReads } from './buy.ts';
@@ -94,7 +96,10 @@ const SHIRT = {
 };
 
 /** A live page selling the shirt, and a Buildbase that answers for it. */
-async function shop(handle: string, { policy = true } = {}) {
+async function shop(
+  handle: string,
+  { policy = true, freeOver = null as number | null } = {}
+) {
   const workspaceId = `ws-${handle}`;
   const bb = createSelling({ host: 'https://bb.test', apiToken: TOKEN });
   const real = { fetch: globalThis.fetch, error: console.error };
@@ -130,7 +135,7 @@ async function shop(handle: string, { policy = true } = {}) {
   await ask('POST', '/e2e/shipping', {
     workspaceId,
     rates: [
-      { name: 'Standard', amount: 500, countries: ['US', 'CA'] },
+      { name: 'Standard', amount: 500, countries: ['US', 'CA'], freeOver },
       { name: 'Express', amount: 900, countries: ['US', 'CA'] },
     ],
   });
@@ -208,6 +213,7 @@ async function shop(handle: string, { policy = true } = {}) {
     finish: (orderId: string) => bb.finishCheckout(orderId, true),
     at,
     item,
+    siteId: site.id,
     logged,
     calls,
     workspaceId,
@@ -232,7 +238,7 @@ function visit(url: string, init: RequestInit = {}, country = 'US') {
 }
 
 const BUYER = { name: 'Ana Buyer', email: 'ana.buyer@example.com' };
-const press = async (at: string, fields: Record<string, string>) =>
+const press = async (at: string, fields: Record<string, string>, own = env) =>
   serve(
     visit(at, {
       method: 'POST',
@@ -246,7 +252,7 @@ const press = async (at: string, fields: Record<string, string>) =>
         ...fields,
       }).toString(),
     }),
-    env,
+    own,
     renderer
   );
 
@@ -316,6 +322,45 @@ test('Update draws the picks again and never starts a checkout, however often', 
     assert.deepEqual(view.values, BUYER);
     assert.deepEqual(view.ship?.invalid, {});
     assert.equal(bb.checkouts().length, 0);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a discount code that ends free shipping says so before the payment page (#263)', async () => {
+  const bb = await shop('shipcode', { freeOver: 5000 });
+  const switched = { ...env, DISCOUNT_CODES: 'on' };
+  const apply = async (more: Record<string, string>) =>
+    drawn(
+      await press(
+        bb.at,
+        {
+          'option.size': 'l',
+          quantity: '2',
+          country: 'US',
+          code_check: '1',
+          ...more,
+        },
+        switched
+      )
+    );
+  try {
+    await keepCodesUntil(env.DB, bb.siteId, NO_END);
+    const made = await bb.ask(
+      'POST',
+      `/api/v1/public/workspaces/${bb.workspaceId}/coupons`,
+      {
+        code: fullCode(bb.siteId, 'SUMMER'),
+        kind: 'percent',
+        percentBps: 2000,
+      }
+    );
+    assert.equal(made!.status, 201);
+    const without = await apply({ code: '' });
+    assert.match(without.ship!.line, /Standard free/i);
+    const view = await apply({ code: 'SUMMER' });
+    assert.equal(view.ship!.priceLine, '$40 with SUMMER');
+    assert.match(view.ship!.line, /Standard \$5; Express \$9/);
   } finally {
     bb.restore();
   }
