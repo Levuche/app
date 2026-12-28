@@ -278,7 +278,8 @@ export function soldHere(
  * Why a buyer can't buy, beyond the states every buy page has: the item
  * isn't sold in their country, or they are its seller.
  */
-export type BuyNote = 'not-sold-here' | 'own-product' | 'claimed-already';
+export type BuyNote =
+  'not-sold-here' | 'own-product' | 'claimed-already' | 'already-member';
 
 /**
  * The problem codes of Buildbase's refusal when the same email claims a

@@ -107,7 +107,18 @@ import {
 } from '../../src/lib/selling/service-buy.ts';
 import { serviceOrderStore } from '../../src/lib/selling/service-orders.ts';
 import { productPriceWords } from '../../src/lib/selling/service-words.ts';
-import { MEMBERSHIP_TYPE } from '../../src/lib/selling/memberships.ts';
+import {
+  type MembershipInvalid,
+  type MembershipSummary,
+  membershipSummary,
+  type MembershipValues,
+  pickedIn,
+  readMembershipForm,
+  RENEWS_CONSENT,
+  RENEWS_WORDING_VERSION,
+} from '../../src/lib/selling/membership-buy.ts';
+import { membershipOf } from '../../src/lib/selling/memberships.ts';
+import { membershipsOfEmail } from './members.ts';
 import { serviceOf, tierOf } from '../../src/lib/selling/services.ts';
 import {
   allSoldOut,
@@ -169,6 +180,7 @@ import {
   cardText,
   newsText,
   reminderText,
+  renewsText,
   startText,
 } from '../../src/lib/selling/consent-texts.ts';
 import {
@@ -221,6 +233,12 @@ import { withoutQueries } from './log.ts';
 import { referralFor, visitRef, withRef } from './owner-affiliates.ts';
 
 export interface BuyEnv extends OrderMetadataEnv, MailFromSellerEnv {
+  /**
+   * "on" once the environment's Buildbase takes `skipTrial` on a checkout
+   * (#382): someone who had their free trial pays from the first day. One
+   * that doesn't would refuse the checkout for it.
+   */
+  SKIP_TRIAL?: string;
   DB: D1Database;
   /** "on" where selling is built in (the first of its three switches). */
   SELLING?: string;
@@ -339,6 +357,8 @@ export interface BuyView {
     message?: string;
     /** A service's package and answers (#395), as sent. */
     service?: ServiceValues;
+    /** A membership's plan (#382), as sent. */
+    membership?: MembershipValues;
     /** They ticked the box for the seller's emails: drawn as they left it. */
     news?: true;
   };
@@ -358,6 +378,8 @@ export interface BuyView {
     places?: boolean;
     /** A service's package or answers that can't be taken (#395). */
     service?: ServiceInvalid;
+    /** A membership's plan or its box (#382). */
+    membership?: MembershipInvalid;
   };
   /** A call (#370): its free times, or the time picked. */
   call?: CallView;
@@ -366,6 +388,8 @@ export interface BuyView {
    * creator's questions, as its press confirmed them.
    */
   service?: ServiceSummary;
+  /** A membership (#382): its plans, how it renews and the box. */
+  membership?: MembershipSummary;
   /** The section sells a tip (#361): "Your tip" and the message box. */
   tip?: boolean;
   /** Something shipped (#400): its options, how many, country and shipping. */
@@ -871,6 +895,8 @@ async function answerBuy(
   const sale = sales.get(blockId) ?? null;
   // Custom work (#395): everything its press confirmed.
   const service = serviceOf(sale);
+  // A membership (#382): the tiers, prices and trial its press confirmed.
+  const membership = membershipOf(sale);
   // Where the buyer is, from their connection.
   const place = buyerPlaceOf(
     url.hostname === 'localhost' && env.TEST_BUYER_COUNTRY
@@ -896,6 +922,8 @@ async function answerBuy(
     }) &&
     sale !== null &&
     sale.typeKey !== TIP_TYPE &&
+    // Not yet: its first payment may be a free trial's.
+    !membership &&
     !isClaim(sale) &&
     takesCodes({ mode: sale.priceMode ?? 'fixed' }) &&
     !service?.tiers.every((one) => one.depositBps !== null);
@@ -961,11 +989,11 @@ async function answerBuy(
       ...(state === 'open' && mayRemind ? { remind: true } : {}),
       ...extra,
     };
-    const priced = {
+    const priced: BuyView = {
       ...built,
       priceLine: built.price
         ? productPriceWords(
-            { ...built.price, service },
+            { ...built.price, service, ...(membership ? { membership } : {}) },
             BUYER_SELLING_WORDS.price
           )
         : '',
@@ -982,6 +1010,14 @@ async function answerBuy(
           }
         : {}),
     };
+    if (membership && built.price)
+      priced.membership = membershipSummary(
+        membership,
+        built.price.currency,
+        BUYER_SELLING_WORDS.membership,
+        built.seller,
+        built.values?.membership ?? pickedIn(url, membership)
+      );
     // A group session's price is for each place, said beside it (#370).
     if (built.call?.places && priced.priceLine && !isClaim(sale))
       priced.priceLine = BUYER_SELLING_WORDS.call.each(priced.priceLine);
@@ -1046,9 +1082,6 @@ async function answerBuy(
     { env: { SELLING: env.SELLING }, killSwitchOn }
   );
   const key = orgKey(env);
-  // A membership (#346) can't be joined here yet: the page can't show its
-  // tiers, its trial and how it renews before the buyer pays.
-  if (sale?.typeKey === MEMBERSHIP_TYPE) return page('not-taking-orders', null);
   if (!open || !key || !sale)
     return page(open && key ? 'not-on-sale' : 'not-taking-orders', null);
 
@@ -1257,6 +1290,7 @@ async function answerBuy(
       const typed = service
         ? readServiceForm(left, service, start).values
         : null;
+      const joining = membership && readMembershipForm(left, membership).values;
       // Their package can be picked again, even the last one.
       const { live, buy } = read!;
       const stock =
@@ -1269,6 +1303,7 @@ async function answerBuy(
           ...(amount ? { amount } : {}),
           ...(message ? { message } : {}),
           ...(typed ? { service: typed } : {}),
+          ...(joining ? { membership: joining } : {}),
         },
         ...drawShip(
           shipped ? readShipPick(left, read!.buy.ship!, null) : NOTHING_PICKED
@@ -1347,12 +1382,16 @@ async function answerBuy(
   // the press confirmed. What a package costs is never read from the form.
   const asked = service ? readServiceForm(form, service, start) : null;
   const askedBack = asked ? { service: asked.values } : {};
+  // A membership (#382): the plan, checked against what the press confirmed.
+  const joined = membership ? readMembershipForm(form, membership) : null;
+  const joinedBack = joined ? { membership: joined.values } : {};
   /** Everything typed, for a form drawn again. */
   const typedBack = {
     ...buyer.values,
     ...amountBack,
     ...messageBack,
     ...askedBack,
+    ...joinedBack,
   };
   // Apply (#263): the form again with what the code does. Nothing else is
   // checked, counted or sent to Buildbase's checkout.
@@ -1385,7 +1424,8 @@ async function answerBuy(
     places === null ||
     'invalid' in amount ||
     'invalid' in message ||
-    (asked && 'invalid' in asked)
+    (asked && 'invalid' in asked) ||
+    (joined && 'invalid' in joined)
   )
     return (
       gone ??
@@ -1397,6 +1437,9 @@ async function answerBuy(
           ...('invalid' in message ? { message: true } : {}),
           ...(places === null ? { places: true } : {}),
           ...(asked && 'invalid' in asked ? { service: asked.invalid } : {}),
+          ...(joined && 'invalid' in joined
+            ? { membership: joined.invalid }
+            : {}),
         },
         ...(shipped
           ? drawShip(pick, shipProblem(checkShipPress(shipFacts(), pick)))
@@ -1511,6 +1554,30 @@ async function answerBuy(
     if ('kind' in again) return again;
     ordered = again.order;
   }
+  // One membership here for each person (#382), and one free trial: whoever
+  // had theirs reads that they pay today before they go on.
+  if (membership && joined) {
+    const has = await membershipsOfEmail({
+      key,
+      workspaceId: read!.live.seller.id,
+      email: buyer.values.email,
+      ip,
+    });
+    if (!has) return page('busy', read, 503);
+    if (has.member) return page('already-member', read, 409);
+    const { noTrial, ...rest } = joined.values;
+    const pays =
+      env.SKIP_TRIAL?.trim() === 'on' &&
+      has.hadTrial &&
+      membership.trialDays > 0;
+    if (pays !== (noTrial === true))
+      return page('open', read, 200, {
+        values: {
+          ...typedBack,
+          membership: { ...rest, ...(pays ? { noTrial: true as const } : {}) },
+        },
+      });
+  }
   // The picked package went between the form and the press (#395).
   if (asked && read!.buy.stock[asked.tier.variantId] === 0)
     gone = read!.buy.soldOut
@@ -1523,7 +1590,9 @@ async function answerBuy(
   // the press confirmed.
   const bought = asked
     ? { ...asked.tier, amount: asked.tier.amount }
-    : { ...sale, amount: amount.amount };
+    : joined
+      ? joined.plan
+      : { ...sale, amount: amount.amount };
 
   // The times again too (#370), past what's kept. One that isn't free, or
   // has too little room, may be held by this same press, so Buildbase is
@@ -1627,6 +1696,7 @@ async function answerBuy(
     priceId: ordered?.priceId ?? bought.priceId,
     quantity: ordered?.quantity ?? places,
     ...(slot ? { slotStart: slot } : {}),
+    ...(joined?.values.noTrial ? { skipTrial: true } : {}),
     // In minor units: the price, or the buyer's own for pay what
     // you want. A free claim sends none: its price is free.
     // A shipped product's is one unit's price, as confirmed, and a
@@ -1897,6 +1967,27 @@ async function answerBuy(
     return page('not-taking-orders', read, 502);
   }
   await keep();
+  // The buyer's yes to being charged until they cancel (#382). With no
+  // record of it nobody may be charged again, so the checkout then ends
+  // unpaid, by itself.
+  if (membership && joined)
+    try {
+      await recordBuyerConsent(env, {
+        orderId: typeof done.order?._id === 'string' ? done.order._id : '',
+        siteId,
+        sellerId: await sellerId(),
+        blockId,
+        itemId: sale.itemId,
+        kind: RENEWS_CONSENT,
+        wordingVersion: RENEWS_WORDING_VERSION,
+        text: renewsText(membership, joined.values.noTrial),
+      });
+    } catch (error) {
+      console.error(
+        `A member's yes was not kept (${error instanceof Error ? error.name : 'unknown'})`
+      );
+      return page('busy', read, 503, { values: typedBack });
+    }
   // The buyer's answers (#395), before they go on to pay: with nowhere else
   // to keep them, an order whose answers were lost is one the creator
   // couldn't do. The checkout then ends unpaid, by itself.

@@ -970,6 +970,7 @@ export const render: Renderer = {
           invalid={view.invalid}
           tip={view.tip}
           service={view.service}
+          membership={view.membership}
           ship={view.ship}
           shippingHref={policyHref('shipping')}
           call={view.call}

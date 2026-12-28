@@ -46,9 +46,7 @@ const CHANGE_TIMEOUT_MS = 25_000;
 const PAGES_READ = 3;
 
 export interface MembersAsk {
-  env: AccountEnv;
   key: OrgKey;
-  siteId: string;
   workspaceId: string;
   email: string;
   ip: string;
@@ -142,6 +140,21 @@ async function membersOf(asked: MembersAsk) {
   return {
     members: read.filter((one): one is Member => !!one && one !== 'busy'),
     missed: read.includes('busy'),
+  };
+}
+
+/**
+ * What this email has here before it joins: a membership that goes on, and
+ * whether it had a free trial. Null when Buildbase can't say.
+ */
+export async function membershipsOfEmail(
+  asked: MembersAsk
+): Promise<{ member: boolean; hadTrial: boolean } | null> {
+  const read = await membersOf(asked);
+  if (!read || read.missed) return null;
+  return {
+    member: read.members.some((one) => one.status !== 'ended'),
+    hadTrial: read.members.some((one) => one.trial),
   };
 }
 

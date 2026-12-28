@@ -23,6 +23,11 @@ import type {
 } from '@/lib/selling/service-buy';
 import { NONCE_FIELD } from '@/lib/selling/buy-nonce';
 import { NEWS_FIELD } from '@/lib/selling/buyer-news';
+import {
+  type MembershipInvalid,
+  type MembershipSummary,
+  NO_TRIAL_FIELD,
+} from '@/lib/selling/membership-buy';
 import { ANSWERS_KEPT_DAYS } from '@/lib/selling/service-progress';
 import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
 import { allZones, lengthWords } from '@/lib/selling/calls';
@@ -90,6 +95,7 @@ export function BuyView({
   remind = false,
   code,
   service,
+  membership,
   home,
   theme,
   footer,
@@ -137,6 +143,7 @@ export function BuyView({
     /** A group session's places, more than the time has left. */
     places?: boolean;
     service?: ServiceInvalid;
+    membership?: MembershipInvalid;
   };
   /** A call (#370): its free times, or the time picked. */
   call?: CallView;
@@ -145,6 +152,8 @@ export function BuyView({
    * creator's questions.
    */
   service?: ServiceSummary;
+  /** A membership (#382): its plans, how it renews and the box. */
+  membership?: MembershipSummary;
   /** A tip (#361): "Your tip" and the optional message box. */
   tip?: boolean;
   /**
@@ -279,7 +288,9 @@ export function BuyView({
                   : (ship?.quantity ?? undefined)
               }
               left={ship?.left ?? service?.left}
-              deliveryLine={rules ?? ship?.line ?? service?.deliveryLine}
+              deliveryLine={
+                rules ?? ship?.line ?? service?.deliveryLine ?? membership?.line
+              }
               country={
                 ship
                   ? {
@@ -323,6 +334,12 @@ export function BuyView({
                       euConsent: invalid?.service?.card,
                     }
                   : {}),
+                ...(membership
+                  ? {
+                      variant: invalid?.membership?.variant,
+                      euConsent: invalid?.membership?.agree,
+                    }
+                  : {}),
               }}
               // ui's one required box (CARD_FIELD): the card, starting now
               // for a buyer who could cancel, or both.
@@ -339,9 +356,9 @@ export function BuyView({
                     ]
                       .filter(Boolean)
                       .join(' ')
-                  : undefined
+                  : membership?.agree
               }
-              choices={service?.choices}
+              choices={service?.choices ?? membership?.choices}
               deposit={service?.deposit}
               questions={
                 tip && state === 'open'
@@ -421,6 +438,9 @@ export function BuyView({
                       autoComplete="off"
                     />
                   ) : null}
+                  {membership?.noTrial ? (
+                    <input type="hidden" name={NO_TRIAL_FIELD} value="yes" />
+                  ) : null}
                   {service ? (
                     <span>
                       {BUYER_SELLING_WORDS.service.buy.declined(seller)}
@@ -436,7 +456,9 @@ export function BuyView({
                   ) : null}
                   {claim ? null : (
                     <span data-card-use="">
-                      {BUYER_SELLING_WORDS.checkout.card(seller)}
+                      {membership
+                        ? BUYER_SELLING_WORDS.membership.buy.card(seller)
+                        : BUYER_SELLING_WORDS.checkout.card(seller)}
                     </span>
                   )}
                   {contact ? (

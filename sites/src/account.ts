@@ -333,9 +333,7 @@ export async function serveAccount({
     )
       return { kind: 'slow' };
     const asked: MembersAsk | null =
-      said && workspaceId
-        ? { env, key, siteId, workspaceId, email: said.email, ip }
-        : null;
+      said && workspaceId ? { key, workspaceId, email: said.email, ip } : null;
     if (forMembers || !asked)
       return {
         kind: 'page',

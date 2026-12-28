@@ -111,7 +111,8 @@ export const FREE_CLAIM_DELIVERY: FreeClaimDelivery = 'email';
  * version: the EU digital-content waiver, emails from the seller (#279,
  * buyer-news.ts), their card kept for the rest of a deposit (#348,
  * service-buy.ts), and custom work starting before their 14 days to cancel
- * are over (service-buy.ts).
+ * are over (service-buy.ts), and a membership's payments going on until they
+ * cancel (membership-buy.ts).
  */
 export const BUYER_CONSENTS = [
   'digital-content-waiver',
@@ -119,6 +120,7 @@ export const BUYER_CONSENTS = [
   'checkout-reminder',
   'card-on-file',
   'start-now',
+  'renews',
 ] as const;
 
 export type BuyerConsentKind = (typeof BUYER_CONSENTS)[number];

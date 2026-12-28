@@ -4,6 +4,7 @@
  * brings the Products table's own rules along.
  */
 import { takesCodes } from './codes.ts';
+import { MEMBERSHIP_TYPE } from './memberships.ts';
 import { type PriceInWords, readLivePrice } from './price-terms.ts';
 import { productRows } from './product-rows.ts';
 import { TIP_TYPE } from './tips.ts';
@@ -24,7 +25,13 @@ export function codeProducts(
   const priced = items.filter((item) => {
     if (typeof item !== 'object' || item === null) return false;
     const { status, typeKey, variants } = item as Record<string, unknown>;
-    if (typeKey === TIP_TYPE || status === 'archived') return false;
+    // Nor a membership yet: its first payment may be a free trial's.
+    if (
+      typeKey === TIP_TYPE ||
+      typeKey === MEMBERSHIP_TYPE ||
+      status === 'archived'
+    )
+      return false;
     const prices = (Array.isArray(variants) ? variants : []).flatMap(
       (one: { prices?: unknown } | null) =>
         Array.isArray(one?.prices) ? one.prices : []

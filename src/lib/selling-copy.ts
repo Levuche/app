@@ -2407,6 +2407,9 @@ export const BUYER_SELLING_WORDS = {
   buyNote: {
     'not-sold-here': 'Not sold where you are.',
     'own-product': 'You can’t buy your own product.',
+    /** Joining twice with one email (#382). */
+    'already-member':
+      'You’re already a member here with this email. To see or change your membership, open Your purchases at the bottom of the page.',
     /** A second claim by the same email (#365), or one too soon after. */
     'claimed-already':
       'You’ve already claimed this. Check your email for the link, or try again in a few minutes.',
@@ -2459,7 +2462,49 @@ export const BUYER_SELLING_WORDS = {
   price: PRICE,
 
   /** A membership (#346), on its section and /buy. Not on a board. */
-  membership: MEMBERSHIP_LINES,
+  membership: {
+    ...MEMBERSHIP_LINES,
+    /** /buy for a membership (#382). Not on a board. */
+    buy: {
+      plans: 'Pick how you join',
+      plan: (tier: string, period: 'month' | 'year') =>
+        `${tier}, ${period === 'month' ? 'by the month' : 'by the year'}`,
+      trial: (days: number) =>
+        `You pay nothing today. Your card is charged after ${days === 1 ? 'a free day' : `${days} free days`}, and then every month or year, as you pick.`,
+      noTrial: 'You’ve had your free trial here.',
+      paysToday: 'You pay today, and then every month or year, as you pick.',
+      stop: 'Cancel any time under Your purchases on this page, and you keep it until the time you paid for ends.',
+      /**
+       * The box to tick before joining. Changing it raises
+       * RENEWS_WORDING_VERSION (selling/membership-buy.ts).
+       */
+      agree: (
+        creator: string,
+        price: Money | null,
+        trialDays: number | string
+      ) =>
+        `I agree to pay ${creator} ${price ?? 'the price I pick, every month or every year'}${
+          trialDays
+            ? `, after ${trialDays === 1 ? 'a free day' : `${trialDays} free days`}`
+            : ''
+        }, until I cancel. My card is charged each time.`,
+      /** In place of "used only for this order". */
+      card: (creator: string) =>
+        `You pay ${creator} through Stripe, which keeps your card details for the payments you agree to. ${creator} and Levuche never see your full card number.`,
+    },
+    /** The order page of a membership. */
+    order: {
+      title: 'Your membership',
+      free: (day: string, price: Money) =>
+        `It’s free until ${day}. Then it’s ${price}, until you cancel.`,
+      next: (day: string, price: Money) =>
+        `Your next payment is on ${day}: ${price}.`,
+      ends: (day: string) => `It ends on ${day} and won’t renew.`,
+      over: 'It has ended.',
+      open: 'Open the members area',
+      manage: 'See, change or cancel your membership',
+    },
+  },
 
   /** A service (#348), on its section and /buy. Not on a board. */
   service: {
