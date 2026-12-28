@@ -8,7 +8,7 @@ import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { isGuest } from '@/lib/guest';
 import { markGuestPage } from '@/lib/guest-cleanup';
 import { ownCopyOf, siteStore, takenHandles } from '@/lib/db';
-import { readDesign, withLook } from '@/lib/design';
+import { lookDesign, readDesign } from '@/lib/design';
 import {
   exampleFrom,
   exampleStartFrom,
@@ -27,18 +27,17 @@ import {
   inspiredStartFrom,
   likeFrom,
 } from '@/lib/inspired';
-import { isSellingBlock } from '@/lib/blocks';
+import { isEditorBlock, isSellingBlock, savedProps } from '@/lib/blocks';
 import { pageStore } from '@/lib/page-store';
 import { sitePagesOn } from '@/lib/site-pages';
 import {
   copyableShowcase,
-  copiedBlocks,
   copyShowcase,
   showcaseHome,
 } from '@/lib/showcase-copy';
 import { quickHandles } from '@/lib/quick-copy';
+import { withoutKey } from '@/lib/section-keys';
 import { sellingBuilt } from '@/lib/selling/switches';
-import type { SharedShowcase } from '@/lib/showcase-store';
 import { database, fileBucket } from '@/lib/sites';
 import { type StartingLayoutId, startingLayout } from '@/lib/starter';
 
@@ -87,29 +86,20 @@ export async function createSite(
 }
 
 /**
- * The page made on levuche.com's home page, as a copy to make: over the
- * example it came from, or with the home page's own words and colours.
+ * The page made on levuche.com's home page: each section as the editor would
+ * save it, only of the kinds this deploy offers, and its look.
  */
-function madeDraft(home: HomeStart, showcase: SharedShowcase | null) {
-  // Another look brings its own colours, fonts and background, and the
-  // example's own CSS, which holds its colours, goes with them.
-  const {
-    customCss: _css,
-    background: _background,
-    ...plain
-  } = readDesign(showcase?.draft.theme);
+function madeDraft(home: HomeStart) {
+  const selling = sellingBuilt(process.env);
+  const hidden = withoutKey(process.env);
   return homeDraft(
     home,
-    {
-      blocks: showcase ? copiedBlocks(showcase.draft, isSellingBlock) : [],
-      theme: home.look
-        ? withLook(plain, home.look)
-        : showcase
-          ? (showcase.draft.theme ?? {})
-          : readDesign(home.theme),
-    },
-    // A new page may sell wherever this deploy does.
-    { tips: sellingBuilt(process.env) }
+    home.look ? lookDesign(home.look) : readDesign(home.theme),
+    (type, props) =>
+      (isEditorBlock(type) && !hidden.includes(type)) ||
+      (selling && isSellingBlock(type))
+        ? savedProps(type, props)
+        : null
   );
 }
 
@@ -187,7 +177,7 @@ async function makeSite(
   // A guest's page (#1113): freed if Buildbase removes them while idle,
   // unless they give an email or move it into an account first.
   if (isGuest(user)) await markGuestPage(db, site.id, user.id);
-  const made = home && madeDraft(home, showcase);
+  const made = home && madeDraft(home);
   const from = showcase ?? (made && { siteId: site.id, draft: made });
   if (from)
     await copyShowcase(db, await fileBucket(), store, {
@@ -247,10 +237,9 @@ export interface QuickCopyState {
  * the affiliate code it kept (`ref`, `refAt`), as the form does.
  *
  * With `made`, the page is the one they made on levuche.com's home page
- * (home-start.ts), with that example's pictures when it came from one. It is
- * always a new page, named as they named it, at the address the home page
- * showed when that is free: they may already have a copy of the example.
- * `again` says this browser already made it, so their page opens instead.
+ * (home-start.ts), named as they named it, at the address the home page
+ * showed when they typed a name and it's free. `again` says this browser
+ * already made it, so Your pages opens instead.
  */
 export async function quickCopy(
   _: QuickCopyState,

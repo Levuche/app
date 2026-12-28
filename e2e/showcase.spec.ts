@@ -1155,26 +1155,44 @@ test('a page made on levuche.com’s home page is still there after signing in, 
   page,
 }) => {
   const ending = newHandle().slice(-6);
-  // As the home page sends it (Levuche/website, src/lib/home/hand-off.ts):
-  // a teacher, whose kind of page has no example page to copy.
+  // As the home page sends it (Levuche/website, src/lib/home/hand-off.ts).
   const made = Buffer.from(
     JSON.stringify({
       v: 1,
       name: `Ana’s Class ${ending}`,
       named: true,
       address: `anas-class-${ending}`,
-      tagline: 'Maths for small classes.',
       theme: { colors: { bg: '#DCE7FF', accent: '#C93A20' } },
-      sections: [
-        { id: 'faq', items: [{ title: 'Which grades?', text: '3 to 6.' }] },
-        { id: 'profile' },
+      blocks: [
         {
-          id: 'product',
-          title: 'My worksheets',
-          text: '20 to print.',
-          price: '$35',
-          button: 'Get them',
+          type: 'timeline',
+          props: { items: [{ date: 'Mon', title: 'Cut the pizza' }] },
         },
+        {
+          type: 'creator-header',
+          props: {
+            name: `Ana’s Class ${ending}`,
+            tagline: 'Maths for small classes.',
+          },
+        },
+        {
+          type: 'featured-link',
+          props: {
+            href: '#your-link',
+            title: 'My worksheets',
+            detail: '20 to print.',
+            price: { value: '$35' },
+          },
+        },
+        {
+          type: 'text-block',
+          props: { overlay: 'your-link', text: 'Put in your link.' },
+        },
+      ],
+      places: [
+        { x: 0, y: 0, w: 4, h: 5 },
+        { x: 4, y: 0, w: 6, h: 5 },
+        { x: 0, y: 5, w: 10, h: 8 },
       ],
     })
   ).toString('base64url');
@@ -1198,7 +1216,7 @@ test('a page made on levuche.com’s home page is still there after signing in, 
      WHERE s.workspace_id = '${id}' AND p.path = '' ORDER BY b.position`
   );
   expect(blocks.map((one) => one.type)).toEqual([
-    'faq-list',
+    'timeline',
     'creator-header',
     'featured-link',
     'text-block',

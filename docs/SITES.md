@@ -1671,22 +1671,20 @@ screen at `/staff/showcases`.
   claimed again; the team makes a new link to send privately. Turning it on
   brings back one that ended before showcases stopped ending.
 - **The page made on levuche.com's home page (owner, 28 Dec 2026).** Keep
-  this page there opens
-  `/new?showcase=example-baker&quick=1&made=1#made=<text>`: what the visitor
-  typed, picked and put in order, as JSON in base64url after the `#`, so it
-  reaches no server, log or ad tag in an address. The screen moves it into
-  the tab's storage as it opens (`src/lib/home-start-keep.ts`, a day), so it
-  is still there after signing in or starting as a guest, and the quick copy
-  sends it with its form. `src/lib/home-start.ts` reads it (known sections
-  and looks, plain words cut to length, no links or pictures) and puts it
-  over the example: their words, their sections in their order, their look,
-  the example's pictures and links, on one page, arranged two to a row.
-  Without `showcase` (a kind of page with no example yet), the words and
-  colours come from the home page too. The address is the one the home page
-  showed when they typed a name and it's free, else with four letters more.
-  It is always a new page; the same one again opens the page already made.
-  The website writes it in `src/lib/home/hand-off.ts`: change both together,
-  and release the app first.
+  this page there opens `/new?quick=1&made=1#made=<text>`: the page the
+  visitor typed on, picked and put in order, as JSON in base64url after the
+  `#`, so it reaches no server, log or ad tag in an address. The screen moves
+  it into the tab's storage as it opens (`src/lib/home-start-keep.ts`, a
+  day), so it is still there after signing in or starting as a guest, and the
+  quick copy sends it with its form. It is the editor's own sections with
+  their settings, a design and a computer arrangement, so a new layout or
+  kind of page on levuche.com needs nothing here. `src/lib/home-start.ts`
+  drops every address but Levuche's own pictures (`levuche.com/home/pages/`)
+  and every CSS, then each section goes through `savedProps` and the design
+  through `readDesign`, as any save does. The address is the one the home
+  page showed when they typed a name and it's free, else with four letters
+  more. The same page again opens Your pages. The website writes it in
+  `src/lib/home/hand-off.ts`: release the app first.
 - **A permanent showcase at its own address (owner, 9 Dec 2026).** Its
   `<handle>.levuche.page` home answers 200 with its draft, drawn by the
   sites Worker (`findSite` `example`, `drawExample` in `sites/src/serve.ts`),

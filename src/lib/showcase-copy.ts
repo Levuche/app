@@ -200,9 +200,8 @@ export async function copyShowcase(
     siteId: string;
     by: string;
     /**
-     * The page a visitor made on levuche.com from this example
-     * (home-start.ts): copied in place of the example's own pages, with
-     * nothing more left out.
+     * The page a visitor made on levuche.com (home-start.ts), filled in as
+     * a copy is: in place of the example's own pages, with nothing left out.
      */
     made?: SiteSnapshot;
     isSelling?: (type: string) => boolean;

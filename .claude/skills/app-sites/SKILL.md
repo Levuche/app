@@ -1372,8 +1372,9 @@ things watch for that:
 - A page made on levuche.com's home page comes to `/new?…&quick=1&made=1`
   after the `#` (`src/lib/home-start.ts`, docs/SITES.md). The server never
   sees it until the form is sent, so `/new` can't redirect on what is in it:
-  decide in `quickCopy`. Never log it or put it in a query. A new section or
-  look on the home page needs its row in `BLOCK_OF` or `LOOKS` here first.
+  decide in `quickCopy`. Never log it or put it in a query. Its sections are
+  the editor's own and go through `savedProps`; keep `plain()` dropping every
+  address, since anyone can write such a link by hand.
 - A copy leaves out the example's own "Make yours" band (#1107): any section
   that links to `/new` or `/like/` on the app, found by its link
   (`withoutMakeYours`, `src/lib/make-yours.ts`), so no showcase needs

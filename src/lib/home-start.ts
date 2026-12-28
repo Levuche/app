@@ -3,42 +3,25 @@
  * they typed, picked and put in order there, carried into the app and made
  * into their real page.
  *
- * The home page opens /new?showcase=example-baker&quick=1&made=1#made=<text>.
- * The page itself is after the `#`, so it stays in the visitor's browser: it
- * reaches no server log, referrer or ad tag until they press on. `made=1`
- * tells /new, which can't see the `#`, that there is one to wait for. The
- * browser keeps it for the tab while they sign in (home-start-keep.ts), then
- * sends it with the quick copy (quickCopy in new/actions.ts).
+ * The home page opens /new?quick=1&made=1#made=<text>. The page itself is
+ * after the `#`, so it stays in the visitor's browser: it reaches no server
+ * log, referrer or ad tag until they press on. `made=1` tells /new, which
+ * can't see the `#`, that there is one to wait for. The browser keeps it for
+ * the tab while they sign in (home-start-keep.ts), then sends it with the
+ * quick copy (quickCopy in new/actions.ts).
  *
- * Everything in it is a visitor's own typing, so it is read here as strictly
- * as a form: known sections and looks only, plain words cut to length, no
- * link and no picture. The website writes it (Levuche/website,
- * src/lib/home/hand-off.ts); change the two together.
- *
- * The page starts from one of our own example pages when there is one for
- * their kind of page: its pictures, links and colours, with their words over
- * them. Without one, the words and colours come from the home page too.
+ * It is the editor's own sections, with their settings, a design and where
+ * each section sits on a computer. The website writes it (Levuche/website,
+ * src/lib/home/hand-off.ts). Anyone could write one by hand, so it is read as
+ * strictly as a form: here, no address of any kind but a link inside the
+ * page and Levuche's own pictures, and no CSS; then each section by the
+ * editor's own checks (`check`, savedProps in blocks.ts) and the design by
+ * readDesign.
  *
  * Plain data and functions, so they run in tests.
  */
 import type { SiteLookName } from '@levuche/ui';
 import type { SiteSnapshot } from './db.ts';
-
-/** The sections the home page can put on a page, and the block for each. */
-const BLOCK_OF = {
-  profile: 'creator-header',
-  product: 'featured-link',
-  tips: 'tip-jar',
-  links: 'link-list',
-  booking: 'booking-card',
-  video: 'video-tile',
-  form: 'newsletter-band',
-  gallery: 'image-grid',
-  map: 'map-card',
-  faq: 'faq-list',
-} as const;
-
-export type HomeSectionId = keyof typeof BLOCK_OF;
 
 const LOOKS = [
   'clean',
@@ -49,15 +32,8 @@ const LOOKS = [
   'terminal',
 ] as const satisfies readonly SiteLookName[];
 
-export interface HomeSection {
-  id: HomeSectionId;
-  title?: string;
-  text?: string;
-  price?: string;
-  length?: string;
-  button?: string;
-  items?: { title: string; text: string }[];
-}
+type Props = Record<string, unknown>;
+type Place = { x: number; y: number; w: number; h: number };
 
 export interface HomeStart {
   name: string;
@@ -65,21 +41,32 @@ export interface HomeStart {
   named: boolean;
   /** The address the home page showed them, not checked here. */
   address: string;
-  tagline?: string;
-  /** A ready-made look; left out, the page keeps the example's own. */
+  /** A ready-made look, in place of `theme`. */
   look?: SiteLookName;
-  /**
-   * The colours and fonts of a kind of page that has no example page yet.
-   * Not checked here: read it with readDesign before it is saved.
-   */
-  theme?: Record<string, unknown>;
-  sections: HomeSection[];
+  /** Colours and fonts. Read it with readDesign before it is saved. */
+  theme: Props;
+  /** The sections in order. Read each with savedProps before it is saved. */
+  blocks: { type: string; props: Props }[];
+  /** Where the first sections sit on a computer, one each. */
+  places: Place[];
 }
 
 /** The longest text the home page sends, encoded. */
-export const HOME_START_MAX = 6000;
+export const HOME_START_MAX = 24_000;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+/** The most sections it can put on a page. */
+const MAX_SECTIONS = 24;
+
+/** The home page's own pictures, on levuche.com in every environment. */
+const PICTURE = /^https:\/\/levuche\.com\/home\/pages\/[a-z0-9-]{1,40}\.webp$/;
+
+/** Anything that could be an address, or CSS that could hold one. */
+const ADDRESS = /:\/\/|^\s*(?:\/|[a-z][a-z0-9+.-]*:\S)|\burl\s*\(/i;
+
+/** Settings that are never a visitor's to send. */
+const NEVER = ['customCss', 'sell', 'constructor'];
+
+const isRecord = (value: unknown): value is Props =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** One line of plain words, or undefined when there are none. */
@@ -92,29 +79,48 @@ function words(value: unknown, max: number): string | undefined {
   return [...line].slice(0, max).join('').trim() || undefined;
 }
 
-function readSection(raw: unknown): HomeSection | null {
-  if (!isRecord(raw) || typeof raw.id !== 'string') return null;
-  if (!Object.hasOwn(BLOCK_OF, raw.id)) return null;
-  const section: HomeSection = { id: raw.id as HomeSectionId };
-  const limits = { title: 80, text: 200, price: 12, length: 20, button: 30 };
-  for (const [key, max] of Object.entries(limits)) {
-    const line = words(raw[key], max);
-    if (line) section[key as keyof typeof limits] = line;
-  }
-  if (Array.isArray(raw.items)) {
-    const items = raw.items.slice(0, 6).flatMap((item) => {
-      const title = isRecord(item) ? words(item.title, 80) : undefined;
-      if (!title) return [];
-      return [{ title, text: words((item as HomeSection).text, 200) ?? '' }];
-    });
-    if (items.length) section.items = items;
-  }
-  return section;
+/**
+ * `value` with nothing in it that leads anywhere: words, numbers and choices
+ * as they are, a link inside the page (`#your-link`), Levuche's own pictures,
+ * and never another address or the section's own CSS.
+ */
+function plain(value: unknown, depth = 0): unknown {
+  if (depth > 8) return undefined;
+  if (typeof value === 'string')
+    return PICTURE.test(value) || !ADDRESS.test(value)
+      ? value.slice(0, 600)
+      : undefined;
+  if (typeof value === 'number')
+    return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'boolean') return value;
+  if (Array.isArray(value))
+    return value
+      .slice(0, 12)
+      .map((one) => plain(one, depth + 1))
+      .filter((one) => one !== undefined);
+  if (!isRecord(value)) return undefined;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(
+        ([key]) => /^[a-z][a-zA-Z0-9]{0,30}$/.test(key) && !NEVER.includes(key)
+      )
+      .map(([key, one]) => [key, plain(one, depth + 1)])
+      .filter(([, one]) => one !== undefined)
+  );
+}
+
+function readPlace(raw: unknown): Place | null {
+  if (!isRecord(raw)) return null;
+  const { x, y, w, h } = raw as Place;
+  const whole = [x, y, w, h].every(
+    (one) => Number.isInteger(one) && one >= 0 && one <= 200
+  );
+  return whole && w >= 1 && h >= 1 && x + w <= 10 ? { x, y, w, h } : null;
 }
 
 /**
  * The page in `value`, as the home page encodes it (JSON in base64url).
- * Null for anything else, so a broken or hand-made one makes the usual copy.
+ * Null for anything else, so a broken or hand-made one makes no page.
  */
 export function readHomeStart(value: unknown): HomeStart | null {
   if (typeof value !== 'string' || !value || value.length > HOME_START_MAX)
@@ -129,283 +135,55 @@ export function readHomeStart(value: unknown): HomeStart | null {
   } catch {
     return null;
   }
-  if (!isRecord(raw) || raw.v !== 1 || !Array.isArray(raw.sections))
-    return null;
+  if (!isRecord(raw) || raw.v !== 1 || !Array.isArray(raw.blocks)) return null;
   const name = words(raw.name, 60);
   if (!name) return null;
-  const sections = raw.sections
-    .slice(0, 20)
-    .flatMap((one) => readSection(one) ?? [])
-    .filter(
-      (one, at, all) => all.findIndex((other) => other.id === one.id) === at
+  const blocks = raw.blocks
+    .slice(0, MAX_SECTIONS)
+    .flatMap((block): HomeStart['blocks'] =>
+      isRecord(block) &&
+      typeof block.type === 'string' &&
+      /^[a-z][a-z-]{1,30}$/.test(block.type)
+        ? [{ type: block.type, props: (plain(block.props) ?? {}) as Props }]
+        : []
     );
-  if (!sections.length) return null;
-  const start: HomeStart = {
+  if (!blocks.length) return null;
+  const look = LOOKS.find((one) => one === raw.look);
+  const places = Array.isArray(raw.places)
+    ? raw.places.slice(0, MAX_SECTIONS).map(readPlace)
+    : [];
+  return {
     name,
     named: raw.named === true,
     address: words(raw.address, 60) ?? name,
-    sections,
-  };
-  const tagline = words(raw.tagline, 160);
-  if (tagline) start.tagline = tagline;
-  const look = LOOKS.find((one) => one === raw.look);
-  if (look) start.look = look;
-  if (isRecord(raw.theme)) start.theme = raw.theme;
-  return start;
-}
-
-type DraftBlock = SiteSnapshot['pages'][number]['blocks'][number];
-type Props = Record<string, unknown>;
-
-/** What the example's buttons open until the creator puts in a link. */
-const POPUP = 'your-link';
-const POPUP_LINK = {
-  href: `#${POPUP}`,
-  opens: { as: 'popup', title: 'Your link goes here' },
-};
-const popup = (): DraftBlock => ({
-  id: 'home-popup',
-  type: 'text-block',
-  props: {
-    overlay: POPUP,
-    text: 'Open this button’s section in the editor and put in your link.',
-  },
-});
-
-/** A section the example page doesn't have, from the home page's words. */
-function newProps(section: HomeSection): Props | null {
-  const { title, text, price, length, button, items = [] } = section;
-  switch (section.id) {
-    case 'profile':
-      return { align: 'center', avatarSize: 136, nameSize: 'xl' };
-    case 'product':
-      return {
-        ...POPUP_LINK,
-        title: title ?? 'Something I made',
-        ratio: 'video',
-        actions: [{ ...POPUP_LINK, label: button ?? 'Get it' }],
-      };
-    case 'tips':
-      return { title, detail: text, amounts: [300, 500, 1000] };
-    case 'links':
-      return {
-        marker: 'arrow',
-        links: items.map((item) => ({
-          ...POPUP_LINK,
-          label: item.title,
-          detail: item.text,
-        })),
-      };
-    case 'booking':
-      return {
-        ...POPUP_LINK,
-        title: title ?? 'Book a time',
-        detail: text,
-        duration: length,
-        price,
-        buttonLabel: button,
-      };
-    // No video and no pictures yet: the editor asks for them.
-    case 'video':
-      return { title: title ?? 'A video' };
-    case 'gallery':
-      return { images: [], perPhone: 2, perTablet: 2, perComputer: 2 };
-    case 'form':
-      return {
-        title: title ?? 'Join my email list',
-        detail: text,
-        buttonLabel: 'Join',
-        placeholder: 'Your email',
-      };
-    case 'map':
-      return { place: title ?? 'Where to find me', address: text };
-    case 'faq':
-      return items.length
-        ? {
-            items: items.map((item) => ({
-              question: item.title,
-              answer: item.text,
-            })),
-          }
-        : null;
-  }
-}
-
-/** Their own words over a section's, whichever page it came from. */
-function withWords(start: HomeStart, section: HomeSection, props: Props) {
-  if (section.id === 'profile')
-    return {
-      ...props,
-      name: start.name,
-      ...(start.tagline ? { tagline: start.tagline } : {}),
-    };
-  if (section.id !== 'product') return props;
-  return {
-    ...props,
-    ...(section.title ? { title: section.title } : {}),
-    ...(section.text ? { detail: section.text } : {}),
-    ...(section.price
-      ? {
-          price: {
-            ...(isRecord(props.price) ? props.price : {}),
-            value: section.price,
-          },
-        }
-      : {}),
+    ...(look ? { look } : {}),
+    theme: isRecord(raw.theme) ? (plain(raw.theme) as Props) : {},
+    blocks,
+    places: places.every((one) => one !== null) ? places : [],
   };
 }
 
-/** Marks and colours that belong to the example, not to their page. */
-function theirs(start: HomeStart, props: Props): Props {
-  const { tag, surface, ...rest } = props;
-  return {
-    ...rest,
-    // The example says "Example" over its email form.
-    ...(tag !== undefined && !(isRecord(tag) && tag.text === 'Example')
-      ? { tag }
-      : {}),
-    // A colour picked to sit with the example's own look.
-    ...(surface !== undefined && !start.look ? { surface } : {}),
-  };
-}
-
-const usesPopup = (block: DraftBlock) =>
-  JSON.stringify(block.props).includes(`"#${POPUP}"`);
-
 /**
- * `blocks`, the example page's sections as a copy takes them (none when
- * there is no example), made into the page they made: only the sections
- * they had, in their order, with their words. `tips` is whether this page
- * can hold a Tip jar; without it that section is left out.
- */
-export function homeBlocks(
-  start: HomeStart,
-  blocks: readonly DraftBlock[],
-  { tips = false }: { tips?: boolean } = {}
-): DraftBlock[] {
-  const made = start.sections.flatMap((section): DraftBlock[] => {
-    if (section.id === 'tips' && !tips) return [];
-    const type = BLOCK_OF[section.id];
-    const found = blocks.find((block) => block.type === type);
-    const props = found
-      ? theirs(start, found.props as Props)
-      : newProps(section);
-    if (!props) return [];
-    return [
-      {
-        id: found?.id ?? `home-${section.id}`,
-        type,
-        props: JSON.parse(JSON.stringify(withWords(start, section, props))),
-      },
-    ];
-  });
-  if (!made.some(usesPopup)) return made;
-  const text = blocks.find(
-    (block) => (block.props as Props | null)?.overlay === POPUP
-  );
-  return [...made, text ?? popup()];
-}
-
-/** Sections of words, which read well across the whole page. */
-const FULL_WIDTH = new Set([
-  'creator-header',
-  'link-list',
-  'booking-card',
-  'newsletter-band',
-  'faq-list',
-  'map-card',
-  'tip-jar',
-]);
-/** Sections that take the wider part of a row: a picture, or a video. */
-const WIDE = new Set(['featured-link', 'video-tile', 'image-grid']);
-
-/** About how many rows a section takes. Rows grow to fit what's in them. */
-const ROWS: Record<string, number> = {
-  'creator-header': 9,
-  'featured-link': 9,
-  'video-tile': 6,
-};
-const rowsOf = (block: { type: string }) => ROWS[block.type] ?? 5;
-
-type Place = { i: string; x: number; y: number; w: number; h: number };
-
-/**
- * Where each section goes on a tablet and a computer: two to a row in their
- * order, as our example pages are arranged. When one is left over, it is the
- * last one across the page if that is words, or the profile on top, or the
- * last one in the middle. A phone shows them one under the other, in order.
- */
-export function homeLayouts(
-  blocks: readonly { id: string; type: string; props: unknown }[]
-): { tablet: Place[]; desktop: Place[] } {
-  const shown = blocks.filter((block) => !(block.props as Props)?.overlay);
-  const hidden = blocks.filter((block) => (block.props as Props)?.overlay);
-  const rows: (typeof shown)[] = [];
-  const left = [...shown];
-  const odd = left.length % 2 === 1;
-  if (
-    odd &&
-    left[0].type === 'creator-header' &&
-    !FULL_WIDTH.has(left[left.length - 1].type)
-  )
-    rows.push(left.splice(0, 1));
-  while (left.length) rows.push(left.splice(0, 2));
-
-  const tablet: Place[] = [];
-  const desktop: Place[] = [];
-  let y = 0;
-  let tabletY = 0;
-  for (const row of rows) {
-    const [one, two] = row;
-    if (two) {
-      const h = Math.max(rowsOf(one), rowsOf(two));
-      const wide = WIDE.has(one.type) === WIDE.has(two.type) ? 5 : 6;
-      const w = wide === 5 ? 5 : WIDE.has(one.type) ? 6 : 4;
-      desktop.push({ i: one.id, x: 0, y, w, h });
-      desktop.push({ i: two.id, x: w, y, w: 10 - w, h });
-      y += h;
-      // A tablet is too narrow for the profile or the product beside another.
-      if (row.some((block) => ROWS[block.type] === 9))
-        for (const block of row) {
-          const h = block.type === 'creator-header' ? 6 : 8;
-          tablet.push({ i: block.id, x: 0, y: tabletY, w: 10, h });
-          tabletY += h;
-        }
-      else {
-        tablet.push({ i: one.id, x: 0, y: tabletY, w: 5, h: 5 });
-        tablet.push({ i: two.id, x: 5, y: tabletY, w: 5, h: 5 });
-        tabletY += 5;
-      }
-      continue;
-    }
-    const full = FULL_WIDTH.has(one.type);
-    const h = one.type === 'creator-header' ? 6 : full ? 3 : rowsOf(one);
-    desktop.push({ i: one.id, x: full ? 0 : 2, y, w: full ? 10 : 6, h });
-    y += h;
-    const tabletH = one.type === 'featured-link' ? 8 : full ? h : 5;
-    tablet.push({ i: one.id, x: 0, y: tabletY, w: 10, h: tabletH });
-    tabletY += tabletH;
-  }
-  for (const { id } of hidden) {
-    desktop.push({ i: id, x: 0, y: y++, w: 10, h: 1 });
-    tablet.push({ i: id, x: 0, y: tabletY++, w: 10, h: 1 });
-  }
-  return { tablet, desktop };
-}
-
-/**
- * The whole page they made, as copyShowcase takes an example: one page, its
- * sections, look and arrangement. `blocks` and `theme` are the example's,
- * or none and the home page's own colours, read with readDesign.
+ * The whole page they made, as copyShowcase takes one. `check` gives a
+ * section's settings as the editor would save them, or null to leave it out;
+ * `theme` is the design, already read. The arrangement goes only when every
+ * section it was made for is there: without one, the app arranges the page
+ * itself, as it does on a tablet and a phone.
  */
 export function homeDraft(
-  start: HomeStart,
-  base: { blocks: readonly DraftBlock[]; theme: Record<string, unknown> },
-  options: { tips?: boolean } = {}
+  start: Pick<HomeStart, 'blocks' | 'places'>,
+  theme: Record<string, unknown>,
+  check: (type: string, props: Props) => Props | null
 ): SiteSnapshot {
-  const blocks = homeBlocks(start, base.blocks, options);
+  const checked = start.blocks.map(({ type, props }, at) => {
+    const saved = check(type, props);
+    return saved && { id: `home-${at}`, type, props: saved };
+  });
+  const { places } = start;
+  const whole =
+    places.length > 0 && places.every((_, at) => Boolean(checked[at]));
   return {
-    theme: base.theme,
+    theme,
     pages: [
       {
         id: 'home',
@@ -413,8 +191,15 @@ export function homeDraft(
         title: 'Home',
         hidden: false,
         frame: 'beside',
-        blocks,
-        layouts: homeLayouts(blocks),
+        blocks: checked.filter((block) => block !== null),
+        layouts: whole
+          ? {
+              desktop: places.map((place, at) => ({
+                i: `home-${at}`,
+                ...place,
+              })),
+            }
+          : {},
       },
     ],
   };

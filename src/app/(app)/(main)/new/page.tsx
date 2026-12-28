@@ -33,7 +33,7 @@ interface Props {
    * ?showcase=<token>, from a permanent showcase's "Make a page like this"
    * (an exact copy of it), with ?quick=1 to make that copy at once
    * (#1110), and with &made=1 when they made their page on levuche.com's
-   * home page (home-start.ts), with or without a showcase.
+   * home page (home-start.ts).
    */
   searchParams: Promise<{
     handle?: string | string[];

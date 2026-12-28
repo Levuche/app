@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { HOME_START_MAX } from './home-start.ts';
 import {
   KEEP_FOR_MS,
   keepMade,
@@ -41,7 +42,7 @@ test('the same page again was already made; another one was not', () => {
 
 test('nothing odd, too long or a day old is used', () => {
   assert.equal(madeInHash('#made=<script>'), null);
-  assert.equal(madeInHash(`#made=${'a'.repeat(7000)}`), null);
+  assert.equal(madeInHash(`#made=${'a'.repeat(HOME_START_MAX + 1)}`), null);
   assert.equal(madeInHash('#other=1'), null);
   const store = tab();
   keepMade('#made=one', store, 0);
