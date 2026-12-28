@@ -2997,6 +2997,12 @@ export const BUYER_SELLING_WORDS = {
       title: 'This order was refunded',
       body: (amount: string) => `${amount} went back to how you paid.`,
     },
+    /** Paid from a country it isn't sold in, and all given back. */
+    notSoldThere: {
+      title: 'This isn’t sold in your country',
+      body: (creator: string, amount: string) =>
+        `${creator} doesn’t sell this where your card or address is from, so the order didn’t go through. ${amount} went back to how you paid.`,
+    },
     partlyRefunded: {
       title: 'Part of this order was refunded',
       body: (amount: string) => `${amount} went back to how you paid.`,
