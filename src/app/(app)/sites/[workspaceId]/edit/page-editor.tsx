@@ -338,6 +338,7 @@ export function PageEditor({
   initialSelected,
   initialSetting,
   initialTab = 'sections',
+  initialView = 'edit',
   firstLook = false,
   logo,
   designHelp,
@@ -377,6 +378,8 @@ export function PageEditor({
   initialSetting?: string;
   /** The left column to open with: Design for the publish checks' colours. */
   initialTab?: 'sections' | 'design';
+  /** On a phone, which half to open on: the page itself for one just made. */
+  initialView?: 'edit' | 'preview';
   /** A page just made (#18): the Design tab asks for its look first. */
   firstLook?: boolean;
   /** The page's logo (logo-field.tsx), last on the Design tab. */
@@ -607,7 +610,7 @@ export function PageEditor({
   const added = useRef(new Map<string, AddedSection>());
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
-  const [view, setView] = useState<'edit' | 'preview'>('edit');
+  const [view, setView] = useState(initialView);
   /**
    * Which page state the preview shows the page in (C14): every section, as
    * the editor always has, or the page as a visitor with some states on

@@ -8,7 +8,7 @@ import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { isGuest } from '@/lib/guest';
 import { markGuestPage } from '@/lib/guest-cleanup';
 import { ownCopyOf, siteStore, takenHandles } from '@/lib/db';
-import { readDesign } from '@/lib/design';
+import { lookDesign, readDesign } from '@/lib/design';
 import {
   exampleFrom,
   exampleStartFrom,
@@ -18,7 +18,8 @@ import {
   type SiteStart,
 } from '@/lib/example-start';
 import { DEFAULT_PAGE_FRAME } from '@/lib/page-layout';
-import { handleProblem, siteAddress } from '@/lib/handle';
+import { handleFrom, handleProblem, siteAddress } from '@/lib/handle';
+import { homeDraft, readHomeStart, type HomeStart } from '@/lib/home-start';
 import { inspiredLook } from '@/lib/inspired-look';
 import {
   inspiredName,
@@ -26,7 +27,7 @@ import {
   inspiredStartFrom,
   likeFrom,
 } from '@/lib/inspired';
-import { isSellingBlock } from '@/lib/blocks';
+import { isEditorBlock, isSellingBlock, savedProps } from '@/lib/blocks';
 import { pageStore } from '@/lib/page-store';
 import { sitePagesOn } from '@/lib/site-pages';
 import {
@@ -35,6 +36,8 @@ import {
   showcaseHome,
 } from '@/lib/showcase-copy';
 import { quickHandles } from '@/lib/quick-copy';
+import { withoutKey } from '@/lib/section-keys';
+import { sellingBuilt } from '@/lib/selling/switches';
 import { database, fileBucket } from '@/lib/sites';
 import { type StartingLayoutId, startingLayout } from '@/lib/starter';
 
@@ -82,10 +85,32 @@ export async function createSite(
   redirect(`/sites/${made.workspaceId}/edit?tab=design&start=1`);
 }
 
-/** Make a page's work, shared by the form and the quick copy (#1110). */
+/**
+ * The page made on levuche.com's home page: each section as the editor would
+ * save it, only of the kinds this deploy offers, and its look.
+ */
+function madeDraft(home: HomeStart) {
+  const selling = sellingBuilt(process.env);
+  const hidden = withoutKey(process.env);
+  return homeDraft(
+    home,
+    home.look ? lookDesign(home.look) : readDesign(home.theme),
+    (type, props) =>
+      (isEditorBlock(type) && !hidden.includes(type)) ||
+      (selling && isSellingBlock(type))
+        ? savedProps(type, props)
+        : null
+  );
+}
+
+/**
+ * Make a page's work, shared by the form and the quick copy (#1110). `home`
+ * is the page they made on levuche.com's home page (home-start.ts).
+ */
 async function makeSite(
   user: { id: string; isAnonymous?: boolean | null },
-  form: FormData
+  form: FormData,
+  home: HomeStart | null = null
 ): Promise<MadeSite | NewSiteState> {
   const name = String(form.get('name') ?? '').trim();
   const handle = String(form.get('handle') ?? '')
@@ -129,9 +154,8 @@ async function makeSite(
   const showcase = example
     ? null
     : await copyableShowcase(db, form.get('showcase'));
-  const start: SiteStart = showcase
-    ? { blocks: [] }
-    : siteStart(name, example, layout, how);
+  const start: SiteStart =
+    showcase || home ? { blocks: [] } : siteStart(name, example, layout, how);
   // Another creator's live page, read as anyone sees it; never with an example.
   const liked = example || showcase ? undefined : likeFrom(form.get('like'));
   const source = liked ? await inspiredSource(db, liked) : null;
@@ -153,9 +177,12 @@ async function makeSite(
   // A guest's page (#1113): freed if Buildbase removes them while idle,
   // unless they give an email or move it into an account first.
   if (isGuest(user)) await markGuestPage(db, site.id, user.id);
-  if (showcase)
+  const made = home && madeDraft(home);
+  const from = showcase ?? (made && { siteId: site.id, draft: made });
+  if (from)
     await copyShowcase(db, await fileBucket(), store, {
-      source: showcase,
+      source: from,
+      ...(made ? { made } : {}),
       siteId: site.id,
       by: user.id,
       isSelling: isSellingBlock,
@@ -208,6 +235,11 @@ export interface QuickCopyState {
  * that showcase instead of making another. Anything but a permanent
  * showcase goes back to the usual Make a page screen. The browser sends
  * the affiliate code it kept (`ref`, `refAt`), as the form does.
+ *
+ * With `made`, the page is the one they made on levuche.com's home page
+ * (home-start.ts), named as they named it, at the address the home page
+ * showed when they typed a name and it's free. `again` says this browser
+ * already made it, so Your pages opens instead.
  */
 export async function quickCopy(
   _: QuickCopyState,
@@ -217,33 +249,44 @@ export async function quickCopy(
   const token = form.get('showcase');
   const db = await database();
   const showcase = await copyableShowcase(db, token);
-  if (!showcase || typeof token !== 'string') redirect('/new');
-  const existing = await ownCopyOf(db, user.id, showcase.siteId);
-  if (existing) redirect(`/sites/${existing}/edit`);
+  const home = readHomeStart(form.get('made'));
+  const again = form.get('again') === '1';
+  if (!home || again) {
+    const existing =
+      showcase && (await ownCopyOf(db, user.id, showcase.siteId));
+    if (existing) redirect(`/sites/${existing}/edit`);
+    if (!showcase) redirect(again ? '/' : '/new');
+  }
 
-  const home = showcaseHome(showcase.draft);
-  const named = home ? inspiredName(home, showcase.handle) : showcase.handle;
+  const example = showcase && showcaseHome(showcase.draft);
+  const named =
+    home?.name ??
+    (example && showcase
+      ? inspiredName(example, showcase.handle)
+      : (showcase?.handle ?? ''));
+  const base = home ? handleFrom(home.address) : (showcase?.handle ?? '');
   let name = named.replace(/^@/, '').slice(0, 56) || 'My page';
   // Two rounds of a few generated addresses: the database still decides.
   for (let round = 0; round < 2; round++) {
-    const handles = quickHandles(showcase.handle);
+    const handles = quickHandles(base, 5, { exact: home?.named });
     const taken = await takenHandles(db, handles);
     for (const handle of handles.filter((h) => !taken.has(h)).slice(0, 3)) {
       const attempt = new FormData();
       attempt.set('name', name);
       attempt.set('handle', handle);
-      attempt.set('showcase', token);
+      if (showcase) attempt.set('showcase', String(token));
       for (const key of ['ref', 'refAt']) {
         const value = form.get(key);
         if (typeof value === 'string') attempt.set(key, value);
       }
-      const made = await makeSite(user, attempt);
+      const made = await makeSite(user, attempt, home);
       if ('workspaceId' in made) {
-        await siteStore(db, { workspaceId: made.workspaceId }).setCopiedFrom(
-          made.siteId,
-          showcase.siteId,
-          user.id
-        );
+        if (showcase)
+          await siteStore(db, { workspaceId: made.workspaceId }).setCopiedFrom(
+            made.siteId,
+            showcase.siteId,
+            user.id
+          );
         // `made=1`: the editor counts the new page (site_created).
         redirect(`/sites/${made.workspaceId}/edit?made=1`);
       }
