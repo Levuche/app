@@ -1237,7 +1237,8 @@ test('a page made on levuche.com’s home page is still there after signing in, 
   // The address the home page showed, as nobody has it.
   expect(site.handle).toBe(`anas-class-${ending}`);
   expect(JSON.parse(site.theme).colors.bg.toLowerCase()).toBe('#dce7ff');
-  // They see it, with their words.
+  // They see it, with their words: on a phone too, where the editor shows
+  // the page or its sections, not both.
   await expect(page.getByText('My worksheets').first()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('kept-page.png') });
   // It never went to a server in an address.

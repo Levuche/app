@@ -1676,7 +1676,8 @@ screen at `/staff/showcases`.
   `#`, so it reaches no server, log or ad tag in an address. The screen moves
   it into the tab's storage as it opens (`src/lib/home-start-keep.ts`, a
   day), so it is still there after signing in or starting as a guest, and the
-  quick copy sends it with its form. It is the editor's own sections with
+  quick copy sends it with its form. On a phone the editor then opens on
+  the page itself (`initialView`), not on its list of sections. It is the editor's own sections with
   their settings, a design and a computer arrangement, so a new layout or
   kind of page on levuche.com needs nothing here. `src/lib/home-start.ts`
   drops every address but Levuche's own pictures (`levuche.com/home/pages/`)
