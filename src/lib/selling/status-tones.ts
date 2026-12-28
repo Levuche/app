@@ -46,6 +46,16 @@ const REQUEST: Record<string, ChipTone> = {
 export const requestTone = (group: string): ChipTone =>
   REQUEST[group] ?? 'plain';
 
+const MEMBER: Record<string, ChipTone> = {
+  active: 'ok',
+  trial: 'info',
+  'payment-failed': 'fix',
+  ending: 'draft',
+};
+
+/** A member, by how they stand (#386). */
+export const memberTone = (group: string): ChipTone => MEMBER[group] ?? 'plain';
+
 export const orderTone = (standing: string): ChipTone =>
   ORDER[standing] ?? 'plain';
 

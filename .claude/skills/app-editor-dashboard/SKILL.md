@@ -1939,6 +1939,10 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   private tip message (`tip_messages`, `tipMessageStore`) in the order
   sheet (`data-order-message`) only while the order is `paid`
   (`tipMessagesShown`); refunded and disputed orders hide it.
+  Selling > Members (#386, `members/page.tsx`) lists Buildbase's
+  subscriptions (`readAllMembers`, `memberRow`), with the tier's name from
+  the page's own presses. Buildbase's `SellerSubscriptions` can't end one,
+  so the table is ours; End calls `SalesApi.cancelSubscription`.
   Selling > Requests (#395, `requests/page.tsx`, `requests/[orderId]`) lists
   custom work (`requestOf`: Buildbase's sale joined with `service_orders`)
   in six groups. One request is a page of its own, not a sheet, with the

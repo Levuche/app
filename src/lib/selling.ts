@@ -538,6 +538,49 @@ export async function readAllSales({
   return { orders, more: true };
 }
 
+/**
+ * Every subscription the workspace sells, newest first (#386), for Selling >
+ * Members: up to `max`, 100 a page, and whether there were more. Read as the
+ * creator's session, as readAllSales is. Nothing is kept.
+ */
+export async function readAllMembers({
+  serverUrl,
+  sessionId,
+  workspaceId,
+  max,
+  fetchFn = fetch,
+}: {
+  serverUrl: string;
+  sessionId: string | null | undefined;
+  workspaceId: string;
+  max: number;
+  fetchFn?: typeof fetch;
+}): Promise<{ members: unknown[]; more: boolean }> {
+  if (!sessionId) throw new SellingUnreadable('the members', 'no session');
+  const members: unknown[] = [];
+  for (let page = 1; members.length < max; page++) {
+    const query = new URLSearchParams({ limit: '100', page: String(page) });
+    const answer = await fetchFn(
+      `${serverUrl.replace(/\/+$/, '')}/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/sales/subscriptions?${query}`,
+      {
+        headers: { 'x-session-id': sessionId, accept: 'application/json' },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }
+    );
+    if (!answer.ok) throw new SellingUnreadable('the members', answer.status);
+    const body = (await answer.json()) as {
+      docs?: unknown;
+      hasNextPage?: unknown;
+    };
+    if (!Array.isArray(body.docs))
+      throw new SellingUnreadable('the members', 'shape');
+    members.push(...body.docs);
+    if (body.hasNextPage !== true || !body.docs.length)
+      return { members, more: false };
+  }
+  return { members, more: true };
+}
+
 /** The sources for a dashboard page or an agent tool, by its session. */
 export function sellingSources(
   config: {
