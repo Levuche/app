@@ -34,6 +34,7 @@ import {
   showcaseCandidates,
 } from './showcase-store.ts';
 import { pageStore } from './page-store.ts';
+import { homeDraft } from './home-start.ts';
 import { copyableShowcase, copyShowcase } from './showcase-copy.ts';
 import { keepPicture, type FileBucket } from './files.ts';
 import {
@@ -582,6 +583,47 @@ test('a page made like a permanent showcase is an exact copy, with its own pictu
   assert.deepEqual(
     (layouts.desktop as { i: string }[]).map((one) => one.i),
     [blocks[1].id]
+  );
+});
+
+test('a page made on the home page is filled in as they made it', async () => {
+  const mine = siteStore(db, { workspaceId: 'ws-homepage' });
+  const site = await mine.create('homepage-made');
+  assert.ok(site);
+  const made = homeDraft(
+    {
+      blocks: [
+        { type: 'faq-list', props: { items: [] } },
+        { type: 'form-section', props: {} },
+        { type: 'tip-jar', props: { title: 'Leave a tip' } },
+      ],
+      places: [
+        { x: 0, y: 0, w: 4, h: 5 },
+        { x: 4, y: 0, w: 6, h: 5 },
+        { x: 0, y: 5, w: 10, h: 5 },
+      ],
+    },
+    { look: 'paper' },
+    (_, props) => props
+  );
+  await copyShowcase(db, memoryBucket(), mine, {
+    source: { siteId: site.id, draft: made },
+    made,
+    siteId: site.id,
+    by: 'u1',
+    isSelling: () => true,
+  });
+  const home = (await mine.pages(site.id)).find((one) => one.isHome)!;
+  const blocks = await mine.blocks(home.id);
+  // Nothing is left out, as it is of an example's share link.
+  assert.deepEqual(
+    blocks.map((one) => one.type),
+    ['faq-list', 'form-section', 'tip-jar']
+  );
+  const layouts = await mine.layouts(home.id);
+  assert.deepEqual(
+    (layouts.desktop as { i: string; w: number }[]).map(({ i, w }) => [i, w]),
+    blocks.map((one, at) => [one.id, [4, 6, 10][at]])
   );
 });
 

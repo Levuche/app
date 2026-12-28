@@ -6,7 +6,8 @@
 // another tier. Nothing from the browser is trusted but the order's id: it
 // is looked for among the orders Buildbase has for the signed-in email and
 // this page's workspace, and the subscription is read from that order. A
-// buyer's cancel is always at the end of the period they paid for.
+// buyer's cancel is at the end of the period they paid for, or at once while a
+// payment is refused.
 //
 // When Buildbase can't be read, the page says to try again, never that
 // someone isn't a member.
@@ -209,6 +210,7 @@ export async function membersArea({
 /** What a press did, said on the membership's page after it. */
 export const DONE = [
   'cancelled',
+  'over',
   'kept',
   'moved',
   'moves',
@@ -335,7 +337,11 @@ export async function membershipPage({
     case 'cancel':
       return member.status === 'ending' || member.status === 'ended'
         ? { kind: 'go', location: here }
-        : change('cancel', { mode: 'at_period_end' }, 'cancelled');
+        : // Nothing is paid for while a payment is refused, and waiting
+          // for the end of the period would let the card be tried again.
+          member.status === 'payment-failed'
+          ? change('cancel', { mode: 'now' }, 'over')
+          : change('cancel', { mode: 'at_period_end' }, 'cancelled');
     case 'keep':
       return member.status === 'ending'
         ? change('resume', {}, 'kept')

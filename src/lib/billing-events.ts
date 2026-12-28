@@ -24,7 +24,8 @@
 // to the same endpoint: once the signature and body are checked here, they
 // go to ./selling-events.ts and its own log, `selling_events`.
 // affiliate.joined comes here too, for the email to a page's owner when a
-// fan waits for their yes (./selling/fan-waiting.ts); it isn't logged.
+// fan waits for their yes (./selling/fan-waiting.ts); it isn't logged. So
+// do a membership's events (./selling/member-notices.ts).
 import {
   type IAddOn,
   verifyStandardWebhook,
@@ -47,6 +48,7 @@ import {
   type FanWaiting,
   fanWaitingFrom,
 } from './selling/fan-waiting.ts';
+import { isMemberEvent } from './selling/member-notices.ts';
 import {
   isSellingEvent,
   readSellingEvent,
@@ -160,6 +162,13 @@ export interface WebhookInput {
     orderId: string;
     at: string | null;
   }) => Promise<unknown>;
+  /**
+   * Called with the whole body for each event of a membership, and for an
+   * order's refund or dispute, repeats included: the member's email goes,
+   * or they stop paying (#385, ./selling/member-notices.ts, which does each
+   * once). Best-effort: the daily job does what didn't go through.
+   */
+  onMemberEvent?: (parsed: unknown) => Promise<unknown>;
   /**
    * Called for each affiliate.joined whose fan waits for a page's owner to
    * say yes (app#1022, ./selling/fan-waiting.ts), repeats included: its
@@ -525,6 +534,14 @@ const answer = (status: number, body: Record<string, unknown>) => ({
   body,
 });
 
+async function toldMember(input: WebhookInput, parsed: unknown) {
+  try {
+    await input.onMemberEvent?.(parsed);
+  } catch {
+    console.error('member-event-failed', 'hook');
+  }
+}
+
 /**
  * One delivery, start to end. The secret is checked first (none set: 503
  * and nothing read), then the signature over the raw body (401), then the
@@ -564,7 +581,17 @@ export async function handleBuildbaseWebhook(
       } catch {
         console.error('service-paid-failed', 'hook');
       }
+    if (
+      taken.status === 200 &&
+      (event.name === 'order.refunded' || event.name === 'order.disputed')
+    )
+      await toldMember(input, parsed);
     return taken;
+  }
+  // What a member pays changed (#385): its own row and replay check.
+  if (isMemberEvent(event.name)) {
+    await toldMember(input, parsed);
+    return answer(200, { received: true });
   }
   // Someone joined an affiliate program: nothing of theirs is kept or logged.
   if (event.name === FAN_JOINED) {

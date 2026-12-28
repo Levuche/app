@@ -9,6 +9,7 @@ import {
 import { buildbase } from '@/lib/buildbase-config';
 import { purgeDeletedSites } from '@/lib/delete-site';
 import { tellFanWaiting } from '@/lib/selling/fan-waiting';
+import { takeMemberEvent } from '@/lib/selling/member-notices';
 import { serviceMail } from '@/lib/selling/service-mail-settings';
 import { servicePaid } from '@/lib/selling/service-paid';
 import { appUrl } from '@/lib/site';
@@ -96,6 +97,8 @@ export async function POST(request: Request) {
       after(() =>
         servicePaid(env, serviceMail(), orderId, new Date(at ?? Date.now()))
       ),
+    onMemberEvent: async (parsed) =>
+      after(() => takeMemberEvent(env, serviceMail(), parsed)),
     onFanWaiting: async (waiting) =>
       after(() =>
         tellFanWaiting(db, waiting, { config: emailConfig(), appUrl })

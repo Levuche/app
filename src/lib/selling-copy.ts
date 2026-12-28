@@ -3009,6 +3009,7 @@ export const MEMBER_WORDS = {
   /** Said once, after a press. */
   done: {
     cancelled: 'Your membership won’t renew. You keep it until it ends.',
+    over: 'Your membership has ended, and your card won’t be charged for it again.',
     kept: 'Your membership renews again as before.',
     moved: 'You’re on your new tier.',
     moves: 'Your new tier starts when this period ends.',
@@ -3017,6 +3018,63 @@ export const MEMBER_WORDS = {
     unsure:
       'We didn’t get an answer in time. Check below how your membership stands before you try again.',
   },
+} as const;
+
+/**
+ * Emails to a member about what they pay (#385), sent for the creator.
+ * Buildbase sends the receipt of the first payment and everything about a
+ * payment that failed; these are the rest. Plain text. Not on a board. The
+ * days before a charge and these words wait for a lawyer's look
+ * (docs/SELLING.md).
+ */
+export const MEMBER_EMAIL_WORDS = {
+  /** When Buildbase gives no name for the page. */
+  someone: 'the page you joined',
+  each: (price: Money, yearly: boolean) =>
+    `${price} a ${yearly ? 'year' : 'month'}, plus any tax`,
+  trial: {
+    subject: (seller: string) => `Your free trial with ${seller} has started`,
+    body: (title: string, day: string, price: string) =>
+      `Your free trial of ${title} has started. It’s free until ${day}. After that your card is charged ${price}, until you cancel. Cancel before ${day} and you pay nothing.`,
+  },
+  'trial-ends': {
+    subject: (seller: string) => `Your free trial with ${seller} ends soon`,
+    body: (title: string, day: string, price: string) =>
+      `Your free trial of ${title} ends on ${day}. After that your card is charged ${price}, until you cancel. Cancel before ${day} and you pay nothing.`,
+  },
+  renewed: {
+    subject: (seller: string) => `Your membership with ${seller} renewed`,
+    body: (title: string, day: string) =>
+      `Your membership renewed: ${title}. It’s paid until ${day}.`,
+  },
+  'year-ends': {
+    subject: (seller: string) => `Your year with ${seller} renews soon`,
+    body: (title: string, day: string, price: string) =>
+      `Your yearly membership renews on ${day}: ${title}. Your card is charged that day: ${price}. Cancel before then and you won’t be charged.`,
+  },
+  cancelled: {
+    subject: (seller: string) => `Your membership with ${seller} won’t renew`,
+    body: (title: string, day: string) =>
+      `Your membership won’t renew: ${title}. It ends on ${day}, and you won’t be charged again.`,
+  },
+  kept: {
+    subject: (seller: string) => `Your membership with ${seller} goes on`,
+    body: (title: string, day: string, price: string) =>
+      `Your membership goes on: ${title}. The next payment is on ${day}, at ${price}.`,
+  },
+  ended: {
+    subject: (seller: string) => `Your membership with ${seller} has ended`,
+    body: (title: string) =>
+      `Your membership has ended: ${title}. You won’t be charged again.`,
+  },
+  moved: {
+    subject: (seller: string) => `Your membership with ${seller} changed`,
+    body: (title: string, price: string, day: string) =>
+      `You’re now on ${title}, for ${price}. The next payment is on ${day}.`,
+  },
+  manage: 'See, change or cancel your membership, signed in with this email:',
+  look: 'See what you’ve bought, signed in with this email:',
+  soldBy: (seller: string) => `Sold by ${seller}. Sent by Levuche for them.`,
 } as const;
 
 /**

@@ -135,6 +135,9 @@ the reminders of unpaid checkouts. `0105_cancellations.sql` is for
 `cancellations`, what creators cancelled within 14 days of paying Levuche
 ([SITES.md](SITES.md#cancelling-within-14-days)): Buildbase ids only, and
 kept when the page is removed for good, as a payment's record.
+`0107_memberships.sql` adds what a Membership's sale card showed, and
+`0108_member_notices.sql` is for `member_notices`, what a membership's
+events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385)).
 `0073_lookup_indexes.sql` adds no data, only indexes for reads that went
 through a whole table to find one page's rows: a policy's versions, the
 addresses a page holds and its reports:
@@ -175,7 +178,7 @@ addresses a page holds and its reports:
 | `agent_requests`         | creator, agent and request key: something an agent asked to do beyond the draft, its summary, status and outcome, who it waits on and who decided (0043) (30 days)                                                                                                                                                                       |
 | `agent_settings`         | creator and group (live, manage, delete, team): "ask" or "allow"; no row means ask, buying always asks                                                                                                                                                                                                                                   |
 | `consents`               | agreement a creator accepted for a page (the Seller terms): version, hash of the text shown, the fee rule shown and its hash, when, country, the agent's request it came from (0043); insert-only                                                                                                                                        |
-| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080), or a membership's tiers (0106); insert-only      |
+| `sale_confirmations`     | Put on sale press on a section: the card shown (item, variant, price, amount, currency, type, a shipped product's every price as `choices`), fee rule hash, the agent's request it came from (0043), and a service's packages, deposit, delivery time and questions as one text (0080), or a membership's tiers (0107); insert-only      |
 | `site_sellers`           | Buildbase seller: the site it sells or sold on, from when and until when (0094); never deleted                                                                                                                                                                                                                                           |
 | `version_sales`          | pin: which Put on sale presses a page version carries                                                                                                                                                                                                                                                                                    |
 | `buyer_consents`         | buyer's consent on /buy (the digital-content waiver; `seller-news`, a yes to the seller's emails, #279; `card-on-file`, a yes to the card being charged the rest of a deposit, #348; `start-now`, a UK buyer's to work starting at once): order, section, wording version; once per order; no buyer details                              |
@@ -184,6 +187,7 @@ addresses a page holds and its reports:
 | `buyer_emails`           | email a creator wrote to buyers (#279): subject, message, seller's name, who it was for (`audience`), where it stands, when it may start                                                                                                                                                                                                 |
 | `buyer_email_recipients` | copy of one: the order, or the sign-up (`person`), that said yes and when, where it stands, tries, and a one-way hash of page and address once sent; its id is the stop link's code; no address or name                                                                                                                                  |
 | `buyer_email_stops`      | buyer who asked a page to stop, by that hash, and when                                                                                                                                                                                                                                                                                   |
+| `member_notices`         | email about a membership, or end to ask Buildbase for (#385): its event or day, the kind, Buildbase's subscription, when, tries and when it was done; no address                                                                                                                                                                         |
 | `checkout_reminders`     | unpaid checkout whose buyer asked for one reminder (#279): the order, when they asked, where it stands, tries, and the same hash once sent; its id is the stop link's code; no address                                                                                                                                                   |
 | `ops_flags`              | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                                                                                                                                                    |
 | `selling_switches`       | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                                                                                                                                                             |
@@ -308,7 +312,9 @@ may read them, and no agent tool does. Purging a deleted site deletes them
 and the delivered files. The daily job deletes answers 180 days after
 delivery or a refund, and the whole row of a checkout nobody paid after 2
 days. `service_mails` (0083) says which email went for which order, and
-nothing else.
+nothing else. `member_notices` (0108) says which email about a membership
+went, or which end is still to be asked for: ids, one word and times. The
+daily job deletes a row after 90 days.
 
 `buyer_emails`, `buyer_email_recipients` and `buyer_email_stops` (0065) hold
 no buyer's address or name: a copy names an order, and the address is read
@@ -341,7 +347,7 @@ Form entries get their own table in a later migration.
 
 The tables that grow with orders (`SELLING_TABLES` in
 `src/lib/selling/db.ts`: `order_origins`, `buyer_consents`, `selling_events`,
-`tip_messages`, `service_orders`, `order_answers`, `service_mails` and the `buyer_email*`
+`tip_messages`, `service_orders`, `order_answers`, `service_mails`, `member_notices` and the `buyer_email*`
 ones and `checkout_reminders` today) may get a database of their own when this one grows large. So
 that the move is small, the two groups are kept apart from now on:
 

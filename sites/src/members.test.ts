@@ -491,6 +491,17 @@ test('a member cancels, and keeps it after all', async () => {
   assert.equal(sub.cancelAtPeriodEnd, false);
 });
 
+test('someone whose card is refused leaves at once, with nothing more to pay', async () => {
+  const { workspaceId, press } = await live('mem-refused');
+  const { id } = hold(workspaceId, { sub: { status: 'past_due' } });
+  const done = await press({ do: 'cancel', order: id });
+  assert.equal(
+    done.headers.get('Location'),
+    `/account/membership?order=${id}&done=over`
+  );
+  assert.deepEqual(changes, [{ path: 'cancel', body: { mode: 'now' } }]);
+});
+
 test('a move shows what it costs first, and charges no more than that', async () => {
   const { workspaceId, membership, press } = await live('mem-move');
   const { id, sub } = hold(workspaceId);

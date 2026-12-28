@@ -14,6 +14,7 @@ const COUNTED = [
   'service_orders',
   'order_answers',
   'service_mails',
+  'member_notices',
   'buyer_emails',
   'buyer_email_recipients',
   'buyer_email_stops',

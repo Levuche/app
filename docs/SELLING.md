@@ -31,6 +31,7 @@ events as before.
 | `payout.failed`         | Kept as `failed`: Home shows "Stripe couldn't pay you out" until a later payout is paid.                                                                               |
 | `payout.paid`           | Kept as `paid`: clears an earlier failed payout's notice.                                                                                                              |
 | `seller.status_changed` | Kept with the new status, for the page whose seller id is kept in `sites.seller_ref`. Nothing else yet (see "Seller changes").                                         |
+| `item_subscription.*`   | One email to the member for each (see "Memberships: emails and ends"). Not kept in `selling_events`.                                                                   |
 | `affiliate.joined`      | Not kept or logged. When the fan waits for the owner of a page’s own program, the owner and admins get one email (`tellFanWaiting`, `src/lib/selling/fan-waiting.ts`). |
 
 Each event is one row of `selling_events` (migration
@@ -156,7 +157,9 @@ Buildbase console; agents never change webhooks.
    endpoint `https://app-dev.levuche.com/api/webhooks/buildbase` and add
    `order.paid`, `order.refunded`, `order.disputed`, `order.fulfilled`,
    `payout.failed`, `payout.paid` and `seller.status_changed` to the events
-   it already takes, and `affiliate.joined` where `OWNER_AFFILIATES` is on.
+   it already takes, `affiliate.joined` where `OWNER_AFFILIATES` is on, and
+   for memberships `item_subscription.created`, `.renewed`,
+   `.canceled`, `.resumed`, `.ended` and `.changed`.
    The signing secret stays the same.
 2. Check it on app-dev with test keys: buy with the card ending 4242 and
    see `Buildbase selling event` with `order.paid` and `recorded` in the
@@ -364,3 +367,41 @@ or a refund, and empties order tokens 30 days after delivery or a week
 after a refund. It reads each
 order from Buildbase again first, so a request refunded elsewhere gets no
 reminder. Its log line, "Service orders", has counts only.
+
+## Memberships: emails and ends (#385)
+
+Buildbase charges a member, tries a refused card again, emails about a
+payment that failed (with `itemSubscriptionDunningEmails` on) and sends the
+receipt of the first payment. The rest is `src/lib/selling/member-notices.ts`,
+from the webhook's `onMemberEvent` and the sites Worker's daily job.
+
+| When                                                      | What happens                                                                                                                                                                                                               |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A free trial starts                                       | Email: free until when, then how much                                                                                                                                                                                      |
+| 3 days before a trial is charged                          | Email (7 days for a trial longer than 14)                                                                                                                                                                                  |
+| 21 days before a yearly membership renews                 | Email: the day and the price                                                                                                                                                                                               |
+| A renewal is paid                                         | Email. After a refused card too, once it went through                                                                                                                                                                      |
+| Cancelled, kept, moved to another tier, ended             | Email. None for an end Buildbase already told them about                                                                                                                                                                   |
+| The latest payment is given back in full                  | The membership ends at once: Buildbase stops the access, but would go on charging. While the refund is still on its way, only the next payment is stopped. A part, an older payment or the price of a move changes nothing |
+| A dispute opens, or is lost                               | It ends with the period, or at once                                                                                                                                                                                        |
+| The page isn't live for 7 days, or was deleted 7 days ago | Its members' memberships end when the period they paid for does                                                                                                                                                            |
+| Any of these while a payment is refused                   | It ends at once: waiting would let the card be tried again                                                                                                                                                                 |
+
+- Each is one row of `member_notices` (0108), written first: an event sent
+  again does nothing. The membership is read again before anything is done,
+  so an event that comes late or out of order says nothing untrue. What
+  doesn't go through stays undone for the daily job (an email up to 8 times
+  and 5 days, money that went back until it's settled). The webhook answers
+  200 either way.
+- An address that unsubscribed from Levuche's emails gets none of these:
+  Buildbase refuses them (`refused` in the daily job's line). It needs a way
+  to send a payment notice through the API before memberships go live.
+- Prices are the membership's own, "plus any tax". A discount that goes on
+  isn't in them.
+- The member's address comes from Buildbase's answer. It
+  is never kept or logged.
+- The emails are from "{creator} via Levuche", replies go to the page's
+  contact email, and each links to `/account` on the page.
+- **Before this is on for the live site:** a lawyer looks at the days before
+  a charge and at `MEMBER_EMAIL_WORDS`, and the owner adds the events to
+  the production webhook.
