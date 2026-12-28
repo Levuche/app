@@ -623,6 +623,66 @@ export const shippingRate: Schema = {
   },
 };
 
+/**
+ * workspaces.calendarSync.list, 200: the seller's calendar and meeting
+ * links (SellerCalendarSyncView, @buildbase/sdk 1.25). The OpenAPI answer
+ * is "not described yet"; the SDK's types describe it.
+ */
+export const calendarSync: Schema = {
+  type: 'object',
+  required: ['available', 'connections', 'meeting'],
+  properties: {
+    available: {
+      type: 'object',
+      required: ['google', 'microsoft', 'zoom'],
+      properties: {
+        google: { type: 'boolean' },
+        microsoft: { type: 'boolean' },
+        zoom: { type: 'boolean' },
+      },
+    },
+    connections: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: [
+          'provider',
+          'status',
+          'accountEmail',
+          'readBusy',
+          'writeEvents',
+          'connectedAt',
+          'lastSyncAt',
+          'lastError',
+          'lastErrorAt',
+        ],
+        properties: {
+          provider: { type: 'string', enum: ['google', 'microsoft', 'zoom'] },
+          status: { type: 'string', enum: ['pending', 'active', 'error'] },
+          accountEmail: stringOrNull,
+          readBusy: { type: 'boolean' },
+          writeEvents: { type: 'boolean' },
+          connectedAt: stringOrNull,
+          lastSyncAt: stringOrNull,
+          lastError: stringOrNull,
+          lastErrorAt: stringOrNull,
+        },
+      },
+    },
+    meeting: {
+      type: 'object',
+      required: ['provider', 'linkUrl'],
+      properties: {
+        provider: {
+          type: 'string',
+          enum: ['none', 'google_meet', 'microsoft_teams', 'zoom', 'link'],
+        },
+        linkUrl: stringOrNull,
+      },
+    },
+  },
+};
+
 /** workspaces.shippingRates.list, 200: the workspace's own rates. */
 export const shippingRates: Schema = {
   type: 'object',
@@ -1068,6 +1128,18 @@ export const OPERATIONS = {
       200: sellerItem,
       400: validationRefusal,
       404: commerceRefusal('ITEM_NOT_FOUND'),
+    },
+  },
+  // The creator's calendar and meeting links for calls (#265).
+  'workspaces.calendarSync.list': {
+    path: 'GET /api/v1/public/workspaces/{workspaceId}/calendar-sync',
+    answers: { 200: calendarSync },
+  },
+  'workspaces.calendarSync.meeting.update': {
+    path: 'PUT /api/v1/public/workspaces/{workspaceId}/calendar-sync/meeting',
+    answers: {
+      200: calendarSync,
+      422: commerceRefusal('CALENDAR_SYNC_REFUSED'),
     },
   },
   'workspaces.shippingRates.list': {

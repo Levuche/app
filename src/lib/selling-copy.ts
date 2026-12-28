@@ -281,7 +281,7 @@ const NEEDS_A_FIX: Readonly<Record<SellingGateCode, FixLine>> = {
   },
   'call-place': {
     line: (section) =>
-      `${section}: buyers can’t tell where the call is yet. Add a meeting link, or a message with the place, to its product.`,
+      `${section}: buyers can’t tell where the call is yet. Add a meeting link, or a message with the place, to its product. Or set one link for every call in Bookings.`,
     fix: () => 'Open your products',
   },
   'free-countries': {
@@ -880,6 +880,81 @@ export const CREATOR_SELLING_WORDS = {
       count === 1
         ? 'One booking took a time that was already full. Move it or cancel it: the buyer is told by email.'
         : `${count} bookings took a time that was already full. Move or cancel them: each buyer is told by email.`,
+    /** The calendar and links of every call (#265). */
+    setup: {
+      title: 'Your calendar',
+      lead: 'Connect the calendar you use, so nobody books a call while you’re busy.',
+      names: {
+        google: 'Google Calendar',
+        microsoft: 'Outlook calendar',
+        zoom: 'Zoom',
+      },
+      connect: (name: string) => `Connect ${name}`,
+      connected: (name: string, as: string | null) =>
+        as ? `${name} is connected as ${as}.` : `${name} is connected.`,
+      broken: (name: string) =>
+        `${name} stopped working. Until you connect it again, buyers can book while you’re busy.`,
+      brokenZoom:
+        'Zoom stopped working. Connect it again, so your calls get their links.',
+      again: 'Connect again',
+      busy: 'Hide times when I’m busy',
+      busyHint: 'Buyers never see what’s in your calendar.',
+      write: 'Add booked calls to this calendar',
+      disconnect: (name: string) => `Disconnect ${name}`,
+      disconnectTitle: (name: string) => `Disconnect ${name}?`,
+      disconnectLine:
+        'Buyers will see times when you’re busy. Calls already in your calendar stay there.',
+      disconnectZoom:
+        'New calls won’t get a Zoom link. Calls already booked keep theirs.',
+      /** Back from the calendar's own page. */
+      answer: {
+        connected: 'Connected.',
+        denied: 'Nothing was connected. You can try again when you like.',
+        failed: 'That didn’t work, so nothing was connected. Try again.',
+      },
+      cantLoad: 'Can’t show your calendar and meeting links right now.',
+      retry: 'Try again',
+      meeting: {
+        title: 'Links for your calls',
+        lead: 'Buyers get the link on their order page once they’ve booked.',
+        choices: {
+          none: {
+            label: 'Each call has its own link or place',
+            hint: 'You add it to the call, under Products.',
+            first: undefined,
+          },
+          link: {
+            label: 'The same link for every call',
+            hint: 'Take the link off each call, or buyers see both.',
+            first: undefined,
+          },
+          google_meet: {
+            label: 'A new Google Meet link for each call',
+            hint: undefined,
+            first: 'Connect Google Calendar first.',
+          },
+          microsoft_teams: {
+            label: 'A new Teams link for each call',
+            hint: 'Needs a work or school account.',
+            first: 'Connect your Outlook calendar first.',
+          },
+          zoom: {
+            label: 'A new Zoom link for each call',
+            hint: undefined,
+            first: 'Connect Zoom first.',
+          },
+        },
+        link: 'Meeting link',
+        backup: 'Backup link',
+        backupHint: 'Buyers get this one if a new link can’t be made.',
+        missing: 'Add the link buyers join with.',
+        wrong: 'Paste the whole link. It starts with https://.',
+        save: 'Save',
+        saved: 'Saved.',
+        stopped:
+          'New calls get no link right now. Connect the account again, or choose another way.',
+      },
+    },
     feed: {
       title: 'Add your bookings to your calendar',
       lead: 'Your calendar app can read your bookings from a private address: the time, the call’s name and the buyer’s first name. In the app, choose to add a calendar by its address or URL and paste it. Most apps look for changes every few hours.',

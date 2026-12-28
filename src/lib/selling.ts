@@ -19,7 +19,8 @@ import { cleanSellRef, isSafeHref, type ItemSell, sellKind } from '@levuche/ui';
 import { legalLinks, type WrittenPolicy } from './legal.ts';
 import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
-import { callOf, slotsOf } from './selling/calls.ts';
+import { givesLink, readCallSetup } from './selling/call-links.ts';
+import { CALL_TYPE, callOf, slotsOf } from './selling/calls.ts';
 import { readLivePrice } from './selling/price-terms.ts';
 import { readService, SERVICE_TYPE } from './selling/services.ts';
 import {
@@ -104,6 +105,12 @@ export interface SellingSources {
    * Asked only for a page selling something shipped.
    */
   shipping(workspaceId: string): Promise<Shipping | null>;
+  /**
+   * Whether every booked call gets a meeting link from the creator's own
+   * setting in Bookings (#265, workspaces.calendarSync). Asked only for a
+   * page selling a call that has no link or place of its own.
+   */
+  callLinks(workspaceId: string): Promise<boolean>;
   /**
    * Levuche's fee rule now (`selling.feeRule` on the same answer as the
    * seller), null when it takes no fee (#198).
@@ -286,7 +293,13 @@ export function buildbaseSelling({
   fetchFn?: typeof fetch;
 }): Pick<
   SellingSources,
-  'seller' | 'item' | 'items' | 'feeRule' | 'contents' | 'shipping'
+  | 'seller'
+  | 'item'
+  | 'items'
+  | 'feeRule'
+  | 'contents'
+  | 'shipping'
+  | 'callLinks'
 > {
   const base = serverUrl.replace(/\/+$/, '');
   const get = (path: string) => {
@@ -346,6 +359,16 @@ export function buildbaseSelling({
       const list = readRates(await rates.json());
       if (!list) throw new SellingUnreadable('the shipping rates', 'shape');
       return reach ? { ...reach, rates: list } : null;
+    },
+    async callLinks(workspaceId) {
+      const answer = await get(
+        `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/calendar-sync`
+      );
+      if (!answer.ok)
+        throw new SellingUnreadable('the meeting links', answer.status);
+      const setup = readCallSetup(await answer.json());
+      if (!setup) throw new SellingUnreadable('the meeting links', 'shape');
+      return givesLink(setup);
     },
     async contents(workspaceId, itemId) {
       const at = `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}`;
@@ -715,6 +738,15 @@ async function readContext(
     ),
     ships ? sources.shipping(workspaceId) : undefined,
   ]);
+  // A call with no link or place of its own can still get one from the
+  // creator's setting for all calls (#265), asked only when it matters.
+  const placeless = (item: LiveItem | null, at: number) =>
+    item?.typeKey === CALL_TYPE &&
+    contents[at] &&
+    item.variants.some((variant) => contents[at]?.[variant.id] !== true);
+  const linked = items.some(placeless)
+    ? await sources.callLinks(workspaceId)
+    : false;
   const withContents = items.map((item, at) => {
     const given = contents[at];
     if (!item || !given) return item;
@@ -722,7 +754,8 @@ async function readContext(
       ...item,
       variants: item.variants.map((variant) => ({
         ...variant,
-        ready: given[variant.id] === true,
+        ready:
+          given[variant.id] === true || (linked && item.typeKey === CALL_TYPE),
       })),
     };
   });

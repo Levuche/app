@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
   expect,
+  type Locator,
   type Page,
   test,
 } from '@playwright/test';
@@ -380,4 +381,104 @@ test('the creator sees a booking and gives their calendar a private address', as
   await feed.getByRole('button', { name: 'Turn it off' }).click();
   await expect(feed).toHaveAttribute('data-booking-feed', 'off');
   expect((await fetch(`${APP}${second}`)).status).toBe(410);
+});
+
+// The creator's calendar and meeting links (#265): what can't be connected
+// isn't offered; one link for every call is checked before it's saved; a
+// connected calendar can be turned down, breaks out loud and comes off.
+test('a creator sets one link for every call and connects a calendar', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await signInAs(page, newCreator());
+  const { id } = await livePage(page, request, 'Links for calls');
+  await request.post(`${MOCK}/e2e/seller`, {
+    data: { workspaceId: id, state: 'ready' },
+  });
+  const sync = (data: Record<string, unknown>) =>
+    request.post(`${MOCK}/e2e/calendar-sync`, {
+      data: { workspaceId: id, ...data },
+    });
+  const address = `${APP}/sites/${id}/selling/bookings`;
+  await page.goto(address);
+  const meeting = page.locator('[data-call-meeting]');
+  await expect(meeting).toHaveAttribute('data-call-meeting', 'none');
+  // Nothing is set up to connect, so nothing offers it.
+  await expect(page.locator('[data-call-calendar]')).toHaveCount(0);
+  await expect(meeting.getByRole('radio')).toHaveCount(2);
+
+  // The radios and switches are drawn: a press lands on their label.
+  const press = (card: Locator, words: string) =>
+    card.locator('label', { hasText: words }).click();
+  await press(meeting, 'The same link for every call');
+  const link = meeting.getByLabel('Meeting link', { exact: true });
+  const save = meeting.getByRole('button', { name: 'Save', exact: true });
+  await save.click();
+  await expect(link).toHaveAttribute('aria-invalid', 'true');
+  await expect(meeting).toContainText('Add the link buyers join with.');
+  await link.fill('meet.example.com/room');
+  await save.click();
+  await expect(meeting).toContainText('It starts with https://.');
+  await link.fill('https://meet.example.com/room');
+  await save.click();
+  await expect(meeting).toHaveAttribute('data-call-meeting', 'link');
+  await expect(
+    meeting.getByRole('status').filter({ hasText: 'Saved.' })
+  ).toBeVisible();
+  await page.reload();
+  await expect(link).toHaveValue('https://meet.example.com/room');
+
+  await sync({ available: { google: true, zoom: true } });
+  await page.reload();
+  const calendar = page.locator('[data-call-calendar]');
+  // A new Meet link needs the calendar first, and says so.
+  const meet = meeting.getByRole('radio', { name: /Google Meet/ });
+  await expect(meet).toBeDisabled();
+  await expect(meeting).toContainText('Connect Google Calendar first.');
+  await calendar
+    .getByRole('button', { name: 'Connect Google Calendar' })
+    .click();
+  await expect(page.locator('[data-banner="ok"]')).toContainText('Connected.');
+  await expect(page).toHaveURL(address);
+  await expect(calendar).toContainText('creator@example.com');
+  await expect(meet).toBeEnabled();
+  await expectNoA11yViolations(page, '[data-selling-area]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoA11yViolations(page, '[data-selling-area]');
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  const busy = calendar.getByRole('switch', { name: /Hide times/ });
+  await expect(busy).toBeChecked();
+  await press(calendar, 'Hide times');
+  await expect(busy).not.toBeChecked();
+  await page.reload();
+  await expect(busy).not.toBeChecked();
+  // Said once: the reload doesn't say Connected again.
+  await expect(page.locator('[data-banner="ok"]')).toHaveCount(0);
+
+  await press(meeting, 'Google Meet');
+  await meeting.getByLabel(/Backup link/).fill('');
+  await save.click();
+  await expect(meeting).toHaveAttribute('data-call-meeting', 'google_meet');
+  await expect(page.locator('[data-call-no-links]')).toHaveCount(0);
+
+  // The calendar stops letting Levuche in: both cards say what it means.
+  await sync({ status: 'error' });
+  await page.reload();
+  await expect(page.locator('[data-connection-broken]')).toContainText(
+    'Google Calendar stopped working.'
+  );
+  await expect(page.locator('[data-call-no-links]')).toBeVisible();
+  await calendar.getByRole('button', { name: 'Connect again' }).click();
+  await expect(page.locator('[data-banner="ok"]')).toBeVisible();
+  await expect(page.locator('[data-connection-broken]')).toHaveCount(0);
+
+  await calendar
+    .getByRole('button', { name: 'Disconnect Google Calendar' })
+    .click();
+  await page.locator('[data-confirm="disconnect-google"]').click();
+  await expect(
+    calendar.getByRole('button', { name: 'Connect Google Calendar' })
+  ).toBeVisible();
 });

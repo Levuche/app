@@ -1103,7 +1103,13 @@ condition inside it.
   `selling/seller-screens.tsx`; Buildbase checks each again),
   Selling > Bookings (#372, `selling/bookings/page.tsx`): Buildbase's
   `SellerBookings` in `SellerCalls`, with our line over it for overbooked
-  ones still to come, then the private calendar address (`setBookingFeed`,
+  ones still to come, then `CallSetupCards` (#265, `call-setup.tsx`, only
+  with `sell`: the SDK's `useCalendarSync`, the calendar whose busy times
+  block slots and how each call gets its link; an account is offered only
+  once Levuche's own app with that company is saved in Buildbase and its
+  platform switch is on, `available`; the publish check `call-place` asks
+  `callLinks` only for a call with no link or place of its own), then the
+  private calendar address (`setBookingFeed`,
   `sell`, refuses an agent's token). Its menu row shows only once Buildbase
   has the `call` type,
   **team** (#434: "N people" from `memberNames`, the person's role and what

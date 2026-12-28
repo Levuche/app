@@ -87,6 +87,8 @@ const world = {
   /** Each item's variants that give buyers something, by item id. */
   contents: {} as Record<string, Record<string, boolean>>,
   terms: [TERMS] as (typeof TERMS)[],
+  /** Whether the creator's setting gives every call a link (#265). */
+  callLinks: false,
   /** Where shipped products go and for how much (#349). */
   shipping: null as Shipping | null,
   /** Every source call, to prove a free page makes none. */
@@ -109,6 +111,7 @@ function reset() {
   world.items = { item1: liveItem('item1'), item2: liveItem('item2') };
   world.contents = { item1: { v1: true }, item2: { v1: true } };
   world.terms = [TERMS];
+  world.callLinks = false;
   world.shipping = {
     countries: ['US', 'CA'],
     packagingGrams: 0,
@@ -137,6 +140,10 @@ const sources: SellingSources = {
     const given = world.contents[itemId];
     if (!given) throw new Error('no answer');
     return given;
+  },
+  callLinks: async (workspaceId) => {
+    world.calls.push(`callLinks:${workspaceId}`);
+    return world.callLinks;
   },
   shipping: async (workspaceId) => {
     world.calls.push(`shipping:${workspaceId}`);
@@ -703,6 +710,33 @@ test('every code: the sheet’s line, the server’s refusal and the agent’s o
       await putBack?.();
     }
   }
+});
+
+test('a call with no link of its own can go on sale with the creator’s link for every call (#265)', async () => {
+  reset();
+  const codes = async () => {
+    const { check } = await serverCheck();
+    return check.state === 'checked'
+      ? check.gates.map((one) => one.code)
+      : check.state;
+  };
+  // Every call has its own link: the setting is never asked.
+  assert.deepEqual(await codes(), []);
+  assert.ok(!world.calls.some((one) => one.startsWith('callLinks')));
+
+  world.contents.item1 = { v1: false };
+  assert.deepEqual(await codes(), ['call-place']);
+  assert.ok(world.calls.includes(`callLinks:${SELLS}`));
+  world.callLinks = true;
+  assert.deepEqual(await codes(), []);
+
+  // It gives a call its link, never a download its file.
+  const { call: _call, ...download } = liveItem('item1');
+  world.items.item1 = { ...download, typeKey: 'download' };
+  world.calls = [];
+  assert.notDeepEqual(await codes(), []);
+  assert.ok(!world.calls.some((one) => one.startsWith('callLinks')));
+  reset();
 });
 
 test('a shipped product: every size’s price is pinned, and shipping is read only for it (#349)', async () => {
