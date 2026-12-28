@@ -206,7 +206,7 @@ export function MembershipForm({
                   onChange={(event) => change(at, { name: event.target.value })}
                   data-membership-tier-name
                 />
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                   <TextField
                     label={WORDS.month(code)}
                     error={wrong?.month ? WORDS.monthProblem : undefined}
