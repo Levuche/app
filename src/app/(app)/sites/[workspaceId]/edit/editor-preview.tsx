@@ -62,6 +62,16 @@ import {
 import { placesOn } from './arrange-board';
 import { SideBySide, type SideScreen } from './side-by-side';
 
+/**
+ * A section takes the same box in its editor frame as on the page itself. It
+ * fills its place beside a taller one: SiteGrid's `*:grow` does that on the
+ * page, but here it reaches only the frame. The room the frame keeps under a
+ * section for the add button comes out of the gap to the next one, so it adds
+ * nothing, and where sections touch (color blocks) there is none.
+ */
+const AS_ON_THE_PAGE =
+  '*:grow [--frame-room:min(calc(var(--block-frame-button)/2-0.25rem),var(--site-section-gap,1rem))] pb-(--frame-room)! mb-[calc(-1*var(--frame-room))]';
+
 /** The frame's own words, in creators' words ("section", not "block"). */
 const FRAME_LABELS = {
   add: 'Add a section below',
@@ -346,6 +356,7 @@ export const EditorPreview = memo(function EditorPreview({
               selected={id === selected}
               first={i === 0}
               last={i === shown.length - 1}
+              className={AS_ON_THE_PAGE}
               onSelect={(at) => actions.current?.select(at)}
               labels={FRAME_LABELS}
               {...(readOnly
