@@ -24,11 +24,14 @@ import { sellingDb, type SellingEnv } from './db.ts';
 import { senderName } from './mail-from.ts';
 import { type MailSettings, mailDay } from './service-mails.ts';
 
-/** The membership events the app takes, and the email each one is. */
+/**
+ * The membership events the app takes, and the email each one is. Not
+ * `recovered`: Buildbase sends `renewed` too once a refused payment went
+ * through, and `recovered` also when nothing was paid.
+ */
 const EVENT_KINDS = {
   'item_subscription.created': 'trial',
   'item_subscription.renewed': 'renewed',
-  'item_subscription.recovered': 'paid-again',
   'item_subscription.canceled': 'cancelled',
   'item_subscription.resumed': 'kept',
   'item_subscription.ended': 'ended',
@@ -60,7 +63,7 @@ const TRIES = 8;
 /** Kept this long, so an old event sent again still does nothing. */
 const KEPT_DAYS = 90;
 /** Pages of 100 memberships looked through for each status in a night. */
-const NIGHT_PAGES = 20;
+const NIGHT_PAGES = 200;
 const NIGHT_EMAILS = 200;
 const TIMEOUT_MS = 10_000;
 
@@ -118,8 +121,6 @@ export interface Paying {
   ending: boolean;
   endsAt: string | null;
   endReason: string | null;
-  /** The payment provider's page for the latest payment, its receipt. */
-  receipt: string | null;
 }
 
 /** A membership from Buildbase's own shape; null when it can't be one. */
@@ -150,11 +151,6 @@ export function readPaying(value: unknown): Paying | null {
   const recurring = record(sub.recurring);
   const pending = record(record(sub.pendingChange).to);
   const label = line(sub.variantLabel, 80);
-  const receipt =
-    typeof sub.latestInvoiceUrl === 'string' &&
-    URL.parse(sub.latestInvoiceUrl)?.protocol === 'https:'
-      ? sub.latestInvoiceUrl
-      : null;
   return {
     id,
     orderId,
@@ -172,7 +168,6 @@ export function readPaying(value: unknown): Paying | null {
     ending: sub.cancelAtPeriodEnd === true || timeOf(sub.endsAt) !== null,
     endsAt: timeOf(sub.endsAt) ?? timeOf(sub.currentPeriodEnd),
     endReason: typeof sub.endReason === 'string' ? sub.endReason : null,
-    receipt,
   };
 }
 
@@ -185,13 +180,13 @@ function applies(kind: MailKind, one: Paying): boolean {
     case 'trial-ends':
       return one.status === 'trialing' && !!one.trialEnd && !one.ending;
     case 'renewed':
-    case 'paid-again':
       return one.status === 'active' && !!one.periodEnd;
     case 'year-ends':
       return one.status === 'active' && !!one.periodEnd && !one.ending;
-    // Ended at once instead: its own email says so.
+    // Ended at once instead: its own email says so. While a payment is
+    // refused, the card may still be charged for this period.
     case 'cancelled':
-      return one.status !== 'ended' && one.ending && !!one.endsAt;
+      return live && one.ending && !!one.endsAt && !one.endReason;
     case 'kept':
       return live && !one.ending && !!one.periodEnd;
     // Never paid for, or Buildbase's own email about the card said it.
@@ -226,22 +221,16 @@ export function memberEmail(kind: MailKind, one: Paying, link: string | null) {
     trial: () => words.trial.body(one.title, day, next),
     'trial-ends': () => words['trial-ends'].body(one.title, day, next),
     renewed: () => words.renewed.body(one.title, day),
-    'paid-again': () => words['paid-again'].body(one.title, day),
     'year-ends': () => words['year-ends'].body(one.title, day, next),
     cancelled: () => words.cancelled.body(one.title, day),
     kept: () => words.kept.body(one.title, day, next),
     ended: () => words.ended.body(one.title),
     moved: () => words.moved.body(one.title, price, day),
   };
-  const receipt =
-    (kind === 'renewed' || kind === 'paid-again') && one.receipt
-      ? [`${words.receipt} ${one.receipt}`]
-      : [];
   return {
     subject: words[kind].subject(seller),
     text: [
       said[kind](),
-      ...receipt,
       ...(link
         ? [`${kind === 'ended' ? words.look : words.manage} ${link}`]
         : []),
@@ -250,7 +239,8 @@ export function memberEmail(kind: MailKind, one: Paying, link: string | null) {
   };
 }
 
-type Result = 'done' | 'again';
+/** `refused`: this address gets nothing from Buildbase, today or tomorrow. */
+type Result = 'done' | 'again' | 'refused';
 
 interface Work {
   env: SellingEnv;
@@ -349,18 +339,21 @@ async function tell(
   );
   if (emailTaken(answer)) return 'done';
   console.error(`member-mail-failed ${kind}`, answer.status || 'network');
-  // Refused for this address or these words: the same tomorrow.
-  return answer.status >= 400 && answer.status < 500 && answer.status !== 429
-    ? 'done'
-    : 'again';
+  // A sender, key or limit problem passes; a refused address doesn't.
+  return answer.status === 422 ? 'refused' : 'again';
 }
 
-/** Ends a membership at once, or when what's paid for runs out. */
+/**
+ * Ends a membership at once, or when what's paid for runs out. Nothing is
+ * paid for while a payment is refused, and waiting would charge the card
+ * again: that one ends at once.
+ */
 async function end(
   work: Work,
-  id: string,
-  mode: 'now' | 'at_period_end'
+  { id, status: stands }: Paying,
+  when: 'now' | 'at_period_end'
 ): Promise<Result> {
+  const mode = stands === 'past_due' ? 'now' : when;
   const { status } = await ask(work, `subscriptions/${id}/cancel`, {
     body: { mode },
     key: `member-end-${mode}-${id}`,
@@ -390,10 +383,19 @@ async function moneyBack(work: Work, one: Paying): Promise<Result> {
     .at(-1);
   const [paid, refunded] = [minor(latest?.amount), minor(latest?.refunded)];
   const dispute = record(order.dispute);
-  if (dispute.outcome === 'lost' || (paid && refunded && refunded >= paid))
-    return end(work, one.id, 'now');
+  if (dispute.outcome === 'lost') return end(work, one, 'now');
+  if (paid && refunded && refunded >= paid) {
+    // A refund still on its way can fail: until it's settled, only the
+    // next payment is stopped.
+    const waits =
+      Array.isArray(order.refunds) &&
+      order.refunds.some((each) => record(each).status === 'pending');
+    if (!waits) return end(work, one, 'now');
+    if (!one.ending) await end(work, one, 'at_period_end');
+    return 'again';
+  }
   if (order.dispute && dispute.outcome !== 'won' && !one.ending)
-    return end(work, one.id, 'at_period_end');
+    return end(work, one, 'at_period_end');
   return 'done';
 }
 
@@ -428,30 +430,33 @@ const finish = (env: SellingEnv, id: string, now: Date) =>
     .bind(id, now.toISOString())
     .run();
 
+const isLate = (at: number, now: Date) => now.getTime() - at > LATE_DAYS * DAY;
+
 export type Taken = 'done' | 'later' | 'duplicate' | 'ignored' | 'off';
 
 /** The event in a signed body, as work on one membership; null for none. */
 export function readMemberEvent(
   parsed: unknown
-): { id: string; kind: NoticeKind; about: string; one: Paying | null } | null {
+): { id: string; kind: NoticeKind; about: string; at: number } | null {
   const body = record(parsed);
   const id = idOf(body.id, EVENT_ID);
   const name = String(body.event ?? '');
   const data = record(body.data);
   if (!id) return null;
+  const at = typeof body.timestamp === 'number' ? body.timestamp * 1000 : 0;
   if (name === 'order.refunded' || name === 'order.disputed') {
     const order = record(data.order);
     const about = idOf(order.subscriptionId);
     // Buildbase ends what it refused for the buyer's country by itself.
     return about && data.reason !== 'buyer_country'
-      ? { id, kind: 'money-back', about, one: null }
+      ? { id, kind: 'money-back', about, at }
       : null;
   }
   if (!isMemberEvent(name)) return null;
   const one = readPaying(data.subscription);
   if (!one || data.reason === 'buyer_country') return null;
   const kind = EVENT_KINDS[name];
-  return applies(kind, one) ? { id, kind, about: one.id, one } : null;
+  return applies(kind, one) ? { id, kind, about: one.id, at } : null;
 }
 
 /**
@@ -466,13 +471,16 @@ export async function takeMemberEvent(
   now = new Date()
 ): Promise<Taken> {
   const event = readMemberEvent(parsed);
-  if (!event) return 'ignored';
+  // An email about something long past; money that went back never is.
+  if (!event || (event.kind !== 'money-back' && isLate(event.at, now)))
+    return 'ignored';
   const work = { env, settings };
   if (!(await claim(env, event.id, event.kind, event.about, now)))
     return 'duplicate';
   if (!settings.config) return 'off';
   try {
-    const one = event.one ?? (await readNow(work, event.about));
+    // As it stands now: events can come late, or in another order.
+    const one = await readNow(work, event.about);
     const result: Result =
       one === 'gone'
         ? 'done'
@@ -498,10 +506,14 @@ export interface MemberNight {
   seen: number;
   /** Reminders of a payment to come that went. */
   reminded: number;
+  /** Reminders Buildbase doesn't send to that address. */
+  refused: number;
   /** Set to end because their page is gone. */
   ended: number;
   /** Left over from events, and done now. */
   finished: number;
+  /** Lists that couldn't be read, or not to their end. */
+  unread: number;
 }
 
 const inDays = (at: string | null, days: number, now: Date) => {
@@ -527,7 +539,29 @@ export function reminderOf(one: Paying, now: Date): MailKind | null {
     : null;
 }
 
-/** Which of these workspaces' pages are gone for good, for paying members. */
+/** The days off counted for a page that's live again start over. */
+async function clearBack(env: SellingEnv) {
+  const selling = sellingDb(env);
+  const { results } = await selling
+    .prepare(`SELECT id, about FROM member_notices WHERE kind = 'page-gone'`)
+    .all<{ id: string; about: string }>();
+  for (const { id, about } of results) {
+    const site = await env.DB.prepare('SELECT status FROM sites WHERE id = ?1')
+      .bind(about)
+      .first<{ status: string }>();
+    if (!site || site.status === 'live')
+      await selling
+        .prepare('DELETE FROM member_notices WHERE id = ?1')
+        .bind(id)
+        .run();
+  }
+}
+
+/**
+ * Which of these workspaces' pages members can't open any more. A few days
+ * off is a break, and a deleted page can be brought back; longer, and
+ * nobody goes on paying for it.
+ */
 async function gonePages(
   env: SellingEnv,
   workspaceIds: readonly string[],
@@ -538,25 +572,14 @@ async function gonePages(
   for (let at = 0; at < workspaceIds.length; at += 50) {
     const some = workspaceIds.slice(at, at + 50);
     const { results } = await env.DB.prepare(
-      `SELECT id, workspace_id AS workspaceId, status FROM sites
-       WHERE workspace_id IN (${some.map((_, i) => `?${i + 1}`).join(', ')})`
+      `SELECT id, workspace_id AS workspaceId FROM sites
+       WHERE status != 'live'
+       AND workspace_id IN (${some.map((_, i) => `?${i + 1}`).join(', ')})`
     )
       .bind(...some)
-      .all<{ id: string; workspaceId: string; status: string }>();
+      .all<{ id: string; workspaceId: string }>();
     for (const site of results) {
       const id = `page:${site.id}`;
-      if (site.status === 'live') {
-        await selling
-          .prepare('DELETE FROM member_notices WHERE id = ?1')
-          .bind(id)
-          .run();
-        continue;
-      }
-      if (site.status === 'deleted') {
-        gone.add(site.workspaceId);
-        continue;
-      }
-      // Off for a few days is a break; longer, and nobody pays for it.
       await claim(env, id, 'page-gone', site.id, now);
       const since = await selling
         .prepare('SELECT made_at AS at FROM member_notices WHERE id = ?1')
@@ -569,46 +592,69 @@ async function gonePages(
   return gone;
 }
 
-/** The memberships of one status, a page of Buildbase's list at a time. */
-async function* paying(work: Work, status: Paying['status']) {
+/** The memberships of one status; `whole` is false when some are missing. */
+async function paying(work: Work, status: Paying['status']) {
+  const found: Paying[] = [];
   for (let page = 1; page <= NIGHT_PAGES; page++) {
     const { status: said, body } = await ask(
       work,
       `subscriptions?${new URLSearchParams({ status, page: String(page), limit: '100' })}`
     );
     const { docs } = record(body);
-    if (said !== 200 || !Array.isArray(docs))
-      throw new Error('subscriptions-unread');
-    yield docs.map(readPaying).filter((one): one is Paying => one !== null);
-    if (docs.length < 100) return;
+    if (said !== 200 || !Array.isArray(docs)) return { found, whole: false };
+    found.push(
+      ...docs.map(readPaying).filter((one): one is Paying => one !== null)
+    );
+    if (docs.length < 100) return { found, whole: true };
   }
+  return { found, whole: false };
 }
+
+const failed = (what: string, error: unknown) =>
+  console.error(what, error instanceof Error ? error.name : 'unknown');
 
 /** What events left undone: read again, so nothing old is said. */
 async function leftovers(work: Work, now: Date, night: MemberNight) {
   const selling = sellingDb(work.env);
+  // Money that went back is never given up on.
   const { results } = await selling
     .prepare(
       `SELECT id, kind, about, made_at AS at FROM member_notices
-       WHERE done_at IS NULL AND kind != 'page-gone' AND tries < ?1
-       ORDER BY made_at LIMIT 50`
+       WHERE done_at IS NULL AND kind != 'page-gone'
+       AND (tries < ?1 OR kind = 'money-back')
+       ORDER BY tries, made_at LIMIT 100`
     )
     .bind(TRIES)
     .all<{ id: string; kind: NoticeKind; about: string; at: string }>();
-  for (const { id, kind, about, at } of results) {
-    await selling
-      .prepare('UPDATE member_notices SET tries = tries + 1 WHERE id = ?1')
-      .bind(id)
-      .run();
-    const late =
-      kind !== 'money-back' && now.getTime() - Date.parse(at) > LATE_DAYS * DAY;
-    const one = late ? 'gone' : await readNow(work, about);
-    if (!one) continue;
-    if (one !== 'gone' && (await act(work, id, kind, one)) === 'again')
-      continue;
-    await finish(work.env, id, now);
-    if (one !== 'gone') night.finished += 1;
-  }
+  for (const { id, kind, about, at } of results)
+    try {
+      await selling
+        .prepare('UPDATE member_notices SET tries = tries + 1 WHERE id = ?1')
+        .bind(id)
+        .run();
+      const late = kind !== 'money-back' && isLate(Date.parse(at), now);
+      const one = late ? 'gone' : await readNow(work, about);
+      if (!one) continue;
+      if (one !== 'gone' && (await act(work, id, kind, one)) === 'again')
+        continue;
+      await finish(work.env, id, now);
+      if (one !== 'gone') night.finished += 1;
+    } catch (error) {
+      failed(`member-event-failed ${kind}`, error);
+    }
+}
+
+/** One membership's reminder, once. */
+async function remind(work: Work, one: Paying, now: Date, night: MemberNight) {
+  const kind = reminderOf(one, now);
+  if (!kind || night.reminded >= NIGHT_EMAILS) return;
+  const day = (kind === 'trial-ends' ? one.trialEnd : one.periodEnd)!;
+  const id = `${kind}:${one.id}:${day.slice(0, 10)}`;
+  if (!(await claim(work.env, id, kind, one.id, now))) return;
+  const result = await tell(work, id, kind, one);
+  if (result === 'again') return;
+  await finish(work.env, id, now);
+  night[result === 'done' ? 'reminded' : 'refused'] += 1;
 }
 
 /** The daily job's part. Counts only in what it answers. */
@@ -617,12 +663,20 @@ export async function runMemberNight(
   settings: MailSettings,
   now = new Date()
 ): Promise<MemberNight> {
-  const night: MemberNight = { seen: 0, reminded: 0, ended: 0, finished: 0 };
+  const night: MemberNight = {
+    seen: 0,
+    reminded: 0,
+    refused: 0,
+    ended: 0,
+    finished: 0,
+    unread: 0,
+  };
   const work = { env, settings };
   try {
     await sellingDb(env)
       .prepare(
-        `DELETE FROM member_notices WHERE made_at < ?1 AND kind != 'page-gone'`
+        `DELETE FROM member_notices WHERE made_at < ?1 AND kind != 'page-gone'
+         AND (done_at IS NOT NULL OR kind != 'money-back')`
       )
       .bind(new Date(now.getTime() - KEPT_DAYS * DAY).toISOString())
       .run();
@@ -630,32 +684,29 @@ export async function runMemberNight(
     await leftovers(work, now, night);
     // Read whole before anything changes: an end would move the list.
     const all: Paying[] = [];
-    for (const status of ['trialing', 'active', 'past_due'] as const)
-      for await (const some of paying(work, status)) all.push(...some);
+    for (const status of ['trialing', 'active', 'past_due'] as const) {
+      const { found, whole } = await paying(work, status);
+      all.push(...found);
+      if (!whole) night.unread += 1;
+    }
     night.seen = all.length;
+    await clearBack(env);
     const gone = await gonePages(
       env,
       [...new Set(all.map((one) => one.workspaceId))],
       now
     );
-    for (const one of all) {
-      if (gone.has(one.workspaceId)) {
-        if (
+    for (const one of all)
+      try {
+        if (!gone.has(one.workspaceId)) await remind(work, one, now, night);
+        else if (
           !one.ending &&
-          (await end(work, one.id, 'at_period_end')) === 'done'
+          (await end(work, one, 'at_period_end')) === 'done'
         )
           night.ended += 1;
-        continue;
+      } catch (error) {
+        failed('member-night-failed', error);
       }
-      const kind = reminderOf(one, now);
-      if (!kind || night.reminded >= NIGHT_EMAILS) continue;
-      const day = (kind === 'trial-ends' ? one.trialEnd : one.periodEnd)!;
-      const id = `${kind}:${one.id}:${day.slice(0, 10)}`;
-      if (!(await claim(env, id, kind, one.id, now))) continue;
-      if ((await tell(work, id, kind, one)) === 'again') continue;
-      await finish(env, id, now);
-      night.reminded += 1;
-    }
     return night;
   } catch (error) {
     return {

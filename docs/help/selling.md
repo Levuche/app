@@ -294,8 +294,8 @@ membership ends by itself.
 
 Members get an email when a free trial starts and before it's charged, when
 their membership renews, changes or ends, and three weeks before a yearly
-one renews. If you delete your page, or it's offline for more than a week,
-memberships stop renewing.
+one renews. If your page is deleted or offline for a week, memberships stop
+renewing.
 
 ## Emails to buyers
 

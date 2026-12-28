@@ -58,13 +58,12 @@ const sub = (n: number, more: Record<string, unknown> = {}) => ({
   endsAt: null,
   endReason: null,
   pendingChange: null,
-  latestInvoiceUrl: 'https://invoice.example/i/1',
   ...more,
 });
 const event = (id: string, name: string, data: Record<string, unknown>) => ({
   id: `evt_${id}`,
   event: name,
-  timestamp: 1,
+  timestamp: NOW.getTime() / 1000,
   data,
 });
 
@@ -161,14 +160,13 @@ test('each event of a membership is one email, once', async () => {
     [
       'item_subscription.created',
       { status: 'trialing', trialEnd: on(7) },
-      /free until 17 March 2027\. Then it’s \$8 a month, charged to your card/,
+      /free until 17 March 2027\. After that your card is charged \$8 a month, plus any tax/,
     ],
     [
       'item_subscription.renewed',
       {},
       /renewed: Fan club, Gold, Monthly\. It’s paid until 4 April 2027/,
     ],
-    ['item_subscription.recovered', {}, /went through this time/],
     [
       'item_subscription.canceled',
       { cancelAtPeriodEnd: true, endsAt: on(25) },
@@ -177,7 +175,7 @@ test('each event of a membership is one email, once', async () => {
     [
       'item_subscription.resumed',
       {},
-      /next payment is on 4 April 2027, at \$8 a month/,
+      /next payment is on 4 April 2027, at \$8 a month, plus any tax/,
     ],
     [
       'item_subscription.ended',
@@ -192,6 +190,8 @@ test('each event of a membership is one email, once', async () => {
   );
   for (const [n, [name, more, says]] of cases.entries()) {
     mails = [];
+    subs.set(hex(1), sub(1, more));
+    // What the event itself says may be old: only its ids are used.
     const body = event(`e${n}`, name, { subscription: sub(1, more) });
     assert.equal(await take(body), 'done', name);
     assert.equal(await take(body), 'duplicate', name);
@@ -241,6 +241,8 @@ test('what Buildbase says itself, or nobody needs to hear, sends nothing', async
 });
 
 test('an email that fails waits for the daily job, read again first', async () => {
+  subs.set(hex(2), sub(2));
+  subs.set(hex(3), sub(3));
   mailStatus = 429;
   const renewed = event('late', 'item_subscription.renewed', {
     subscription: sub(2),
@@ -253,7 +255,6 @@ test('an email that fails waits for the daily job, read again first', async () =
     'later'
   );
   mailStatus = 200;
-  subs.set(hex(2), sub(2));
   // Cancelled again since: what waited isn't true any more.
   subs.set(hex(3), sub(3, { cancelAtPeriodEnd: true, endsAt: on(25) }));
   const night = await runMemberNight(env, settings, NOW);
@@ -263,14 +264,15 @@ test('an email that fails waits for the daily job, read again first', async () =
     ['member-evt_late']
   );
   assert.ok((await rows()).every((one) => one.done));
-  // An address Buildbase refuses is refused tomorrow too.
+  // An address Buildbase refuses is refused tomorrow too; a sender that
+  // can't send today can tomorrow.
+  subs.set(hex(4), sub(4));
+  const renews = (n: string) =>
+    take(event(n, 'item_subscription.renewed', { subscription: sub(4) }));
   mailStatus = 422;
-  assert.equal(
-    await take(
-      event('no', 'item_subscription.renewed', { subscription: sub(4) })
-    ),
-    'done'
-  );
+  assert.equal(await renews('no'), 'done');
+  mailStatus = 403;
+  assert.equal(await renews('sender'), 'later');
 });
 
 const paid = (more: Record<string, unknown> = {}) => ({
@@ -371,8 +373,10 @@ test('a trial and a year are told before they’re charged, once', async () => {
   assert.deepEqual(await runMemberNight(env, settings, NOW), {
     seen: 3,
     reminded: 2,
+    refused: 0,
     ended: 0,
     finished: 0,
+    unread: 0,
   });
   assert.match(
     mails[0].text,
@@ -432,12 +436,26 @@ test('nobody goes on paying for a page that’s gone', async () => {
   subs.set(hex(1), sub(1, { cancelAtPeriodEnd: true, endsAt: on(25) }));
   await night(16);
   assert.equal(ends.length, 1);
-  // A deleted page needs no days.
+  // A deleted page can be brought back: the days count for it too.
   subs.set(hex(1), sub(1));
   await env.DB.prepare('DELETE FROM member_notices').run();
   await set('deleted');
   await night(17);
+  assert.equal(ends.length, 1);
+  await night(24);
   assert.equal(ends.length, 2);
+  // Nothing is paid for while the card is refused: it ends at once.
+  subs.set(hex(1), sub(1, { status: 'past_due' }));
+  await night(25);
+  assert.deepEqual(ends.at(-1), { id: hex(1), mode: 'now' });
+  // Back while it had no members: an old break doesn't count next time.
+  subs.clear();
+  await set('live');
+  await night(40);
+  await set('offline');
+  subs.set(hex(1), sub(1));
+  await night(60);
+  assert.equal(ends.length, 3);
 });
 
 test('no key, no answer and odd answers stop quietly', async () => {
@@ -458,7 +476,7 @@ test('no key, no answer and odd answers stop quietly', async () => {
       throw new Error('down');
     }) as typeof fetch,
   };
-  assert.equal((await runMemberNight(env, down, NOW)).failed, 'Error');
+  assert.equal((await runMemberNight(env, down, NOW)).unread, 3);
   for (const wrong of [
     null,
     {},
@@ -482,4 +500,52 @@ test('a name can’t put a merge tag or a line into an email', () => {
   const { subject, text } = memberEmail('renewed', one, null);
   assert.doesNotMatch(subject + text, /\{\{|\}\}/);
   assert.match(text, /Club \{ \{org\.key\} \} Pay here/);
+});
+
+test('an event that comes late or out of order says only what’s true now', async () => {
+  const cancelled = (n: string) =>
+    event(n, 'item_subscription.canceled', {
+      subscription: sub(1, { cancelAtPeriodEnd: true, endsAt: on(25) }),
+    });
+  // They kept it since.
+  subs.set(hex(1), sub(1));
+  assert.equal(await take(cancelled('o1')), 'done');
+  // Set to end, then ended at once: the end's own email says it.
+  subs.set(
+    hex(1),
+    sub(1, { cancelAtPeriodEnd: true, endsAt: on(25), endReason: 'canceled' })
+  );
+  assert.equal(await take(cancelled('o2')), 'done');
+  assert.deepEqual(mails, []);
+  // Six days old: nothing to say any more.
+  subs.set(hex(1), sub(1));
+  const old = event('o3', 'item_subscription.renewed', {
+    subscription: sub(1),
+  });
+  old.timestamp -= 6 * 86_400;
+  assert.equal(await take(old), 'ignored');
+});
+
+test('a refund on its way stops the next payment, and ends it once it’s settled', async () => {
+  subs.set(hex(1), sub(1));
+  const [first, last] = paid().payments;
+  const back = (status: string) =>
+    orders.set(
+      hex(1001),
+      paid({
+        payments: [first, { ...last, refunded: 800 }],
+        refunds: [{ status }],
+      })
+    );
+  back('pending');
+  assert.equal(await take(refunded('p1')), 'later');
+  assert.deepEqual(ends, [{ id: hex(1), mode: 'at_period_end' }]);
+  subs.set(hex(1), sub(1, { cancelAtPeriodEnd: true, endsAt: on(25) }));
+  // However many nights it takes.
+  for (let night = 0; night < 12; night++)
+    await runMemberNight(env, settings, NOW);
+  assert.equal(ends.length, 1);
+  back('succeeded');
+  await runMemberNight(env, settings, NOW);
+  assert.deepEqual(ends.at(-1), { id: hex(1), mode: 'now' });
 });
