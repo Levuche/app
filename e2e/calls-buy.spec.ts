@@ -436,7 +436,8 @@ test('a creator sets one link for every call and connects a calendar', async ({
   const meet = meeting.getByRole('radio', { name: /Google Meet/ });
   await expect(meet).toBeDisabled();
   await expect(meeting).toContainText('Connect Google Calendar first.');
-  // A slow answer: each press shows at once, before anything is saved.
+  // A slow answer: each press shows at once, before anything is saved. Once
+  // let go, the route stays and lets every later request straight through.
   const slowly = async (path: string) => {
     let answer = () => {};
     const waits = new Promise<void>((done) => (answer = done));
@@ -444,16 +445,13 @@ test('a creator sets one link for every call and connects a calendar', async ({
       if (route.request().method() !== 'OPTIONS') await waits;
       await route.continue();
     });
-    return async () => {
-      answer();
-      await page.unroute(path);
-    };
+    return () => answer();
   };
   const connects = await slowly('**/calendar-sync/google/connect');
   const connect = calendar.locator('[data-connect="google"]');
   await connect.click();
   await expect(connect).toHaveAttribute('aria-busy', 'true');
-  await connects();
+  connects();
   await expect(page.locator('[data-banner="ok"]')).toContainText('Connected.');
   await expect(page).toHaveURL(address);
   await expect(calendar).toContainText('creator@example.com');
@@ -469,7 +467,7 @@ test('a creator sets one link for every call and connects a calendar', async ({
   await press(calendar, 'Hide times');
   await expect(busy).not.toBeChecked();
   await expect(busy).toBeDisabled();
-  await saves();
+  saves();
   await expect(busy).toBeEnabled();
   await expect(busy).not.toBeChecked();
   await page.reload();
