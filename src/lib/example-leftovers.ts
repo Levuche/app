@@ -8,7 +8,9 @@
  */
 import { blockPanel } from './blocks.ts';
 import type { SiteSnapshot } from './db.ts';
-import { PRODUCTION_WEBSITE_URL, websiteUrl } from './site.ts';
+import { isSampleLink, isSamplePicture } from './sample-addresses.ts';
+
+export { isSampleLink, isSamplePicture };
 
 export interface ExampleLeftover {
   blockId: string;
@@ -24,44 +26,8 @@ export const SAMPLE_LINK = 'It still links to a made-up example address.';
 export const SAMPLE_PICTURE =
   'It still shows a sample picture from Levuche’s examples.';
 
-/** example.com, example.org, example.net and their subdomains. */
-const SAMPLE_HOST = /^(?:[a-z0-9-]+\.)*example\.(?:com|org|net)$/i;
-
-/** The social sites an example's links point at, with a made-up profile. */
-const SOCIAL_HOST =
-  /(?:^|\.)(?:instagram|tiktok|youtube|twitch|pinterest|soundcloud|spotify|facebook|threads|linkedin|twitter|x)\.(?:com|tv|net)$/i;
-
-const SAMPLE_PROFILE = /^\/@?example\/?$/i;
-
 /** Every address in a string, as typed or inside rich text. */
 const ADDRESS = /(?:https?:\/\/|mailto:)[^\s"'<>()]+/gi;
-
-/** Whether `href` goes to a made-up example address. */
-export function isSampleLink(href: string): boolean {
-  const clean = href.replace(/[.,;:!?]+$/, '');
-  if (/^mailto:/i.test(clean)) {
-    const host = clean.slice(7).split('?')[0].split('@')[1] ?? '';
-    return SAMPLE_HOST.test(host);
-  }
-  const url = URL.parse(clean);
-  if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:'))
-    return false;
-  return (
-    SAMPLE_HOST.test(url.hostname) ||
-    (SOCIAL_HOST.test(url.hostname) && SAMPLE_PROFILE.test(url.pathname))
-  );
-}
-
-const SAMPLE_PICTURE_PREFIXES = [
-  `${PRODUCTION_WEBSITE_URL}/examples/`,
-  `${websiteUrl}/examples/`,
-  '/examples/',
-];
-
-/** Whether `src` is one of the sample pictures an example brings. */
-export function isSamplePicture(src: string): boolean {
-  return SAMPLE_PICTURE_PREFIXES.some((prefix) => src.startsWith(prefix));
-}
 
 /** Every string inside `value`, however deep. */
 function strings(value: unknown, out: string[] = []): string[] {

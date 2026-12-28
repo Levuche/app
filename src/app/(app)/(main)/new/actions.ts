@@ -8,7 +8,7 @@ import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { isGuest } from '@/lib/guest';
 import { markGuestPage } from '@/lib/guest-cleanup';
 import { ownCopyOf, siteStore, takenHandles } from '@/lib/db';
-import { lookDesign, readDesign } from '@/lib/design';
+import { keptSizing, lookDesign, readDesign } from '@/lib/design';
 import {
   exampleFrom,
   exampleStartFrom,
@@ -94,7 +94,9 @@ function madeDraft(home: HomeStart) {
   const hidden = withoutKey(process.env);
   return homeDraft(
     home,
-    home.look ? lookDesign(home.look) : readDesign(home.theme),
+    home.look
+      ? { ...lookDesign(home.look), ...keptSizing(readDesign(home.theme)) }
+      : readDesign(home.theme),
     (type, props) =>
       (isEditorBlock(type) && !hidden.includes(type)) ||
       (selling && isSellingBlock(type))

@@ -1381,7 +1381,10 @@ things watch for that:
   sees it until the form is sent, so `/new` can't redirect on what is in it:
   decide in `quickCopy`. Never log it or put it in a query. Its sections are
   the editor's own and go through `savedProps`; keep `plain()` dropping every
-  address, since anyone can write such a link by hand. The editor opens on
+  address but our own files and the made-up ones (`isPlaceholder`), since
+  anyone can write such a link by hand. The website draws the page with the
+  same sections and settings, so change a section's look in Levuche/ui, never
+  in one of the two. The editor opens on
   the page itself on a phone (`initialView`), for this and any quick copy.
 - A copy leaves out the example's own "Make yours" band (#1107): any section
   that links to `/new` or `/like/` on the app, found by its link
