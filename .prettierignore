@@ -15,3 +15,6 @@ LICENSE.md
 
 # Written by scripts/fonts/build.py; the Fonts workflow compares it byte for byte.
 src/lib/font-catalogue.json
+
+# The selling plan is kept as it was written; Prettier would redraw every table.
+docs/selling-plan
