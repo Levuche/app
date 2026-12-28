@@ -13,6 +13,7 @@ import { Card } from '@/components/app-ui/card';
 import { Radio, Switch } from '@/components/app-ui/choice';
 import { ConfirmDialog } from '@/components/app-ui/dialog';
 import { TextField } from '@/components/app-ui/field';
+import { Skeleton } from '@/components/app-ui/loading';
 import {
   type CallProvider,
   type CallSetup,
@@ -31,6 +32,7 @@ const WORDS = CREATOR_SELLING_WORDS.bookings.setup;
 const heading = 'text-app-heading text-lv-text m-0 font-semibold';
 
 type Sync = ReturnType<typeof useCalendarSync>;
+type CalendarChange = Parameters<Sync['update']>[1];
 
 /**
  * Bookings' own settings for every call (#265): the calendar whose busy
@@ -55,20 +57,30 @@ export function CallSetupCards({ workspaceId }: { workspaceId: string }) {
       withoutCalendarSyncReturn(window.location.href)
     );
   }, []);
+  // Once it has failed, Try again keeps its card, and turns on the button.
+  const [failed, setFailed] = useState(false);
   const setup = readCallSetup(sync.data);
+  if (!setup && !failed && (sync.error || (sync.data && !sync.loading)))
+    setFailed(true);
   if (!setup)
-    return sync.error || (sync.data && !sync.loading) ? (
+    return failed ? (
       <Card data-call-setup="error" className="flex flex-col gap-3">
         <h3 className={heading}>{WORDS.meeting.title}</h3>
         <p role="alert" className="m-0">
           {WORDS.cantLoad}
         </p>
         <div>
-          <Button onClick={() => void sync.refetch()}>{WORDS.retry}</Button>
+          <Button loading={sync.loading} onClick={() => void sync.refetch()}>
+            {WORDS.retry}
+          </Button>
         </div>
       </Card>
     ) : (
-      <div data-call-setup="loading" aria-busy />
+      <Card data-call-setup="loading" aria-busy>
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="mt-3 h-4 w-72 max-w-full" />
+        <Skeleton className="mt-3 h-4 w-56 max-w-full" />
+      </Card>
     );
   return (
     <div data-call-setup="ready" className="flex min-w-0 flex-col gap-4">
@@ -96,14 +108,36 @@ function Account({
   provider: CallProvider;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // What was just pressed, so it shows at once and not when it's saved.
+  const [connecting, setConnecting] = useState(false);
+  const [flipped, setFlipped] = useState<CalendarChange>({});
   const name = WORDS.names[provider];
+  // Stays on while the browser leaves for the calendar's own page.
+  const connect = async () => {
+    setConnecting(true);
+    if (!(await sync.connect(provider))) setConnecting(false);
+  };
+  // Back from there with the browser's Back button: the page as it was left.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) setConnecting(false);
+    };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
+  const flip = async (change: CalendarChange) => {
+    setFlipped(change);
+    await sync.update(provider, change);
+    setFlipped({});
+  };
   const own = sync.data?.connections.find((one) => one.provider === provider);
   if (!own)
     return setup.available[provider] ? (
       <div>
         <Button
-          disabled={sync.pending}
-          onClick={() => void sync.connect(provider)}
+          disabled={sync.pending && !connecting}
+          loading={connecting}
+          onClick={() => void connect()}
           data-connect={provider}
         >
           {WORDS.connect(name)}
@@ -123,18 +157,16 @@ function Account({
           <Switch
             label={WORDS.busy}
             hint={WORDS.busyHint}
-            checked={own.readBusy}
+            checked={flipped.readBusy ?? own.readBusy}
             disabled={sync.pending}
-            onChange={(event) =>
-              void sync.update(provider, { readBusy: event.target.checked })
-            }
+            onChange={(event) => void flip({ readBusy: event.target.checked })}
           />
           <Switch
             label={WORDS.write}
-            checked={own.writeEvents}
+            checked={flipped.writeEvents ?? own.writeEvents}
             disabled={sync.pending}
             onChange={(event) =>
-              void sync.update(provider, { writeEvents: event.target.checked })
+              void flip({ writeEvents: event.target.checked })
             }
           />
         </>
@@ -142,8 +174,9 @@ function Account({
       <div className="flex flex-wrap gap-2">
         {broken && setup.available[provider] ? (
           <Button
-            disabled={sync.pending}
-            onClick={() => void sync.connect(provider)}
+            disabled={sync.pending && !connecting}
+            loading={connecting}
+            onClick={() => void connect()}
           >
             {WORDS.again}
           </Button>
