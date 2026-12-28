@@ -60,7 +60,8 @@
 //   header's worth. 404 ORDER_NOT_FOUND for an order never paid or with no
 //   buyer's email. No email is sent or kept; only the time of each send.
 // - POST /e2e/order { orderId, rest?, refunded?, refuseCharge?, refundedBy?,
-//   receiptSends?, receiptDown? } sets how such an order goes on: rest
+//   refundFailed?, receiptSends?, receiptDown? } sets how such an order goes
+//   on: refundFailed true makes its refund one the bank sent back, rest
 //   'failed' or 'paid', refunded true for all of it, refundedBy an amount
 //   somebody else refunded meanwhile (#1553), receiptSends that many sends
 //   of its receipt an hour ago, receiptDown true for a resend that answers
@@ -1469,6 +1470,15 @@ export function createSelling({
           },
         ]
       : [];
+    // Sent back by the bank: kept as failed, and counted nowhere.
+    if (kept.refundFailed)
+      refunds.unshift({
+        id: hex24(`refund-failed:${kept.order._id}`),
+        amount: total,
+        appFeeReturned: appFee,
+        status: 'failed',
+        createdAt: kept.refundFailed,
+      });
     return { ...kept.order, appFee, sellerAmount: total - appFee, refunds };
   }
 
@@ -1828,6 +1838,7 @@ export function createSelling({
         refunded,
         refuseCharge,
         refundedBy,
+        refundFailed,
         receiptSends,
         receiptDown,
       } = await read();
@@ -1850,6 +1861,11 @@ export function createSelling({
           kept.order.refunded >= kept.order.total
             ? 'refunded'
             : 'partially_refunded';
+      }
+      if (refundFailed) {
+        kept.refundFailed = iso();
+        kept.order.refunded = 0;
+        kept.order.paymentStatus = 'paid';
       }
       if (rest === 'paid') payPart(kept.order, 1);
       if (rest === 'failed')

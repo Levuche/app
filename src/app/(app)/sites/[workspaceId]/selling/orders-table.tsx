@@ -557,7 +557,17 @@ function OrderDetail({
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {detail.refunds.map((one, index) => (
                   <li key={index} className="flex justify-between gap-4">
-                    {one.at ? <LocalTime iso={one.at} /> : <span />}
+                    <span>
+                      {one.at ? <LocalTime iso={one.at} /> : null}
+                      {one.failed ? (
+                        <span
+                          className={`${hint} block`}
+                          data-order-refund-failed
+                        >
+                          {WORDS.sheet.refundFailed}
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="tabular-nums">
                       {money(one.amount, cur)}
                     </span>
