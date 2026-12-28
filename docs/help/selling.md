@@ -121,6 +121,24 @@ questions**:
 Changing a package, the deposit, the delivery time or a question asks you
 to confirm the section again.
 
+### A membership
+
+Fans join a membership by the month or the year and pay until they cancel.
+Choose **New membership**, then:
+
+- **Tiers**: give it one to four, the lowest first, each with a monthly
+  price. Add a yearly price to let fans pay for a year at once. Write what
+  members get, one thing on each line.
+- **Free trial** lets fans start with up to 30 free days. They give their
+  card when they join and pay when the trial ends, unless they cancel.
+- **Welcome message** and **Invite link** are for members only. Someone who
+  leaves keeps their place in your group until you remove them yourself.
+
+**Put on sale** saves it and lets a section sell it. If you change or
+remove a tier or a price later, members who already pay keep theirs, and
+new members get the new one. **Take off sale** stops new members joining;
+the ones you have stay and go on paying.
+
 ## Put a product on sale on your page
 
 A product reaches buyers through a section of your page.
@@ -128,7 +146,7 @@ A product reaches buyers through a section of your page.
 1. In the editor, choose **Add a section**, then **Featured product** or
    **Product in a list** for a download or something you ship, **Free
    download** for a free one, **Tip jar** for tips, **Service** for work you
-   do, or **Booking** for a call. A Booking section can also link to a
+   do, **Membership** for a membership, or **Booking** for a call. A Booking section can also link to a
    booking page you have elsewhere; then it sells nothing here.
 2. Open the section and pick your product. If it's still a draft,
    publish it in your **Store**, under **Products**, first. An empty title

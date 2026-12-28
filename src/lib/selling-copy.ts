@@ -75,6 +75,12 @@
  *   questions (productsTable.newService, sheet.service), and the deposit
  *   line on the section and the buy page's lines
  *   (BUYER_SELLING_WORDS.service).
+ * - Not on a board, added for memberships (#346): the Membership section's
+ *   name and hint (section.membership), its two Needs a fix lines
+ *   (needsAFix 'membership-setup' and 'membership-changed'), the sale
+ *   card's lines (saleCard.membership), New membership and its form
+ *   (productsTable.newMembership, sheet.membership), and what buyers read
+ *   (BUYER_SELLING_WORDS.membership).
  * - Not on a board, added for a new Seller terms or fee version (#198):
  *   every line of CREATOR_SELLING_WORDS.termsChange. Its feeRise sentence
  *   and the 30 days' notice are a PROPOSAL for counsel too.
@@ -142,6 +148,8 @@ export const SELLING_GATES = [
   'shipping-missing',
   'service-setup',
   'service-changed',
+  'membership-setup',
+  'membership-changed',
   'policies-missing',
   'seller-contact-missing',
   'sell-kind',
@@ -177,6 +185,22 @@ const PRICE = {
   free: 'Free',
   /** A shipped product whose sizes differ in price (#349). */
   from: (least: Money) => `From ${least}`,
+  /** A membership's monthly price (#346). */
+  aMonth: (price: Money) => `${price} a month`,
+};
+
+/** How a membership's prices, trial and renewal read (#346). */
+const MEMBERSHIP_LINES = {
+  every: {
+    month: PRICE.aMonth,
+    year: (price: Money) => `${price} a year`,
+  },
+  trial: (days: number) =>
+    days === 1 ? 'Free for the first day' : `Free for the first ${days} days`,
+  renews: {
+    month: 'Renews every month until you cancel.',
+    year: 'Renews every year until you cancel.',
+  },
 };
 
 /**
@@ -309,6 +333,16 @@ const NEEDS_A_FIX: Readonly<Record<SellingGateCode, FixLine>> = {
       `${section}: its packages, deposit, delivery time or questions changed. Confirm them to put it back on sale.`,
     fix: () => 'Open the section',
   },
+  'membership-setup': {
+    line: (section) =>
+      `${section}: its membership isn’t complete. It needs 1 to 4 tiers with different names and a monthly price each.`,
+    fix: () => 'Open your products',
+  },
+  'membership-changed': {
+    line: (section) =>
+      `${section}: its tiers, prices, perks or free trial changed. Confirm them to put it back on sale.`,
+    fix: () => 'Open the section',
+  },
   'policies-missing': {
     // `ships`: something on the page is shipped (#349).
     line: (_section, ships) =>
@@ -373,6 +407,14 @@ export const CREATOR_SELLING_WORDS = {
     service: {
       name: 'Service',
       hint: 'Work you do for one buyer, with your questions',
+    },
+    /** A Membership, ui's PricingTable selling one (#346). Not on a board. */
+    membership: {
+      name: 'Membership',
+      hint: 'Up to 4 tiers fans join by the month or the year',
+      /** In the editor, before a membership is picked. */
+      empty: 'Your tiers',
+      emptyHint: 'Pick a membership in this section’s settings to show them.',
     },
   },
 
@@ -1089,6 +1131,8 @@ export const CREATOR_SELLING_WORDS = {
     newCall: 'New call',
     /** Shown when the page's selling has a service type (#348). */
     newService: 'New service',
+    /** Shown when the page's selling has a membership type (#346). */
+    newMembership: 'New membership',
     filtersLabel: 'Show products',
     all: 'All',
     statuses: {
@@ -1107,6 +1151,7 @@ export const CREATOR_SELLING_WORDS = {
       call: 'Call',
       physical: 'Shipped product',
       service: 'Service',
+      membership: 'Membership',
     } as Record<string, string>,
     columns: {
       product: 'Product',
@@ -1173,6 +1218,7 @@ export const CREATOR_SELLING_WORDS = {
           `It starts as a draft: half an hour long, weekdays 9 to 5. ${rules} You can change all of it next.`,
       },
       newServiceTitle: 'New service',
+      newMembershipTitle: 'New membership',
       /**
        * What kind of product the sheet holds (#365): a download and a free
        * download are kinds of their own, and one never becomes the other.
@@ -1191,6 +1237,9 @@ export const CREATOR_SELLING_WORDS = {
         /** Custom work (#348). */
         service:
           'Work you do for one buyer after they pay, such as a review or a portrait. Give it up to 3 packages and a delivery time, then add your questions beside this form once it’s saved.',
+        /** A membership (#346). */
+        membership:
+          'Fans pay every month or every year, and get what you promise for as long as they pay.',
       },
       /** A price its kind of product can't take (#365), and what to do. */
       crossed: {
@@ -1233,6 +1282,8 @@ export const CREATOR_SELLING_WORDS = {
         call: 'Not on your page yet. Add a Booking section in the editor and pick it there.',
         service:
           'Not on your page yet. Add a Service section in the editor and pick it there.',
+        membership:
+          'Not on your page yet. Add a Membership section in the editor and pick it there.',
       },
       /**
        * The same, for a draft: a section's list offers only products that
@@ -1248,8 +1299,69 @@ export const CREATOR_SELLING_WORDS = {
         call: 'Not on your page yet. Publish it first, then add a Booking section in the editor and pick it there.',
         service:
           'Not on your page yet. Publish it first, then add a Service section in the editor and pick it there.',
+        membership:
+          'Not on your page yet. Put it on sale first, then add a Membership section in the editor and pick it there.',
       },
       openEditor: 'Open the editor',
+      /** A membership's own form (#346, #382). */
+      membership: {
+        name: 'Name',
+        nameHint: 'What fans read, like “The studio club”.',
+        nameProblem: 'Give it a name.',
+        summary: 'In a few words',
+        tiers: 'Tiers',
+        tiersLead: (most: number) =>
+          `Give it 1 to ${most} tiers, the lowest first. A higher tier also sees everything the lower ones do.`,
+        tier: (n: number) => `Tier ${n}`,
+        tierName: 'Tier name',
+        tierMissing: 'Name this tier.',
+        tierSame: 'Another tier has this name.',
+        month: (currency: string) => `Price a month, in ${currency}`,
+        monthProblem: 'Type a price above 0, like 5 or 7.50.',
+        year: (currency: string) => `Price a year, in ${currency}`,
+        yearHint: 'Leave it empty to sell this tier by the month only.',
+        yearProblem: 'Type a price above 0, or leave it empty.',
+        perks: 'What members get, one on each line',
+        perksProblem: (most: number, long: number) =>
+          `Up to ${most} lines, each up to ${long} characters.`,
+        add: 'Add a tier',
+        full: (most: number) => `That’s ${most} tiers, the most you can have.`,
+        up: (name: string) => `Move ${name} up`,
+        down: (name: string) => `Move ${name} down`,
+        remove: (name: string) => `Remove ${name}`,
+        /** Under the tiers, once it has been on sale. */
+        keep: 'Members who already pay keep their price and their tier, even when you change or remove them here.',
+        trial: 'Free trial',
+        trialHint:
+          'Fans give their card when they join and pay when the trial ends, unless they cancel.',
+        trialDays: 'Free days',
+        trialProblem: (most: number) =>
+          `Type a whole number from 1 to ${most}.`,
+        welcome: 'Welcome message',
+        welcomeHint: 'Members read it when they join. Nobody else sees it.',
+        community: 'Invite link',
+        communityHint:
+          'Such as a link to your group chat. Only members see it. Someone who leaves keeps their place there until you remove them yourself.',
+        communityProblem: 'Paste the whole link, starting with https://.',
+        refunds: 'Refunds',
+        refundsHint:
+          'What fans read before they pay, beside your Refund policy.',
+        /** The buttons: a draft, then on sale. */
+        save: 'Save draft',
+        saveLive: 'Save changes',
+        saving: 'Saving…',
+        publish: 'Put on sale',
+        publishHint:
+          'Then add a Membership section to your page and pick it there. Fans see it once you publish your page.',
+        unpublish: 'Take off sale',
+        unpublishHint:
+          'Nobody new can join. Members keep their membership and go on paying.',
+        deleteDraft: 'Delete draft',
+        /** Followed by Buildbase's own reason. */
+        failed: 'Couldn’t save that.',
+        fix: 'Fix what’s marked above, then save again.',
+        readOnly: 'Only the owner and admins can change this.',
+      },
       /** A service's deposit and questions (#348), beside its form. */
       service: {
         title: 'Deposit and questions',
@@ -1737,6 +1849,23 @@ export const CREATOR_SELLING_WORDS = {
         'Its packages, deposit, delivery time or questions changed. Confirm them to put it back on sale.',
       confirmNew: 'Confirm the changes',
     },
+    /** A Membership (#346). Not on a board. */
+    membership: {
+      facts:
+        'Selling a membership: you’re the seller, members pay you until they cancel, you give them what you promise and you handle refunds.',
+      termsHeading: 'Seller terms: memberships',
+      renews: 'Each one renews until the member cancels.',
+      trial: MEMBERSHIP_LINES.trial,
+      /** A tier's fee lines, under its name and price. */
+      planSplit: (tier: string, price: Money) => `${tier}, ${price}`,
+      /** Above the fee lines. */
+      eachPayment: 'For each payment:',
+      changed:
+        'Its tiers, prices, perks or free trial changed. Confirm them to put it back on sale. Members who already pay keep their price.',
+      confirmNew: 'Confirm the changes',
+      confirmAgain:
+        'Changing its tiers, a price, the perks or the trial asks you to confirm again. Members who already pay keep their price.',
+    },
     /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
     smallPrint: (feePercent: string) => ({
       before:
@@ -2115,6 +2244,9 @@ export const BUYER_SELLING_WORDS = {
 
   /** How a price reads on /buy (#357). */
   price: PRICE,
+
+  /** A membership (#346), on its section and /buy. Not on a board. */
+  membership: MEMBERSHIP_LINES,
 
   /** A service (#348), on its section and /buy. Not on a board. */
   service: {
@@ -2714,6 +2846,7 @@ export const BUYER_ACCOUNT_WORDS = {
     download: 'Download',
     call: 'Call',
     service: 'Custom work',
+    membership: 'Membership',
     shipped: 'Sent to you',
     tip: 'Tip',
     other: 'Order',
@@ -2722,6 +2855,7 @@ export const BUYER_ACCOUNT_WORDS = {
     download: 'Get your files',
     call: 'See the booking',
     service: 'See how it’s going',
+    membership: 'See your membership',
     shipped: 'Track it',
     tip: 'See your order',
     other: 'See your order',

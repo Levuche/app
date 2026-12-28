@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import type { SellingGateCode } from '../lib/selling-copy.ts';
 import type { CallTimes } from '../lib/selling/calls.ts';
 import type { DraftBlock, SellingContext } from '../lib/selling/gates.ts';
+import {
+  membershipText,
+  type MembershipTerms,
+} from '../lib/selling/memberships.ts';
 import { serviceText, type ServiceTerms } from '../lib/selling/services.ts';
 import type { ShippingRate } from '../lib/selling/shipped.ts';
 
@@ -60,6 +64,18 @@ export const madeUpService = (days: number): ServiceTerms => ({
   ],
   questions: [
     { key: 'brief', label: 'Made-up question?', kind: 'text', required: true },
+  ],
+});
+/** A membership with one tier, at made-up terms (#346). */
+export const madeUpMembership = (trialDays: number): MembershipTerms => ({
+  trialDays,
+  tiers: [
+    {
+      id: 't1',
+      name: 'Made-up tier',
+      perks: ['Made-up perk'],
+      month: { variantId: 'v1', priceId: 'p1', amount: MADE_UP_AMOUNT },
+    },
   ],
 });
 export const draftOf = (...blocks: DraftBlock[]) => ({ pages: [{ blocks }] });
@@ -300,6 +316,29 @@ export const ONLY: Record<
       },
     };
     return draftOf({ id: 'b1', type: 'service-card', props: { sell } });
+  },
+  'membership-setup': (context) => {
+    // A Membership (#346) whose item a page can't sell yet: made up.
+    const item = context.items.item1;
+    assert.ok(item);
+    item.typeKey = 'membership';
+    item.membership = null;
+    return draftOf({ id: 'b1', type: 'pricing-table', props: { sell } });
+  },
+  'membership-changed': (context) => {
+    // Its free trial changed since the press; its first price didn't.
+    const item = context.items.item1;
+    assert.ok(item);
+    item.typeKey = 'membership';
+    item.membership = madeUpMembership(14);
+    context.confirmations = {
+      b1: {
+        ...context.confirmations.b1,
+        typeKey: 'membership',
+        membership: membershipText(madeUpMembership(7)),
+      },
+    };
+    return draftOf({ id: 'b1', type: 'pricing-table', props: { sell } });
   },
   'policies-missing': (context) => {
     context.policies = { terms: true, refund: false, privacy: true };

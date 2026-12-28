@@ -14,12 +14,19 @@ import type { CallTimes } from './calls.ts';
 import {
   cardCurrent,
   onlyLengthChanged,
+  onlyMembershipChanged,
   onlyServiceChanged,
   type SaleCard,
 } from './current.ts';
 import type { BuildbaseFeeRule, FeeSplit } from './fees.ts';
 import type { LiveItem } from './gates.ts';
 import { cardFor, priceTerms, type PriceMode } from './price-terms.ts';
+import {
+  MEMBERSHIP_TYPE,
+  type MembershipPlan,
+  type MembershipTerms,
+  readMembershipText,
+} from './memberships.ts';
 import { readServiceText, type ServiceTerms } from './services.ts';
 import { isShipped, readChoices } from './shipped.ts';
 
@@ -72,7 +79,18 @@ export interface SaleCardView {
   lengthChanged?: true;
   /** Custom work (#348): what the card lists, and each package's lines. */
   service?: { terms: ServiceTerms; splits: FeeSplit[] };
-  /** Stale only because a service's details changed, not its price. */
+  /**
+   * A membership (#346): what the card lists, and the fee lines of one
+   * payment for each tier and period.
+   */
+  membership?: {
+    terms: MembershipTerms;
+    plans: { plan: MembershipPlan; split: FeeSplit }[];
+  };
+  /**
+   * Stale only because a service's or a membership's details changed, not
+   * its price.
+   */
   detailsChanged?: true;
   shown: SaleCardShown;
 }
@@ -161,11 +179,14 @@ export const staleByLength = (
   now: SaleCard
 ) => onlyLengthChanged(latest, now);
 
-/** Whether a stale card differs from its press only by a service's details. */
+/**
+ * Whether a stale card differs from its press only by a service's or a
+ * membership's details.
+ */
 export const staleByDetails = (
   latest: SaleCard | null | undefined,
   now: SaleCard
-) => onlyServiceChanged(latest, now);
+) => onlyServiceChanged(latest, now) || onlyMembershipChanged(latest, now);
 
 /** Whether a press still matches the card as the server works it out now. */
 export function pressHolds(shown: SaleCardShown, now: SaleCardShown) {
@@ -204,7 +225,11 @@ export function readShown(value: unknown): SaleCardShown | null {
     // Custom work (#348): exactly the text serviceText writes, or none.
     (card.service !== undefined &&
       card.service !== null &&
-      !readServiceText(card.service))
+      !readServiceText(card.service)) ||
+    // A membership (#346): the same, and never sold without its text.
+    (card.typeKey === MEMBERSHIP_TYPE
+      ? !readMembershipText(card.membership)
+      : Boolean(card.membership))
   )
     return null;
   if (
@@ -240,6 +265,9 @@ export function readShown(value: unknown): SaleCardShown | null {
         ? { minutes: card.minutes }
         : {}),
       ...(typeof card.service === 'string' ? { service: card.service } : {}),
+      ...(typeof card.membership === 'string'
+        ? { membership: card.membership }
+        : {}),
     },
     feeRuleHash: value.feeRuleHash,
     termsVersion: value.termsVersion,

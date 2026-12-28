@@ -8,8 +8,9 @@
  *   and, for pay what you want (#357), its mode, minimum, suggested amount
  *   and maximum, for a shipped product (#349) every size's price, for a
  *   call (#369) its length, and for custom work (#348) its packages,
- *   deposit, delivery time and questions. Nothing else makes it stale, a
- *   new terms or fee version included.
+ *   deposit, delivery time and questions, and for a membership (#346) its
+ *   tiers, prices, perks and trial. Nothing else makes it stale, a new
+ *   terms or fee version included.
  * - The page's Seller terms hold while the version in effect is the one
  *   accepted, with the same text.
  */
@@ -52,6 +53,12 @@ export interface SaleCard {
    * else.
    */
   service?: string | null;
+  /**
+   * A membership (#346): its tiers, their monthly and yearly prices, what
+   * members get and the free trial, as one text (memberships.ts
+   * membershipText). Null or left out for anything else.
+   */
+  membership?: string | null;
 }
 
 /** The keys a press is held to, and nothing else. */
@@ -69,6 +76,7 @@ export const CARD_KEYS = [
   'choices',
   'minutes',
   'service',
+  'membership',
 ] as const satisfies readonly (keyof SaleCard)[];
 
 /**
@@ -102,7 +110,8 @@ const compared = (card: SaleCard, key: (typeof CARD_KEYS)[number]) =>
           key === 'maximum' ||
           key === 'choices' ||
           key === 'minutes' ||
-          key === 'service'
+          key === 'service' ||
+          key === 'membership'
         ? (card[key] ?? null)
         : card[key];
 
@@ -163,6 +172,22 @@ export const onlyServiceChanged = (
   Boolean(card && section) &&
   !cardCurrent(card, section) &&
   cardCurrent({ ...card!, service: null }, { ...section!, service: null });
+
+/**
+ * Whether only a membership's tiers, other prices, perks or trial changed
+ * since the press (#346): its first price is the same, so the line says the
+ * membership changed, not the price.
+ */
+export const onlyMembershipChanged = (
+  card: SaleCard | null | undefined,
+  section: SaleCard | null | undefined
+): boolean =>
+  Boolean(card && section) &&
+  !cardCurrent(card, section) &&
+  cardCurrent(
+    { ...card!, membership: null },
+    { ...section!, membership: null }
+  );
 
 /** One published version of an agreement, as levuche.com publishes it. */
 export interface AgreementVersion {

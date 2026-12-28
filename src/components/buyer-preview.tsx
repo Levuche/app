@@ -15,6 +15,7 @@ import type { SellerContact } from '@/lib/seller-contact';
 import { OrderContact } from '@/components/seller-contact-lines';
 import type { FeeSplit } from '@/lib/selling/fees';
 import { serviceSummary } from '@/lib/selling/service-buy';
+import type { MembershipTerms } from '@/lib/selling/memberships';
 import type { ServiceTerms } from '@/lib/selling/services';
 import type { ShipView } from '@/lib/selling/ship-buy';
 import type { PreviewPolicyKind } from '@/lib/selling/buyer-preview';
@@ -97,6 +98,7 @@ export function BuyerPreview({
     currency: string;
     choices?: string | null;
     service?: ServiceTerms;
+    membership?: MembershipTerms;
   };
   /** Pay what you want: the buy page's amount box, shown disabled. */
   buyAmount?: BuyAmount;

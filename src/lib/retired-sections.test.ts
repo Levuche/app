@@ -99,6 +99,7 @@ const EVER_SAVED = [
   'lead-magnet',
   'tip-jar',
   'service-card',
+  'pricing-table',
 ];
 
 const UNKNOWN = 'A section Levuche knows';

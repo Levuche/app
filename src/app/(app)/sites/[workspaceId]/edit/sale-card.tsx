@@ -7,7 +7,8 @@ import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { lengthWords } from '@/lib/selling/calls';
 import { sellerTermsHref } from '@/lib/selling/decisions';
-import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { planPrice } from '@/lib/selling/membership-words';
+import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import type { SaleCardView } from '@/lib/selling/sale-card';
 import type {
   SaleCardLoaded,
@@ -145,9 +146,13 @@ export function SaleCard({
 
   const { card } = read;
   // Custom work (#348): its packages, delivery time and questions.
-  const { service } = card;
+  const { service, membership } = card;
   const price = productPriceWords(
-    { ...card.shown.card, service: service?.terms },
+    {
+      ...card.shown.card,
+      service: service?.terms,
+      membership: membership?.terms,
+    },
     CREATOR_SELLING_WORDS.price
   );
   const money = (amount: number) =>
@@ -232,7 +237,9 @@ export function SaleCard({
           {shipped
             ? WORDS.shipped.changed
             : card.detailsChanged
-              ? WORDS.service.changed
+              ? membership
+                ? WORDS.membership.changed
+                : WORDS.service.changed
               : card.lengthChanged && minutes
                 ? WORDS.lengthChanged(lengthWords(minutes))
                 : WORDS.priceChanged(price)}
@@ -266,6 +273,29 @@ export function SaleCard({
               {one.label}
             </li>
           ))}
+        </ul>
+      ) : null}
+      {membership ? (
+        <ul
+          className="m-0 flex list-none flex-col gap-1 p-0"
+          data-sale-card-membership
+        >
+          {membership.terms.tiers.map((tier) => (
+            <li key={tier.id} data-sale-card-tier>
+              {tier.name}
+              {tier.perks.length ? (
+                <span className={`${hint} block`}>
+                  {tier.perks.join(' · ')}
+                </span>
+              ) : null}
+            </li>
+          ))}
+          <li className={hint}>
+            {membership.terms.trialDays
+              ? `${WORDS.membership.trial(membership.terms.trialDays)}. `
+              : null}
+            {WORDS.membership.renews}
+          </li>
         </ul>
       ) : null}
       {call && minutes ? (
@@ -335,6 +365,28 @@ export function SaleCard({
                 <SaleSplit split={{ ...split, free: false }} labels={labels} />
               </div>
             ))
+          ) : membership ? (
+            <>
+              <p className={hint}>{WORDS.membership.eachPayment}</p>
+              {membership.plans.map(({ plan, split }) => (
+                <div key={plan.variantId} className="flex flex-col gap-1">
+                  <p className={hint} data-sale-card-split={plan.period}>
+                    {WORDS.membership.planSplit(
+                      plan.tier.name,
+                      planPrice(
+                        plan,
+                        split.currency,
+                        BUYER_SELLING_WORDS.membership
+                      )
+                    )}
+                  </p>
+                  <SaleSplit
+                    split={{ ...split, free: false }}
+                    labels={labels}
+                  />
+                </div>
+              ))}
+            </>
           ) : service && service.splits.length > 1 ? (
             service.splits.map((split, at) => (
               <div
@@ -382,7 +434,11 @@ export function SaleCard({
       </a>
       {confirmed ? (
         <p className={hint}>
-          {shipped ? WORDS.shipped.confirmAgain : WORDS.confirmAgain}
+          {shipped
+            ? WORDS.shipped.confirmAgain
+            : membership
+              ? WORDS.membership.confirmAgain
+              : WORDS.confirmAgain}
         </p>
       ) : (
         <>
@@ -397,7 +453,9 @@ export function SaleCard({
                     ? WORDS.shipped.termsHeading
                     : service
                       ? WORDS.service.termsHeading
-                      : WORDS.termsHeading}
+                      : membership
+                        ? WORDS.membership.termsHeading
+                        : WORDS.termsHeading}
           </p>
           <p className={hint}>
             {call
@@ -412,7 +470,9 @@ export function SaleCard({
                     ? WORDS.shipped.facts
                     : service
                       ? WORDS.service.facts
-                      : WORDS.downloadFacts}
+                      : membership
+                        ? WORDS.membership.facts
+                        : WORDS.downloadFacts}
           </p>
           <p className={hint}>
             {small.before}{' '}
@@ -442,7 +502,9 @@ export function SaleCard({
               ? shipped
                 ? WORDS.shipped.confirm
                 : card.detailsChanged
-                  ? WORDS.service.confirmNew
+                  ? membership
+                    ? WORDS.membership.confirmNew
+                    : WORDS.service.confirmNew
                   : card.lengthChanged
                     ? WORDS.confirmNewLength
                     : WORDS.confirmNewPrice

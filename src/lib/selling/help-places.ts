@@ -38,6 +38,7 @@ export const PRODUCT_HELP: Record<ProductKind, HelpPlace> = {
   call: { guide: 'selling', place: 'a-calls-hours' },
   shipped: { guide: 'selling', place: 'products-you-ship' },
   service: { guide: 'selling', place: 'a-service' },
+  membership: { guide: 'selling', place: 'a-membership' },
 };
 
 /** Where Help in an order's sheet opens. */
