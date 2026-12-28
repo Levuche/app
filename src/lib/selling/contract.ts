@@ -853,52 +853,39 @@ export const receiptLimited: Schema = {
 };
 
 /**
- * marketplace.sellers.list, 200 (#771). Not described yet; read in the dev
- * console on 2026-12-10 as a page of sellers, each with its id and
- * subject (the console hands it on under `data`).
+ * server.commerce.sellers.pause.create, 200: the seller as the app's server
+ * reads it (`SellerServerView`): no email, Stripe account or payout detail.
  */
-export const sellersPage: Schema = {
+export const pausedSeller: Schema = {
   type: 'object',
-  required: ['docs', 'hasNextPage', 'page', 'totalDocs', 'totalPages'],
+  required: ['id', 'workspaceId', 'status', 'pausedBy'],
+  properties: {
+    id: { type: 'string' },
+    workspaceId: { type: 'string' },
+    status: { type: 'string' },
+    pausedBy: { type: 'string', const: 'org' },
+  },
+};
+
+/**
+ * server.commerce.sellers.list, 200, asked for one workspace's seller (#771).
+ */
+export const serverSellers: Schema = {
+  type: 'object',
+  required: ['docs', 'next'],
   properties: {
     docs: {
       type: 'array',
       items: {
         type: 'object',
-        required: ['_id', 'subject', 'status'],
+        required: ['id', 'workspaceId', 'status'],
         properties: {
-          _id: { type: 'string' },
-          subject: {
-            type: 'object',
-            required: ['type', 'id'],
-            properties: {
-              type: { type: 'string', enum: ['user', 'workspace', 'org'] },
-              id: { type: 'string' },
-            },
-          },
+          id: { type: 'string' },
+          workspaceId: { type: 'string' },
           status: { type: 'string' },
         },
       },
     },
-    hasNextPage: { type: 'boolean' },
-    hasPrevPage: { type: 'boolean' },
-    limit: integer,
-    page: integer,
-    totalDocs: integer,
-    totalPages: integer,
-  },
-};
-
-/**
- * marketplace.sellers.pause.create, 200. Not described yet; the
- * description promises the seller with its history.
- */
-export const pausedSeller: Schema = {
-  type: 'object',
-  required: ['history'],
-  properties: {
-    status: { type: 'string', const: 'paused' },
-    history: { type: 'array' },
   },
 };
 
@@ -1131,12 +1118,12 @@ export const OPERATIONS = {
     path: 'POST /api/v1/public/token/exchange',
     answers: { 200: tokenExchange, 400: validationRefusal },
   },
-  'marketplace.sellers.list': {
-    path: 'GET /api/marketplace/sellers',
-    answers: { 200: sellersPage, 400: validationRefusal },
+  'server.commerce.sellers.list': {
+    path: 'GET /api/v1/server/commerce/sellers',
+    answers: { 200: serverSellers, 400: validationRefusal },
   },
-  'marketplace.sellers.pause.create': {
-    path: 'POST /api/marketplace/sellers/{id}/pause',
+  'server.commerce.sellers.pause.create': {
+    path: 'POST /api/v1/server/commerce/sellers/{id}/pause',
     answers: {
       200: pausedSeller,
       400: validationRefusal,
