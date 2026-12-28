@@ -38,7 +38,12 @@ import { type RefundRace, refundWhatIsLeft } from '@/lib/selling/refund-race';
 import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
 import { ORDER_HELP } from '@/lib/selling/help-places';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
-import { buyerPaid, orderNumber, sellerGets } from '@/lib/selling/orders-view';
+import {
+  buyerPaid,
+  orderNumber,
+  sellerGets,
+  shownStanding,
+} from '@/lib/selling/orders-view';
 import { orderTone } from '@/lib/selling/status-tones';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { ResendReceipt } from './order-receipt';
@@ -203,7 +208,7 @@ export function OrdersTable({
                           data-order-status={row.standing}
                         >
                           <StatusChip tone={orderTone(row.standing)}>
-                            {standingWords(row.standing)}
+                            {standingWords(shownStanding(row))}
                           </StatusChip>
                           {row.refunded && row.standing !== 'refunded' ? (
                             <span className="text-lv-text-2 text-app-small mt-1 block">
@@ -430,7 +435,7 @@ function OrderDetail({
     >
       <p className="m-0 lg:col-span-2" data-order-sheet-status>
         <StatusChip tone={orderTone(detail.standing)}>
-          {standingWords(detail.standing)}
+          {standingWords(shownStanding(detail))}
         </StatusChip>
       </p>
 
@@ -484,7 +489,9 @@ function OrderDetail({
                 <dd className={sum}>−{money(detail.discount.off, cur)}</dd>
               </>
             ) : null}
-            <dt>{WORDS.sheet.total}</dt>
+            <dt>
+              {detail.renews ? WORDS.sheet.member.pays : WORDS.sheet.total}
+            </dt>
             <dd className={sum}>{buyerPaid(detail, ORDER_WORDS)}</dd>
             {/* Before the fee and the seller's part, which are what's left. */}
             {detail.refunded ? (

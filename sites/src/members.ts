@@ -232,8 +232,12 @@ export const DONE = [
   'unsure',
 ] as const;
 export type Done = (typeof DONE)[number];
-const doneOf = (value: string | null): Done | null =>
-  DONE.includes(value as Done) ? (value as Done) : null;
+/** What they just did here, unless it no longer holds (an old address). */
+const doneOf = (value: string | null, status: string): Done | null => {
+  const done = DONE.find((one) => one === value);
+  if (done === 'cancelled' && status !== 'ending') return null;
+  return done === 'kept' && status === 'ending' ? null : (done ?? null);
+};
 
 type MembershipAnswer =
   | { kind: 'page'; status: number; view: MembershipView }
@@ -309,7 +313,7 @@ export async function membershipPage({
       yearly: Boolean(
         sold.now(member.itemId)?.terms.tiers.some((one) => one.year)
       ),
-      done: doneOf(url.searchParams.get('done')),
+      done: doneOf(url.searchParams.get('done'), member.status),
       preview: null,
       action: paths.membership,
       here,

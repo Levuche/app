@@ -65,8 +65,20 @@ const stands = (order: SaleDetail, filter: OrderFilter) =>
 /** How an order is named in the table: the end of its id, in capitals. */
 export const orderNumber = (id: string) => id.slice(-8).toUpperCase();
 
+/** How an order stands, as a creator reads it. */
+export type ShownStanding = OrderStanding | 'joined';
+
+/**
+ * A membership nothing went wrong with is "Joined", not "Paid": in a free
+ * trial nothing has been paid yet, and the list doesn't know (#346).
+ */
+export const shownStanding = (
+  order: Pick<SaleDetail, 'standing' | 'renews'>
+): ShownStanding =>
+  order.renews && order.standing === 'paid' ? 'joined' : order.standing;
+
 export interface OrderWords {
-  standing: (standing: OrderStanding) => string;
+  standing: (standing: ShownStanding) => string;
   money: (amount: number, currency: string) => string;
   /** What came in of a price that hasn't been paid in full. */
   paidOf: (paid: string, total: string) => string;
@@ -115,7 +127,7 @@ export function orderTexts(order: SaleDetail, words: OrderWords): string[] {
     ]),
     order.buyer.name ?? '',
     order.buyer.email ?? '',
-    words.standing(order.standing),
+    words.standing(shownStanding(order)),
     words.money(order.total, order.currency),
     words.money(order.paid, order.currency),
     words.money(order.sellerAmount, order.currency),
@@ -228,7 +240,7 @@ export function ordersCsv(
         .join('; '),
       order.buyer.name ?? '',
       order.buyer.email ?? '',
-      words.standing(order.standing),
+      words.standing(shownStanding(order)),
       order.currency.toUpperCase(),
       order.renews
         ? buyerPaid(order, words)
