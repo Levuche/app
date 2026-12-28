@@ -9,11 +9,13 @@ import {
   type SiteTheme,
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
+import { BuyCode } from '@/components/buy-code';
 import { CreatorPage } from '@/components/creator-page';
 import { CheckoutContact } from '@/components/seller-contact-lines';
 import type { SellerContact } from '@/lib/seller-contact';
 import { REMINDER_FIELD } from '@/lib/selling/buyer-news';
 import { BUYER_SELLING_WORDS } from '@/lib/selling-copy';
+import { CODE_FIELD, type CodeBox, codeIn } from '@/lib/selling/codes';
 import type {
   ServiceInvalid,
   ServiceSummary,
@@ -86,6 +88,7 @@ export function BuyView({
   call,
   news = false,
   remind = false,
+  code,
   service,
   home,
   theme,
@@ -158,6 +161,8 @@ export function BuyView({
    * own under the news one, unticked too.
    */
   remind?: boolean;
+  /** Ask for a discount code (#263), and say what the one typed does. */
+  code?: CodeBox;
   /** The creator's page, for Back to the page. */
   home: string;
   theme?: SiteTheme;
@@ -371,7 +376,10 @@ export function BuyView({
               backHref={home}
               retryHref={retry ?? action}
               smallPrint={
-                <span className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2">
+                  {code && state === 'open' && !claim ? (
+                    <BuyCode code={code} />
+                  ) : null}
                   {/* ui's box always starts empty. One the buyer ticked
                       comes back as they left it, drawn here like ui's:
                       the small print is inside its form, right under. */}
@@ -439,7 +447,7 @@ export function BuyView({
                       ? BUYER_SELLING_WORDS.claim.hosted(seller)
                       : BUYER_SELLING_WORDS.checkout.hosted(seller).line}
                   </span>
-                </span>
+                </div>
               }
               labels={{
                 ...(note
@@ -485,6 +493,7 @@ function PickTime({
   const tz = call.zone;
   const { from } = pick;
   const ref = refIn(action);
+  const code = codeIn(action);
   const at = (choice: { from?: string; day?: string; slot?: string }) =>
     timesHref(action, { tz, ...choice });
   return (
@@ -521,8 +530,12 @@ function PickTime({
         slotHref={(slot) => at({ slot })}
         zoneAction={action}
         // A form that asks drops its address's own query, so an affiliate's
-        // code (app#1024) goes along as a field.
-        zoneFields={{ from, ...(ref ? { ref } : {}) }}
+        // code (app#1024) and a discount code (#263) go along as fields.
+        zoneFields={{
+          from,
+          ...(ref ? { ref } : {}),
+          ...(code ? { [CODE_FIELD]: code } : {}),
+        }}
         earlierHref={pick.earlier ? at({ from: pick.earlier }) : undefined}
         laterHref={pick.later ? at({ from: pick.later }) : undefined}
       />

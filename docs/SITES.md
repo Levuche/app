@@ -917,6 +917,8 @@ The Worker needs, per deploy:
   checkout answer recorded in that environment, not from memory.
 - Optional `BUY_ITEM_CACHE_SECONDS` (default 60): how long an item read is
   reused.
+- Optional `DISCOUNT_CODES`: `on` takes creators' discount codes on `/buy`
+  ([SELLING.md](SELLING.md#discount-codes-263)). Set it in the app Worker too.
 - Optional `BUYER_EMAILS`: `on` asks buyers about the seller's emails
   ([below](#emails-from-the-seller-279)) and sends what creators write to
   them. Set it in the app Worker too. `BUYER_EMAILS_PER_DAY` (default 1000)

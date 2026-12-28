@@ -603,6 +603,14 @@ export function OrderView({
             back: BUYER_SELLING_WORDS.backToPage,
           }}
         />
+        {order.discount ? (
+          <SiteText className="text-sm" data-order-discount="">
+            {WORDS.code(
+              order.discount.code,
+              formatPrice({ amount: order.discount.off, currency: cur })
+            )}
+          </SiteText>
+        ) : null}
         {summary ? (
           // Under the order, as ui's OrderSummary has no place for it.
           <SiteText className="whitespace-pre-line" data-order-about>

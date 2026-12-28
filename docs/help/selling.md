@@ -121,6 +121,33 @@ questions**:
 Changing a package, the deposit, the delivery time or a question asks you
 to confirm the section again.
 
+## Discount codes
+
+If your page offers them, **Discount codes** lets you give buyers some money
+off. Choose **New code** and pick a word people can remember, such as
+SUMMER. You can't change the word later.
+
+- **What it takes off** is a percentage of the price, or an amount of money.
+- **What it works on** is every product, or only the ones you pick.
+- **How many times it can be used** counts all buyers together. Leave it
+  empty for no limit.
+- **Each buyer can use it once** goes by the email address they buy with.
+- **Starts** and **Ends** are in your own time zone. Leave them empty to
+  start now and keep it going.
+
+Buyers type the code where they pay and see the new price before they do.
+From the menu beside a code, **Copy link** gives a link to a product with
+the code already typed in, for a post or a story. To show a code on your
+page, add the **Discount code** section and type it there.
+
+**Turn off** stops a code without losing it. **Delete code** ends it for
+good. Orders made with it stay as they are.
+
+The money off comes out of what you'd get, and shipping isn't discounted. A
+code never takes the whole price off: to give something away, make a
+[free download](free-downloads.md). Codes don't work on tips, on pay what
+you want, or on a service with a deposit.
+
 ## Put a product on sale on your page
 
 A product reaches buyers through a section of your page.

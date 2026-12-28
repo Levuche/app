@@ -11,6 +11,7 @@
 
 import { CALL_TYPE } from './calls.ts';
 import { type OrderCall, readOrderCall } from './booking.ts';
+import { orderCode } from './code-names.ts';
 
 const HEX24 = /^[a-f0-9]{24}$/;
 /** Buildbase's order tokens are short hex or base64url strings. */
@@ -112,6 +113,8 @@ export interface OrderView {
   call: OrderCall | null;
   /** What the buyer paid, in the order's currency's minor units. */
   total: { amount: number; currency: string };
+  /** The discount code it was paid with (#263), and what it took off. */
+  discount: { code: string; off: number } | null;
   /** When it was paid, or its first part was; ISO, null before. */
   paidAt: string | null;
   /** A price in parts (#395): what's paid, what's left; null for others. */
@@ -424,6 +427,7 @@ export function readOrderView(body: unknown): OrderView | null {
     call:
       lines[0]?.typeKey === CALL_TYPE ? readOrderCall(lines[0].booking) : null,
     total: { amount: count(order.total), currency },
+    discount: orderCode(order),
     paidAt: paidAtOf(order),
     parts: orderPartsOf(order),
     refunded: { amount: count(order.refunded), currency },
