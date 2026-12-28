@@ -4,6 +4,7 @@ import { useTracking } from '@buildbase/sdk/tracking';
 import { useActionState, useEffect, useRef } from 'react';
 import { useTrackOnce } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
+import { madePage, markMadePage } from '@/lib/home-start-tab';
 import { quickCopy } from './actions';
 import { ReferralFields } from './new-site-form';
 
@@ -13,21 +14,30 @@ import { ReferralFields } from './new-site-form';
  * fill. The button is there for a browser without script, or to try again
  * after a problem. A guest (#1108) who came this way is counted once
  * (`guest_started`), with no props.
+ *
+ * With `made`, they made the page on levuche.com: it is in this browser, not
+ * in the address the server saw, so it goes along with the form. The same
+ * page a second time (Back, or another press) opens the one already made.
  */
 export function QuickCopyForm({
   token,
   name,
+  made = false,
   guest,
   userId,
 }: {
-  token: string;
+  /** The example to copy; none for a page made on levuche.com without one. */
+  token?: string;
   name: string;
+  made?: boolean;
   guest: boolean;
   userId: string;
 }) {
   const { track } = useTracking();
   const [state, action, pending] = useActionState(quickCopy, {});
   const form = useRef<HTMLFormElement>(null);
+  const page = useRef<HTMLInputElement>(null);
+  const again = useRef<HTMLInputElement>(null);
   const sent = useRef(false);
   useTrackOnce(
     guest ? 'guest_started' : undefined,
@@ -37,8 +47,18 @@ export function QuickCopyForm({
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
+    const kept = made ? madePage() : null;
+    if (kept && page.current && again.current) {
+      page.current.value = kept.made;
+      if (kept.sent) again.current.value = '1';
+      markMadePage(true);
+    }
     form.current?.requestSubmit();
-  }, []);
+  }, [made]);
+  // It wasn't made after all, so a reload may try again.
+  useEffect(() => {
+    if (state.error && page.current?.value) markMadePage(false);
+  }, [state]);
 
   return (
     <form
@@ -48,10 +68,17 @@ export function QuickCopyForm({
       className="flex flex-col items-start gap-3"
       onSubmit={() => track('create_from_showcase')}
     >
-      <input type="hidden" name="showcase" value={token} />
+      {token ? <input type="hidden" name="showcase" value={token} /> : null}
+      {made ? (
+        <>
+          <input ref={page} type="hidden" name="made" defaultValue="" />
+          <input ref={again} type="hidden" name="again" defaultValue="" />
+        </>
+      ) : null}
       <ReferralFields />
       <p className="m-0" role="status">
-        {state.error ?? `Making your copy of ${name}…`}
+        {state.error ??
+          (made ? 'Making your page…' : `Making your copy of ${name}…`)}
       </p>
       <button
         type="submit"
