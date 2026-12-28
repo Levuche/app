@@ -677,6 +677,8 @@ function membershipSection(
               },
             ]
       }
+      // No price yet, so nothing it's paid by.
+      {...(terms ? {} : { labels: { month: '' } })}
       {...(sale
         ? {}
         : {
