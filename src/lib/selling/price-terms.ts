@@ -20,6 +20,7 @@ import { formatPrice } from '../billing.ts';
 import { callMinutes, type CallTimes } from './calls.ts';
 import { modeOf, type SaleCard } from './current.ts';
 import type { LiveItem, LivePrice } from './gates.ts';
+import { membershipText, type MembershipTerms } from './memberships.ts';
 import { serviceText, type ServiceTerms } from './services.ts';
 import { choicesOf, choicesText, isShipped, priceSpan } from './shipped.ts';
 import { minorDigits } from '../currency.ts';
@@ -130,13 +131,14 @@ export function priceTerms(
 
 /**
  * What a sale card takes from its item: a call's times (#369) and custom
- * work's terms (#348) with it.
+ * work's (#348) or a membership's (#346) terms with it.
  */
 export interface CardItem {
   id: string;
   typeKey: string;
   call?: CallTimes | null;
   service?: ServiceTerms | null;
+  membership?: MembershipTerms | null;
   variants?: readonly { id: string; bookingSlots?: number }[];
 }
 
@@ -179,6 +181,8 @@ export function cardFor(
     ...(minutes === null ? {} : { minutes }),
     // Custom work (#348): everything else its card confirms.
     ...(item.service ? { service: serviceText(item.service) } : {}),
+    // A membership (#346): every tier and period its card confirms.
+    ...(item.membership ? { membership: membershipText(item.membership) } : {}),
   };
 }
 
@@ -204,6 +208,8 @@ export interface PriceInWords {
   free: string;
   /** A product whose sizes have different prices (#349). */
   from: (least: string) => string;
+  /** A membership's monthly price (#346). */
+  aMonth: (price: string) => string;
 }
 
 /**

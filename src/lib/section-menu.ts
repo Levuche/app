@@ -176,6 +176,12 @@ export const SELLING_CHOICES: readonly SectionChoice[] = [
     hint: CREATOR_SELLING_WORDS.section.service.hint,
     group: 'selling',
   },
+  {
+    type: 'pricing-table',
+    label: CREATOR_SELLING_WORDS.section.membership.name,
+    hint: CREATOR_SELLING_WORDS.section.membership.hint,
+    group: 'selling',
+  },
 ];
 
 /** Every section the panel can list, in its order: by group. */

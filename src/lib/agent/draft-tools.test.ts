@@ -283,6 +283,13 @@ test('with a site_id, list_sections and the catalog add the selling sections of 
             can_add: true,
             note: CREATOR_SELLING_WORDS.agent.canAdd,
           },
+          {
+            type: 'pricing-table',
+            name: 'Membership',
+            shows: 'Up to 4 tiers fans join by the month or the year',
+            can_add: true,
+            note: CREATOR_SELLING_WORDS.agent.canAdd,
+          },
         ]
       );
     }
@@ -1506,6 +1513,7 @@ const SELLING_SECTIONS = [
   ['pack-row', 'Product in a list'],
   ['tip-jar', 'Tip jar'],
   ['service-card', 'Service'],
+  ['pricing-table', 'Membership'],
 ] as const;
 
 test('update_section and add_section say when a section’s button words won’t read (#753)', async () => {

@@ -21,6 +21,11 @@ import { readSellerContact } from './seller-contact.ts';
 import { type BuyItem, readBuyItem } from './selling/buy.ts';
 import { callOf, slotsOf } from './selling/calls.ts';
 import { readLivePrice } from './selling/price-terms.ts';
+import {
+  MEMBERS_RESOURCE,
+  MEMBERSHIP_TYPE,
+  readMembership,
+} from './selling/memberships.ts';
 import { readService, SERVICE_TYPE } from './selling/services.ts';
 import {
   isShipped,
@@ -176,6 +181,9 @@ export function readItem(body: unknown): LiveItem | null {
         )
       : [],
     ...(body.typeKey === SERVICE_TYPE ? { service: readService(body) } : {}),
+    ...(body.typeKey === MEMBERSHIP_TYPE
+      ? { membership: readMembership(body) }
+      : {}),
     ...(isShipped(body.typeKey) ? { ships: readItemShipping(body) } : {}),
     // A call's times (#369), for its length, zone and rules.
     ...(callOf(body) ? { call: callOf(body) } : {}),
@@ -201,6 +209,7 @@ interface SellerBenefit {
   seriesId?: string;
   url?: string;
   text?: string;
+  resourceType?: string;
 }
 
 /** The file series an item's file benefits name, to read their releases. */
@@ -244,13 +253,19 @@ export function readContents(
       seriesId: typeof one.seriesId === 'string' ? one.seriesId : undefined,
       url: typeof one.url === 'string' ? one.url : undefined,
       text: typeof one.text === 'string' ? one.text : undefined,
+      resourceType:
+        typeof one.resourceType === 'string' ? one.resourceType : undefined,
     }));
   // Custom work (#348) is the seller's own step after paying: only a
   // `manual` benefit gives the order something to mark Started and
   // Delivered.
   const service = body.typeKey === SERVICE_TYPE;
+  const membership = body.typeKey === MEMBERSHIP_TYPE;
   const gives = (one: SellerBenefit) => {
     if (service) return one.kind === 'manual';
+    // A membership (#346) gives access to the page's members area.
+    if (membership)
+      return one.kind === 'access' && one.resourceType === MEMBERS_RESOURCE;
     if (one.kind === 'file')
       return one.seriesId !== undefined && published.has(one.seriesId);
     if (one.kind === 'link') return Boolean(one.url?.trim());

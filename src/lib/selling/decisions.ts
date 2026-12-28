@@ -68,6 +68,9 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   call: 'bookings',
   // Custom work (#348): its section comes with Seller terms 1.3.
   service: 'services',
+  // Memberships (#346): `#memberships` is still to be written, so the link
+  // opens the top until then.
+  membership: 'memberships',
 };
 
 /**

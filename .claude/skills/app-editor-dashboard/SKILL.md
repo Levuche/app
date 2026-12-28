@@ -1882,6 +1882,11 @@ sheet, a phone bar, creators' words on screen ("section", "Style",
   (`service-setup.tsx`, `src/lib/selling/service-draft.ts`), which also
   gives the item the `manual` benefit an order needs to be marked
   delivered. "New service" shows only where Buildbase has the type.
+  Membership (`pricing-table`, #346) has a form of its own,
+  `selling/membership-form.tsx`, since Buildbase's has no tiers with two
+  periods: tiers, perks, trial, welcome message, invite link. "New
+  membership" shows only where Buildbase has the type. The editor draws its
+  tiers through `PRODUCT_MEMBERSHIP_SHOWN`.
   A service whose packages differ in price reads "From" its least
   everywhere a creator sees its price: the section's list and sale card
   (`productPriceWords`), the Products table (`productRows`) and Publish's

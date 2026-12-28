@@ -5,6 +5,7 @@
  * what the creator confirmed and nothing newer.
  */
 import { formatPrice } from '../billing.ts';
+import { lowestMonth, type MembershipTerms, plansOf } from './memberships.ts';
 import { priceWords, type PriceTerms } from './price-terms.ts';
 import { lowestTier, payNow, type ServiceTerms } from './services.ts';
 
@@ -71,21 +72,33 @@ export function serviceCardProps(
 
 /**
  * A product's price for its creator: priceWords, but "From $40.00" for a
- * service whose packages cost different amounts.
+ * service whose packages cost different amounts, and "$5.00 a month" or
+ * "From $5.00 a month" for a membership (#346).
  */
 export function productPriceWords(
   product: Partial<PriceTerms> & {
     amount: number;
     currency: string;
     service?: ServiceTerms | null;
+    membership?: MembershipTerms | null;
   },
   words: {
     payWhatYouWant: (least: string) => string;
     free: string;
     from: (least: string) => string;
+    aMonth: (price: string) => string;
   }
 ): string {
-  const { service } = product;
+  const { service, membership } = product;
+  if (membership) {
+    const least = words.aMonth(
+      formatPrice({
+        amount: lowestMonth(membership).month.amount,
+        currency: product.currency,
+      })
+    );
+    return plansOf(membership).length > 1 ? words.from(least) : least;
+  }
   return service && pricesDiffer(service)
     ? words.from(
         formatPrice({

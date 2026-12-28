@@ -372,6 +372,7 @@ test('the section says the lowest price, every package and one deposit', () => {
     payWhatYouWant: String,
     free: 'Free',
     from: (least: string) => `From ${least}`,
+    aMonth: (price: string) => `${price} a month`,
   };
   const product = { amount: 4001, currency: 'usd' };
   assert.equal(

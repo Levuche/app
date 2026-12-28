@@ -80,6 +80,7 @@ import {
   ContributionGraph,
   LiveStatus,
   usePageLocale,
+  PricingTable,
   ServiceCard,
   blockGridSize,
   customStyleSheet,
@@ -111,9 +112,15 @@ import {
   PRODUCT_CURRENCY_SHOWN,
   PRODUCT_LENGTH_SHOWN,
   PRODUCT_PRICE_SHOWN,
+  PRODUCT_MEMBERSHIP_SHOWN,
   PRODUCT_SERVICE_SHOWN,
 } from '@/lib/selling/products';
 import { lengthWords } from '@/lib/selling/calls';
+import { membershipPlans } from '@/lib/selling/membership-words';
+import {
+  MEMBERSHIP_TABLE,
+  type MembershipTerms,
+} from '@/lib/selling/memberships';
 import { serviceCardProps } from '@/lib/selling/service-words';
 import { SERVICE_CARD, type ServiceTerms } from '@/lib/selling/services';
 import { livePresets, presetAmounts, TIP_JAR } from '@/lib/selling/tips';
@@ -453,6 +460,8 @@ export interface SectionSale {
   minutes?: number | null;
   /** Custom work (#348): its confirmed packages, deposit and delivery. */
   service?: ServiceTerms;
+  /** A membership (#346): its confirmed tiers, prices and trial. */
+  membership?: MembershipTerms;
 }
 
 /**
@@ -609,6 +618,73 @@ function serviceSection(
   );
 }
 
+/** What a Membership's plans take as their `sell` (#346), as SERVICE_SELL. */
+const MEMBERSHIP_SELL = {
+  itemId: 'membership',
+  variantId: 'membership',
+  priceId: 'membership',
+};
+
+/**
+ * A Membership (#346): ui's PricingTable with a card for each tier, and a
+ * switch between monthly and yearly that needs no script. On a live page, on
+ * sale: what the Put on sale press confirmed, each Join a plain link to the
+ * buy page for that tier and period. In the editor: the picked membership's
+ * own, with "Not on sale yet" in place of the links.
+ */
+function membershipSection(
+  {
+    [PRODUCT_PRICE_SHOWN]: _shown,
+    [PRODUCT_CURRENCY_SHOWN]: picked,
+    [PRODUCT_MEMBERSHIP_SHOWN]: draft,
+    sell: _sell,
+    plans: _plans,
+    ...props
+  }: Record<string, unknown>,
+  sale: SectionSale | null
+) {
+  const terms = sale ? sale.membership : (draft as MembershipTerms | undefined);
+  const currency = sale?.currency ?? (typeof picked === 'string' ? picked : '');
+  const empty = CREATOR_SELLING_WORDS.section.membership;
+  const selling = {
+    sell: MEMBERSHIP_SELL,
+    ...(sale ? {} : { sellState: 'unavailable' as const }),
+  };
+  return (
+    <PricingTable
+      {...(props as Omit<ComponentProps<typeof PricingTable>, 'plans'>)}
+      plans={
+        terms && currency
+          ? membershipPlans(
+              terms,
+              currency,
+              BUYER_SELLING_WORDS.membership,
+              sale?.buyHref
+            ).map((plan) => ({
+              ...plan,
+              ...selling,
+              ...(plan.yearlyPrice ? { yearlySell: MEMBERSHIP_SELL } : {}),
+            }))
+          : [
+              {
+                name: empty.empty,
+                price: '',
+                perks: [empty.emptyHint],
+                ...selling,
+              },
+            ]
+      }
+      {...(sale
+        ? {}
+        : {
+            sellLabels: {
+              unavailable: CREATOR_SELLING_WORDS.saleCard.notOnSaleYet,
+            },
+          })}
+    />
+  );
+}
+
 /** One ready block's section, as pageBlocks and the pop-ups draw it. */
 function drawReady(
   block: ReadyBlock,
@@ -628,6 +704,8 @@ function drawReady(
     if (block.sells) return callCard(block.props, sale);
     if (block.type === 'lead-magnet') return freeDownload(block.props, sale);
     if (block.type === SERVICE_CARD) return serviceSection(block.props, sale);
+    if (block.type === MEMBERSHIP_TABLE)
+      return membershipSection(block.props, sale);
     if (block.type === 'pack-row')
       return (
         <PackRow

@@ -616,6 +616,22 @@ newNonce(token)`; without it the form is only drawn again. A read that says
   `free` mode, a 100% coupon and BuyButton free, not for a checkout with
   amount 0. A dev check of amount 0 is still to do.
 
+### Memberships (#346)
+
+- A Membership (`pricing-table`) sells one item of type `membership`: up to
+  4 tiers, a monthly price each and an optional yearly one, a trial of up to
+  30 days. Tier × period = one variant (options `tier`, `period`).
+  `readMembership` (`src/lib/selling/memberships.ts`) is the one reader; null
+  means a page can't sell it (gate `membership-setup`).
+- The press keeps it as one text (`sale_confirmations.membership`), compared
+  whole in `cardCurrent` (gate `membership-changed`).
+- Never remove a tier or period of a membership that was ever on sale:
+  `withMembershipDraft` retires it (`membership-draft.ts`), since members
+  still pay it. Match a member to a tier by `variant.optionValues.tier`,
+  never by the order's first line: that stays as bought after a switch.
+- ui's table has no `sell` on the section. `blockInfo` in `blocks.ts` adds
+  it; read a block's settings there, not from ui, or a save drops the pick.
+
 ### Services (#348)
 
 - A Service (`service-card`) sells an item of type `service`: up to 3

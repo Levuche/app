@@ -62,6 +62,7 @@ const words = {
   payWhatYouWant: (least: string) => `PWYW from ${least}`,
   free: 'Free',
   from: (least: string) => `From ${least}`,
+  aMonth: (price: string) => `${price} a month`,
 };
 
 test('a press keeps every price sold in its currency, in any order', () => {

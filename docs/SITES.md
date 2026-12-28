@@ -1099,6 +1099,36 @@ creator couldn't do the work without them, and the checkout ends unpaid.
 They are never logged, never on the live page and never read by an agent
 tool.
 
+### Memberships
+
+A Membership (#346, ui's `pricing-table`) sells one item of Buildbase's
+`membership` type: up to 4 tiers, each paid by the month and, when the
+creator gives it a second price, by the year. Each tier and period is a
+variant of the item, named by its options `tier` and `period`, because a
+variant has one price in each currency. `readMembership`
+(`src/lib/selling/memberships.ts`) reads the item, and null means a page
+can't sell it: the picker leaves it out and the `membership-setup` gate
+names it.
+
+Put on sale confirms all of it: `sale_confirmations.membership` keeps the
+tiers, prices, perks and free trial as one JSON text (`membershipText`), so
+any change makes the press stale (`membership-changed`), as a new price
+does. The section draws from that text alone. Its Monthly and Yearly switch
+is CSS, and every Join is a link to `/buy/<section>?plan=<variant>`.
+
+ui's table takes a product on each plan and none on the section. `blockInfo`
+in `src/lib/blocks.ts` gives it the `sell` every other selling section has,
+so a save keeps the pick.
+
+Members keep what they pay for when the creator changes a tier. Once a
+membership has been on sale, `withMembershipDraft`
+(`src/lib/selling/membership-draft.ts`) never removes a tier or a period: it
+retires it, so nobody new can join it and Buildbase goes on charging the
+members it has.
+
+The buy page doesn't take a membership yet: it says that the page isn't
+taking orders.
+
 ## The order page
 
 After paying, Buildbase sends the buyer to `/order` on the page's
