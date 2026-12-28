@@ -506,6 +506,12 @@ Page views and clicks also go to Analytics Engine
 - **Speed.** Each version is drawn once per data centre and kept in the
   Cache API under its version number, so a publish or a rollback never
   needs a purge. Browsers keep it with an ETag of the version.
+  A page with a Countdown or Local time (`sites/src/page-clock.ts`) is
+  different: it runs no script, so the style sheet moves the clock on from
+  when the page was drawn, and each answer writes how old its copy is in
+  `--page-age`. The data centre draws it again on each quarter of an hour,
+  and when a countdown ends; browsers keep none (`no-store`, no ETag), since
+  their copy would show an old time.
   The owner's affiliate code on the badge (`sites.badge_ref`) is part of
   the page's own state: it goes in the ETag (`-r<code>`) and the cache key,
   the same for every visitor, so a changed code is drawn once and never

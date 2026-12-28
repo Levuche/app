@@ -815,6 +815,18 @@ const sized = (
     ? { ...block, props: sizedProps(block.type, block.props, pictures) }
     : block;
 
+/** The sections that show a clock, which take `drawnAt`. */
+const CLOCKS: ReadonlySet<string> = new Set(['countdown', 'local-time']);
+
+/**
+ * A clock on a page that runs no script, told when the page was drawn, so
+ * the style sheet can move it from there (sites/src/page-clock.ts).
+ */
+const timed = (block: ReadyBlock, drawnAt: number | undefined): ReadyBlock =>
+  drawnAt !== undefined && CLOCKS.has(block.type)
+    ? { ...block, props: { ...block.props, drawnAt } }
+    : block;
+
 /** A page's or heading's words, to tell whether they say the same. */
 const plainTitle = (value: unknown) =>
   typeof value === 'string' && value.trim()
@@ -843,6 +855,7 @@ export function pageBlocks(
     preview = false,
     anchors = false,
     title,
+    drawnAt,
   }: {
     /**
      * Drawn for visitors (a live page, the private preview link), not the
@@ -899,6 +912,11 @@ export function pageBlocks(
      * of a second one only screen readers hear (CreatorPage's `title`).
      */
     title?: string | null;
+    /**
+     * When the page is drawn (ms), where it runs no script: its clocks
+     * move on from there by the style sheet alone (sites/src/page-clock.ts).
+     */
+    drawnAt?: number;
   } = {}
 ): PageBlock[] {
   let toName = plainTitle(title);
@@ -920,11 +938,14 @@ export function pageBlocks(
       plainTitle(block.props.title) === toName;
     if (namesPage) toName = null;
     const drawn = drawReady(
-      sized(
-        namesPage
-          ? { ...block, props: { ...block.props, headingAs: 'h1' } }
-          : block,
-        pictures
+      timed(
+        sized(
+          namesPage
+            ? { ...block, props: { ...block.props, headingAs: 'h1' } }
+            : block,
+          pictures
+        ),
+        drawnAt
       ),
       unfinished,
       forVisitors,
@@ -987,6 +1008,7 @@ export function pageOverlaySheets(
     sales,
     privacy,
     pictures,
+    drawnAt,
   }: {
     forVisitors?: boolean;
     /** As for pageBlocks: the Privacy policy under each form (#10). */
@@ -999,6 +1021,8 @@ export function pageOverlaySheets(
     sales?: Readonly<Record<string, SectionSale>>;
     /** As for pageBlocks: the page's picture sizes (#1202). */
     pictures?: ReadonlyMap<string, PictureSize>;
+    /** As for pageBlocks: when a page with no script is drawn. */
+    drawnAt?: number;
   } = {}
 ): ReactNode[] {
   const ready = readyBlocks(blocks, false, saleIds(forVisitors, sales)).filter(
@@ -1014,7 +1038,7 @@ export function pageOverlaySheets(
           className="flex min-w-0 flex-col"
         >
           {drawReady(
-            sized(block, pictures),
+            timed(sized(block, pictures), drawnAt),
             undefined,
             forVisitors,
             forms,

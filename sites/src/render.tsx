@@ -77,6 +77,7 @@ import { withRef } from './owner-affiliates';
 import { introDescription, payOnceWords } from './price';
 import { androidOpenUrl, pictureOrigins } from './visitor';
 import { creatorJsonLd, isProfilePage } from './structured-data';
+import { AGE_ZERO } from './page-clock';
 import { siteMenu, untitled } from '../../src/lib/site-menu.ts';
 
 function document({
@@ -95,6 +96,7 @@ function document({
   design = {},
   refresh,
   look,
+  clock = false,
   children,
 }: {
   title: string;
@@ -124,6 +126,8 @@ function document({
   refresh?: string;
   /** The creator's browser bar colour and site icon (C17), when set. */
   look?: PageLook;
+  /** The page shows a clock: the answer says its age here (page-clock.ts). */
+  clock?: boolean;
   children: ReactNode;
 }) {
   // The creator's own picture is a photo they chose; the drawn one is a PNG
@@ -226,7 +230,7 @@ function document({
   const root = pageRootStyle(design);
   // A right-to-left language reads right to left (ui#471); fixed words only.
   const dir = pageDirection(design) ? ' dir="rtl"' : '';
-  return `<!doctype html><html lang="${lang}"${dir} style="${root}"><head>${meta}${structuredData}<style>${css}</style></head><body class="bg-lv-surface text-lv-text font-sans antialiased">${body}</body></html>`;
+  return `<!doctype html><html lang="${lang}"${dir} style="${clock ? `${AGE_ZERO};` : ''}${root}"><head>${meta}${structuredData}<style>${css}</style></head><body class="bg-lv-surface text-lv-text font-sans antialiased">${body}</body></html>`;
 }
 
 /**
@@ -649,6 +653,7 @@ export const render: Renderer = {
     account,
     preview,
     madeWith,
+    drawnAt,
   }) {
     const pageName = siteName(snapshot.pages, site.handle);
     const { title, description } = shareText(page, pageName);
@@ -698,6 +703,7 @@ export const render: Renderer = {
       design,
       refresh: refresh && ownHref(refresh, site.base),
       look,
+      clock: drawnAt !== undefined,
       children: withPreview(
         preview,
         <CreatorPage
@@ -709,8 +715,10 @@ export const render: Renderer = {
             sales,
             privacy,
             title: untitled(page),
+            drawnAt,
           })}
           overlays={pageOverlaySheets(blocks, {
+            drawnAt,
             forVisitors: true,
             forms: { state: form },
             states,

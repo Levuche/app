@@ -154,7 +154,10 @@ the creator's own titles stay as written. They are English until the page
 gets its language's words (`<CreatorTheme words>`, app #280).
 See "Policies" below. 6. Cache: Cache API key includes handle, live version, path, in-app flag
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
-`X-Levuche-Cache: hit`. A publish or rollback changes the version, so
+`X-Levuche-Cache: hit`. A page with a clock (`page-clock.ts`) is sent
+`no-store` with no ETag, its age written into `--page-age` on each answer,
+and its copy holds only to the next quarter hour or a countdown's end
+(`X-Levuche-Drawn`, `X-Levuche-Until` on the kept copy). A publish or rollback changes the version, so
 nothing is ever purged by hand. Copies (page, link table, pictures) are
 put through `later` (the Worker's `waitUntil`), never awaited, so a miss
 answers without waiting on the write. A plain copy is also kept as the
