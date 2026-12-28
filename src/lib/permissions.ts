@@ -96,6 +96,8 @@ export const ACTIONS = {
   seeAudience: AUDIENCE_VIEW,
   /** Export, email and send on subscribers. */
   manageAudience: AUDIENCE_MANAGE,
+  /** See and set the other apps a page sends its events to. */
+  sendEvents: AUDIENCE_MANAGE,
   /** The team's names and roles. */
   seeTeam: MEMBERS_VIEW,
   /** The team's emails and pending invitations. */
@@ -308,6 +310,8 @@ export const WHO_CAN: Record<Action, string> = {
     'Only the owner and admins can see the inbox, subscribers and form answers.',
   manageAudience:
     'Only the owner and admins can export, delete or email subscribers and form answers.',
+  sendEvents:
+    'Only the owner and admins can send this page’s events to other apps.',
   seeTeam: 'Only people on this page’s team can see it.',
   seeInvitations:
     'Only the owner and admins can see emails and pending invitations.',

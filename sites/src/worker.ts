@@ -6,7 +6,12 @@
 // sections show (#253), how far the emails to buyers got (#279) and what
 // search engines were last told of a site (#1620).
 import { clearOldAnswers } from '../../src/lib/answers-keep';
-import { sendDomainReminders } from '../../src/lib/domain-reminders';
+import {
+  pageLinkOf,
+  sendDomainReminders,
+} from '../../src/lib/domain-reminders';
+import { runEventSends } from '../../src/lib/event-send-run';
+import { clearOldSends } from '../../src/lib/event-sends';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
 import { runLiveRefresh } from '../../src/lib/live-refresh';
 import { twitchKey } from '../../src/lib/twitch';
@@ -121,6 +126,9 @@ async function nightly(env: SitesEnv) {
     failed: error instanceof Error ? error.name : 'unknown',
   }));
   console.log(JSON.stringify({ message: 'Old form answers', ...old }));
+  // What was sent to other apps, kept 30 days (src/lib/event-sends.ts).
+  const sends = await clearOldSends(env.DB).catch(() => 'failed');
+  console.log(JSON.stringify({ message: 'Old event sends', cleared: sends }));
 }
 
 /**
@@ -174,6 +182,24 @@ async function buyerEmails(env: SitesEnv) {
   const result = await runBuyerEmails(env, settings);
   if (result.sent || result.skipped || result.failed)
     console.log(JSON.stringify({ message: 'Emails to buyers', ...result }));
+}
+
+/**
+ * Events to other apps, with the same five-minute timer: the sends whose
+ * next try is due (src/lib/event-send-run.ts). Quiet when nothing was.
+ */
+async function eventSends(env: SitesEnv) {
+  const pathHost = env.SITES_PATH_HOST?.trim().toLowerCase() || undefined;
+  const run = await runEventSends(env.DB, {
+    on: env.EVENT_SENDS,
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    addressOf: (handle) => pageLinkOf(handle, pathHost),
+    config: mailConfig(env),
+  }).catch((error: unknown) => ({
+    stopped: error instanceof Error ? error.name : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Events to other apps', ...run }));
 }
 
 /**
@@ -264,6 +290,8 @@ const worker = {
     context: { waitUntil(promise: Promise<unknown>): void }
   ) {
     if (controller.cron === LIVE_CRON) context.waitUntil(searchEngines(env));
+    if (controller.cron === BUYER_EMAIL_CRON)
+      context.waitUntil(eventSends(env));
     context.waitUntil(
       controller.cron === BUYER_EMAIL_CRON
         ? buyerEmails(env)

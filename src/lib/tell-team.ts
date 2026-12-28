@@ -1,8 +1,12 @@
-// Sends a page's team notices (src/lib/team-notices.ts) once the person who
-// pressed the button has their answer. Server code only.
+// Sends a page's team notices (src/lib/team-notices.ts), and the same step as
+// an event to the owner's other apps (src/lib/event-sends.ts), once the person
+// who pressed the button has their answer. Server code only.
 import { after } from 'next/server';
 import { bbWrites, currentSessionId } from '@/lib/buildbase';
+import { eventSendsOn, sendEvent } from '@/lib/event-sends';
+import { pageSend } from '@/lib/event-sources';
 import { appUrl } from '@/lib/site';
+import { database } from '@/lib/sites';
 import { type TeamNotice, teamNoticesOn, tellTeam } from '@/lib/team-notices';
 
 interface Told {
@@ -14,6 +18,7 @@ interface Told {
 
 /** Tells the team later, as `sessionId`. */
 export function tellTeamAs(sessionId: string, told: Told) {
+  sendPageEvent(told);
   if (!teamNoticesOn()) return;
   after(() => tellTeam({ ...told, appUrl }, bbWrites.withSession(sessionId)));
 }
@@ -24,10 +29,11 @@ export function tellTeamAs(sessionId: string, told: Told) {
  * did is done, whoever hears about it.
  */
 export async function tellTeamLater(told: Told) {
-  if (!teamNoticesOn()) return;
+  if (!teamNoticesOn()) return sendPageEvent(told);
   try {
     const sessionId = await currentSessionId();
     if (sessionId) tellTeamAs(sessionId, told);
+    else sendPageEvent(told);
   } catch (error) {
     console.error(
       JSON.stringify({
@@ -36,4 +42,19 @@ export async function tellTeamLater(told: Told) {
       })
     );
   }
+}
+
+/** Sends the step to the owner's other apps later, if any asked for it. */
+function sendPageEvent({ workspaceId, notice }: Told) {
+  const event = pageSend(notice);
+  if (!event || !eventSendsOn()) return;
+  after(async () => {
+    const db = await database();
+    const site = await db
+      .prepare('SELECT id FROM sites WHERE workspace_id = ?1')
+      .bind(workspaceId)
+      .first<{ id: string }>();
+    if (site)
+      await sendEvent(db, { appUrl }, site.id, event, crypto.randomUUID());
+  });
 }

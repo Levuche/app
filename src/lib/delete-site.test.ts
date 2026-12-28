@@ -1,6 +1,7 @@
 // Removing deleted sites for good (#26), against a local D1 with the real
 // migrations and an R2 bucket in memory. Run with `npm test`.
 import assert from 'node:assert/strict';
+import { eventAddresses, queueEvent } from './event-sends.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -170,6 +171,13 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     )
     .bind(site.id, answerId, 'a'.repeat(64))
     .run();
+  // Where its events went, and one still to send.
+  await eventAddresses(db, site.id).add(
+    'https://hooks.example.com/a',
+    ['form.answered'],
+    'u1'
+  );
+  await queueEvent(db, site.id, 'form.answered', answerId);
   // A buyer's answers to a service's questions (#395): the same.
   await serviceOrderStore(db).start({
     siteId: site.id,
@@ -273,6 +281,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'checkout_reminders',
     'news_signups',
     'form_answers',
+    'event_sends',
+    'event_addresses',
     'service_orders',
     'order_answers',
   ])
@@ -296,6 +306,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('buyer_email_stops', recent.site.id), 1);
   assert.equal(await count('checkout_reminders', recent.site.id), 1);
   assert.equal(await count('news_signups', recent.site.id), 1);
+  assert.equal(await count('event_addresses', recent.site.id), 1);
+  assert.equal(await count('event_sends', recent.site.id), 1);
   assert.equal(await count('service_orders', recent.site.id), 1);
   assert.equal(await count('order_answers', recent.site.id), 1);
   assert.equal(await recent.store.restoreSite(recent.site.id), true);
