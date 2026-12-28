@@ -129,6 +129,9 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM reports WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM agent_changes WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM draft_saves WHERE site_id = ?1').bind(id),
+      // Which summary emails went, and who turned them off.
+      db.prepare('DELETE FROM summary_runs WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM summary_stops WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM discarded_drafts WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM showcase_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM preview_links WHERE site_id = ?1').bind(id),

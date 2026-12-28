@@ -1377,6 +1377,28 @@ Zapier or Make, on Settings > Send events to other apps
 A Form section's own "Where answers go" address is apart from this and works
 as before.
 
+## Summaries
+
+Where `TEAM_SUMMARIES` is on ([DEPLOY.md](DEPLOY.md)), a page's team gets
+emails that add up what happened (`src/lib/team-summaries.ts`):
+
+- **Each morning**, what teammates changed in the draft yesterday, by person,
+  from `draft_saves`. Nobody hears of their own changes. That table keeps the
+  last save of each part, so a part changed again since counts for the later
+  day and person.
+- **On Mondays**, the page's week, and **on the 1st**, its month: visits
+  against the ones before, the links pressed most and good news (a first
+  sale, 100, 1,000 or more visits in all, the best week or month so far).
+  The owner and admins also read how many sales and answers came. The same
+  numbers can go to other apps (`report.weekly`, `report.monthly`).
+
+The sites Worker's five-minute timer writes for `PAGES_A_RUN` pages at a time
+from 07:00 UTC, after the night's stats. A page with nothing to say gets
+nothing. Each one is marked before it goes, so it's never sent twice, and one
+that fails isn't tried again. Each person turns their own off under Settings >
+Emails you get about this page. Sales are counted, never added up: Levuche
+keeps no amounts ([SELLING.md](SELLING.md)).
+
 ## Locked links
 
 A locked link (`locked-link`, #513) puts a link behind a code, an age check
