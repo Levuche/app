@@ -15,7 +15,12 @@ import type { SellerContact } from '@/lib/seller-contact';
 import { OrderContact } from '@/components/seller-contact-lines';
 import type { FeeSplit } from '@/lib/selling/fees';
 import { serviceSummary } from '@/lib/selling/service-buy';
-import type { MembershipTerms } from '@/lib/selling/memberships';
+import { membershipSummary } from '@/lib/selling/membership-buy';
+import type {
+  MembershipPlan,
+  MembershipTerms,
+} from '@/lib/selling/memberships';
+import { planPrice } from '@/lib/selling/membership-words';
 import type { ServiceTerms } from '@/lib/selling/services';
 import type { ShipView } from '@/lib/selling/ship-buy';
 import type { PreviewPolicyKind } from '@/lib/selling/buyer-preview';
@@ -25,6 +30,7 @@ import { BUYER_SELLING_WORDS, CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 
 const WORDS = CREATOR_SELLING_WORDS.buyerPreview;
 const SPLIT = CREATOR_SELLING_WORDS.saleSplit;
+const EACH = CREATOR_SELLING_WORDS.saleCard.membership;
 const hint = 'text-lv-text-2 text-app-small m-0';
 
 /** One step of the journey: its number and name, then what the buyer sees. */
@@ -68,6 +74,7 @@ const frame =
  */
 export function BuyerPreview({
   block,
+  section,
   theme,
   product,
   price,
@@ -79,6 +86,7 @@ export function BuyerPreview({
   policies,
   liveHref,
   split,
+  plans,
   feePercent,
   claim = false,
   ship,
@@ -87,6 +95,8 @@ export function BuyerPreview({
 }: {
   /** The selling section as the draft has it. */
   block: Pick<Block, 'id' | 'type' | 'props'>;
+  /** What the editor calls the section, as Featured product. */
+  section: string;
   theme?: SiteTheme;
   /** The product's name, as Buildbase has it. */
   product: string;
@@ -110,6 +120,8 @@ export function BuyerPreview({
   /** The live page's address, for Back to the page. */
   liveHref: string;
   split: FeeSplit;
+  /** A membership's prices (#346), each with what it leaves. */
+  plans?: readonly { plan: MembershipPlan; split: FeeSplit }[];
   feePercent: string;
   /**
    * A Free download (#365): the claim page, no payment step, and the
@@ -125,9 +137,16 @@ export function BuyerPreview({
 }) {
   const buyPath = `/buy/${block.id}`;
   const shownPrice = claim ? BUYER_SELLING_WORDS.price.free : price;
+  const labels = {
+    buyerPays: SPLIT.buyerPays,
+    fee: SPLIT.levucheFee(feePercent),
+    stripeFee: SPLIT.cardFee,
+    creatorGets: SPLIT.youGet,
+    free: SALE_SPLIT_LABELS.free,
+  };
   return (
     <div data-buyer-preview className="flex flex-col gap-6">
-      <p className="m-0">{WORDS.lead}</p>
+      <p className="m-0">{WORDS.lead(section)}</p>
       <ol className="m-0 flex list-none flex-col gap-8 p-0">
         <Step number={1} name={WORDS.steps.onPage} id="on-page">
           <div className={frame} aria-hidden inert data-preview-frame>
@@ -163,6 +182,16 @@ export function BuyerPreview({
                       amount.currency,
                       {},
                       BUYER_SELLING_WORDS.service.buy
+                    )
+                  : undefined
+              }
+              membership={
+                amount.membership
+                  ? membershipSummary(
+                      amount.membership,
+                      amount.currency,
+                      BUYER_SELLING_WORDS.membership,
+                      seller
                     )
                   : undefined
               }
@@ -244,17 +273,26 @@ export function BuyerPreview({
         >
           {WORDS.whatYouGet.title}
         </h2>
-        <p className="m-0">{WORDS.whatYouGet.forEachSale(product)}</p>
-        <SaleSplit
-          split={{ ...split, free: claim }}
-          labels={{
-            buyerPays: SPLIT.buyerPays,
-            fee: SPLIT.levucheFee(feePercent),
-            stripeFee: SPLIT.cardFee,
-            creatorGets: SPLIT.youGet,
-            free: SALE_SPLIT_LABELS.free,
-          }}
-        />
+        <p className="m-0">
+          {plans
+            ? WORDS.whatYouGet.forEachPayment(product)
+            : WORDS.whatYouGet.forEachSale(product)}
+        </p>
+        {plans ? (
+          plans.map(({ plan, split: each }) => (
+            <div key={plan.variantId} className="flex flex-col gap-1">
+              <p className={hint} data-plan-split={plan.period}>
+                {EACH.planSplit(
+                  plan.tier.name,
+                  planPrice(plan, each.currency, BUYER_SELLING_WORDS.membership)
+                )}
+              </p>
+              <SaleSplit split={{ ...each, free: false }} labels={labels} />
+            </div>
+          ))
+        ) : (
+          <SaleSplit split={{ ...split, free: claim }} labels={labels} />
+        )}
         {claim ? null : (
           <>
             <p className={hint}>{SPLIT.payout}</p>

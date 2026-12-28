@@ -2274,7 +2274,8 @@ export const CREATOR_SELLING_WORDS = {
   /** See what buyers see (BuyerPreviewFlow). */
   buyerPreview: {
     title: 'See what buyers see',
-    lead: 'Your Featured product section, as a buyer meets it. The payment step is Stripe’s own page.',
+    lead: (section: string) =>
+      `Your ${section} section, as a buyer meets it. The payment step is Stripe’s own page.`,
     /** Back from the preview to the section in the editor. Not on a board yet. */
     back: 'Back to the section',
     stepLabel: 'Step',
@@ -2294,6 +2295,9 @@ export const CREATOR_SELLING_WORDS = {
     whatYouGet: {
       title: 'What you get',
       forEachSale: (product: string) => `For each sale of ${product}:`,
+      /** A membership (#346) is paid again and again, each plan its price. */
+      forEachPayment: (product: string) =>
+        `For each payment a member makes for ${product}:`,
       refunds:
         'Refunds are yours. Each order and its buyer’s email are in your Store, under Orders.',
     },
