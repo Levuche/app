@@ -1,7 +1,7 @@
 'use client';
 
 import { useTrackOnce } from '@/hooks/use-track-event';
-import { outcomeEvent, type EditorEvent } from '@/lib/editor-events';
+import { outcomeEvent, PAGE_STARTED } from '@/lib/editor-events';
 
 /**
  * Sends the event an action's `?done=` outcome stands for (#166), once,
@@ -23,14 +23,14 @@ export function TrackOutcome({
   return null;
 }
 
-/** Sends `name` once for `trackKey` in this tab (#166). Draws nothing. */
-export function TrackOnce({
-  name,
-  trackKey,
-}: {
-  name: EditorEvent;
-  trackKey: string;
-}) {
-  useTrackOnce(name, undefined, trackKey);
+const [CREATED, LEAD] = PAGE_STARTED;
+
+/**
+ * Counts a page that was just made, once for each page: our own step and
+ * the ad tags' `lead` (PAGE_STARTED). Draws nothing.
+ */
+export function TrackPageStarted({ workspaceId }: { workspaceId: string }) {
+  useTrackOnce(CREATED.name, CREATED.props, `${workspaceId}:created`);
+  useTrackOnce(LEAD.name, LEAD.props, `${workspaceId}:lead`);
   return null;
 }
