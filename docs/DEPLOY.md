@@ -592,6 +592,18 @@ are filled for the pages that sold before: run the data script
 database). Off unless set; then a page is
 deleted as before.
 
+`TEAM_NOTICES` (a plain variable on the app) tells a page's team when a
+teammate publishes it, puts an earlier version back, takes it offline or
+back, changes its address, connects its own domain, or deletes it or brings
+it back ([ROLES.md](ROLES.md), Notices). Buildbase sends each one, so its
+console for the same environment has to have them first, under Notifications >
+Custom, with these exact names: `page_published`, `page_version_live`,
+`page_offline`, `page_online`, `page_address_changed`, `page_domain_ready`,
+`page_deleted`, `page_restored`. Then set it to `on`, dev first. Off unless
+set; then nobody is told, as before. The log line `Team notice` says what
+came of each one; `NOTIFICATION_EVENT_NOT_SET_UP` there means the console
+lacks that name.
+
 `DISCOUNT_CODES` (a plain variable, #263) switches on creators' discount
 codes: set it to `on` on both Workers, dev first. Buildbase needs no setting
 of its own: sellers' coupons come with selling, and the org key the sites

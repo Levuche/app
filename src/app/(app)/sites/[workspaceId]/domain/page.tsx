@@ -35,6 +35,7 @@ import {
   paidUntilOf,
 } from '@/lib/site-domain';
 import { database, getSite, listAddOns } from '@/lib/sites';
+import { tellTeamLater } from '@/lib/tell-team';
 import { CheckoutReturn } from '@/components/checkout-return';
 import { BuyForm } from '../buy-form';
 import { CheckDomain, ConnectDomain, RemoveDomain } from './domain-forms';
@@ -167,7 +168,13 @@ export default async function DomainPage({ params, searchParams }: Props) {
   const { site, paid, allows, ownerName } = access;
   const db = await database();
   const offers = await listAddOns(workspaceId);
-  const row = await loadDomain(db, site.id, offers);
+  const row = await loadDomain(db, site.id, offers, (domain) =>
+    tellTeamLater({
+      workspaceId,
+      by: access.userId,
+      notice: { kind: 'domain', domain },
+    })
+  );
   const offer = domainOffer(offers);
   const until = row?.paidUntil ?? paidUntilOf(offers) ?? null;
   const yearPaid = until !== null && domainPaid({ paidUntil: until });

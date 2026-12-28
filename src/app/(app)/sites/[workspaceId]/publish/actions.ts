@@ -23,6 +23,7 @@ import { savePageHref } from '@/lib/guest';
 import { fromForm, refusedByThrowing } from '@/lib/site-action';
 import { database, fileBucket, siteAction, type SiteAccess } from '@/lib/sites';
 import { keepOutsidePictures, withKeptPictures } from '@/lib/kept-pictures';
+import { tellTeamLater } from '@/lib/tell-team';
 import { videoCovers } from '@/lib/video-covers';
 
 /*
@@ -268,6 +269,11 @@ export const publishSite = siteAction(
     if (number) {
       const bucket = await fileBucket();
       after(() => sweepFiles(db, bucket, site.id));
+      await tellTeamLater({
+        workspaceId,
+        by: user.id,
+        notice: { kind: 'published', note },
+      });
     }
     done(
       workspaceId,
@@ -291,7 +297,7 @@ export const rollbackSite = siteAction(
   'publish',
   PUBLISH,
   async (access, form: FormData) => {
-    const { workspaceId, site, paid, pagesOwned, members, store } =
+    const { workspaceId, site, paid, pagesOwned, user, members, store } =
       await publishing(access, form);
     if (site.showcaseFor) done(workspaceId, 'showcase', 'versions');
     if (!paid) done(workspaceId, 'needs-buying');
@@ -329,6 +335,12 @@ export const rollbackSite = siteAction(
       if (sellingRefusal(check)) done(workspaceId, 'rollback-held', from);
     }
     const changed = await store.rollback(site.id, number);
+    if (changed)
+      await tellTeamLater({
+        workspaceId,
+        by: user.id,
+        notice: { kind: 'version-live', number },
+      });
     done(workspaceId, changed ? `live-${number}` : 'not-changed', from);
   }
 );

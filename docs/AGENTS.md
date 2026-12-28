@@ -756,7 +756,10 @@ are in `agent_settings`. The tools arrive group by group: the live page
 group (`src/lib/agent/live-actions.ts`), then the pages and deleting groups
 (`src/lib/agent/manage-actions.ts`). Nothing an agent can do deletes for
 good: `delete_site` is the dashboard's delete, which can be undone for
-`RESTORE_DAYS`, and needs the page's address as `confirm_address`. A page
+`RESTORE_DAYS`, and needs the page's address as `confirm_address`. The
+page's team hears of a publish, an earlier version put back, offline or
+back, a new address and a delete as if the creator had pressed the button
+(`noticeOfAction`, [ROLES.md](ROLES.md)). A page
 that sold can't be deleted where `WIND_DOWN` is on: the agent gets the words
 the owner reads in Settings (`src/lib/selling/sold.ts`).
 `set_preview_link` never gives the agent the link: anyone with it can open

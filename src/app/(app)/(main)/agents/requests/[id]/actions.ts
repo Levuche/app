@@ -17,6 +17,8 @@ import { isGuest, savePageHref } from '@/lib/guest';
 import { agentRequestNeedsEmail } from '@/lib/guest-upgrade';
 import { database, fileBucket } from '@/lib/sites';
 import { askStopUnsold } from '@/lib/selling/sold';
+import { noticeOfAction } from '@/lib/team-notices';
+import { tellTeamLater } from '@/lib/tell-team';
 import { seatOn } from '@/lib/waiting-requests';
 
 function back(id: string, outcome?: string): never {
@@ -83,6 +85,13 @@ export async function confirmAgentRequest(form: FormData) {
           env,
           args
         );
+        const notice = noticeOfAction(request.tool, args, outcome);
+        if (notice && request.workspaceId)
+          await tellTeamLater({
+            workspaceId: request.workspaceId,
+            by: user.id,
+            notice,
+          });
         // A buy opens the checkout in the creator's browser; the request
         // keeps only that it started, so the agent never sees where to pay.
         return {

@@ -34,6 +34,8 @@
 //   /seen, and /<id>/read, /unread and /archive. POST /e2e/notifications
 //   { session, items } adds some, as sending them would; anything an item
 //   leaves out is filled in. There is no live connection. Test only.
+// - POST .../workspaces/<id>/notifications/send { event, userId, data } puts
+//   one in a teammate's inbox, or in the whole team's without a userId.
 // - .../workspaces/<id>/billing/offers lists the one add-on that sells a
 //   site (#19): $9.00, paid once, switching the `site` feature on. Its
 //   checkout (POST .../billing/checkout, admins only) answers this server's
@@ -1012,6 +1014,51 @@ createServer(async (req, res) => {
       limit,
       total: items.length,
       hasNextPage: page * limit < items.length,
+    });
+  }
+
+  // One notice to a teammate, or with no userId to the whole team, as a
+  // signed-in member. The words are kept as sent, link and all.
+  const notice = path.match(
+    /\/workspaces\/([0-9a-f]{24})\/notifications\/send$/
+  );
+  if (notice && req.method === 'POST') {
+    if (!user) return send(res, 401, { message: 'Session expired' });
+    const [, on] = notice;
+    if (!role(on, user)) return send(res, 403, { message: 'Not a member' });
+    const { event, userId, data = {} } = await readJson(req);
+    const team = [...workspaces.get(on).roles.keys()];
+    if (userId && !team.includes(userId))
+      return send(res, 404, { message: 'Not a member' });
+    const told = userId ? [userId] : team;
+    for (const each of told)
+      inboxes.set(each, [
+        {
+          id: randomBytes(12).toString('hex'),
+          workspaceId: on,
+          event,
+          source: 'custom',
+          title: data.title ?? event,
+          body: data.message ?? '',
+          url: data.url ?? null,
+          link: data.url ?? null,
+          icon: null,
+          createdAt: new Date().toISOString(),
+          seenAt: null,
+          readAt: null,
+          readVia: null,
+          archivedAt: null,
+          channels: {
+            email: { status: 'sent', openedAt: null, clickedAt: null },
+            push: { status: 'sent', clickedAt: null },
+          },
+        },
+        ...(inboxes.get(each) ?? []),
+      ]);
+    return send(res, 200, {
+      sent: true,
+      channels: { email: true, push: true },
+      notifiedCount: told.length,
     });
   }
 
