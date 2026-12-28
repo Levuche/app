@@ -312,7 +312,26 @@ test('a member whose money went back stops paying', async () => {
     ['r1', paid({ payments: [first, { ...last, refunded: 800 }] }), 'now'],
     // A part of it, or an older one: they stay.
     ['r2', paid({ payments: [first, { ...last, refunded: 300 }] }), null],
-    ['r3', paid({ payments: [{ ...first, refunded: 800 }, last] }), null],
+    [
+      'r3',
+      paid({
+        payments: [
+          first,
+          { ...first, id: 'p0', kind: 'renewal', refunded: 800 },
+          last,
+        ],
+      }),
+      null,
+    ],
+    // The first payment is the order: their access went back with it.
+    [
+      'r5',
+      paid({
+        paymentStatus: 'refunded',
+        payments: [{ ...first, refunded: 800 }, last],
+      }),
+      'now',
+    ],
     // The price of a move isn't a period.
     [
       'r4',
@@ -424,12 +443,14 @@ test('when a reminder is due', () => {
       ...more,
     });
   assert.equal(trial(3, 14), 'trial-ends');
-  assert.equal(trial(4, 14), null);
+  // The job runs once a day, so never later than said.
+  assert.equal(trial(3.9, 14), 'trial-ends');
+  assert.equal(trial(4.1, 14), null);
   // A long trial is easy to forget.
   assert.equal(trial(7, 30), 'trial-ends');
   assert.equal(trial(2, 14, { cancelAtPeriodEnd: true }), null);
   assert.equal(
-    one({ recurring: { interval: 'year' }, currentPeriodEnd: on(31) }),
+    one({ recurring: { interval: 'year' }, currentPeriodEnd: on(31.5) }),
     null
   );
   // By the month: once a year, on the day they joined.
@@ -438,13 +459,29 @@ test('when a reminder is due', () => {
   assert.equal(joined('2026-03-10T00:00:00.000Z'), 'each-year');
   assert.equal(joined('2024-03-08T00:00:00.000Z'), 'each-year');
   assert.equal(joined('2026-03-11T00:00:00.000Z'), null);
-  assert.equal(joined('2026-03-01T00:00:00.000Z'), null);
+  // A refused card that week doesn't cost them the note.
+  assert.equal(joined('2026-02-20T00:00:00.000Z'), 'each-year');
+  assert.equal(joined('2026-02-01T00:00:00.000Z'), null);
   assert.equal(joined('2027-03-09T00:00:00.000Z'), null);
   assert.equal(
     joined('2026-03-10T00:00:00.000Z', { cancelAtPeriodEnd: true }),
     null
   );
   assert.equal(one({ currentPeriodEnd: on(2) }), null);
+});
+
+test('two memberships from two open checkouts: only the last one renews', async () => {
+  subs.set(hex(1), sub(1, { createdAt: on(-2) }));
+  subs.set(hex(2), sub(2, { createdAt: on(-1) }));
+  subs.set(
+    hex(3),
+    sub(3, { createdAt: on(-1), buyer: { email: 'x@y.example' } })
+  );
+  await runMemberNight(env, settings, NOW);
+  assert.deepEqual(ends, [{ id: hex(1), mode: 'at_period_end' }]);
+  // Kept on purpose after that: it's left alone.
+  await runMemberNight(env, settings, new Date(NOW.getTime() + DAY));
+  assert.equal(ends.length, 1);
 });
 
 test('nobody goes on paying for a page that’s gone', async () => {
@@ -471,13 +508,11 @@ test('nobody goes on paying for a page that’s gone', async () => {
   subs.set(hex(1), sub(1, { cancelAtPeriodEnd: true, endsAt: on(25) }));
   await night(16);
   assert.equal(ends.length, 1);
-  // A deleted page can be brought back: the days count for it too.
+  // On a deleted page nobody can cancel: the next payment is stopped at once.
   subs.set(hex(1), sub(1));
   await env.DB.prepare('DELETE FROM member_notices').run();
   await set('deleted');
   await night(17);
-  assert.equal(ends.length, 1);
-  await night(24);
   assert.equal(ends.length, 2);
   // Nothing is paid for while the card is refused: it ends at once.
   subs.set(hex(1), sub(1, { status: 'past_due' }));

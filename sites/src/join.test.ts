@@ -15,6 +15,7 @@ import {
   membershipText,
   type MembershipTerms,
 } from '../../src/lib/selling/memberships.ts';
+import { seenOf } from '../../src/lib/selling/membership-buy.ts';
 import { starterBlocks } from '../../src/lib/starter.ts';
 import { migratedD1 } from '../../src/test/d1.ts';
 import { groupedD1 } from '../../src/test/selling-groups.ts';
@@ -102,6 +103,8 @@ before(async () => {
     CHECKOUT_HOSTS: 'checkout.stripe.com',
     BUY_ITEM_CACHE_SECONDS: '0',
     MEMBERSHIP_EXTRAS: 'on',
+    BUYER_ACCOUNTS: 'on',
+    BUYER_ACCESS_SECRET: 'a-made-up-secret-of-32-characters!',
   };
   await env.DB.prepare(
     `UPDATE ops_flags SET value = 1 WHERE name = 'selling'`
@@ -117,6 +120,7 @@ beforeEach(() => {
   ordersStatus = 200;
   checkouts = [];
   env.MEMBERSHIP_EXTRAS = 'on';
+  env.BUYER_ACCOUNTS = 'on';
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const json = (status: number, value: unknown) =>
@@ -259,6 +263,8 @@ const press = async (address: string, fields: Record<string, string>) =>
     },
     body: new URLSearchParams({
       [NONCE_FIELD]: await newNonce('org1:secret'),
+      // What the form was drawn with.
+      'terms-seen': seenOf(selling, 'usd', fields['no-trial'] === 'yes'),
       ...fields,
     }).toString(),
   });
@@ -300,7 +306,7 @@ test('with one tier there is nothing to pick, and the box says its price', async
   assert.equal(page.membership?.choices, undefined);
   assert.equal(
     page.membership?.agree,
-    'I agree to pay Sam $5 a month, until I cancel. My card is charged each time.'
+    'I agree to pay Sam $5 a month, plus any tax, until I cancel. My card is charged each time.'
   );
   assert.equal((await press(at, BUYER)).status, 303);
   assert.equal(checkouts[0].variantId, 'v1');
@@ -404,6 +410,37 @@ test('one free trial for each person, and they read it before they pay', async (
   had = [{ status: 'ended', trialDays: 7 }];
   assert.equal((await press(at, { ...BUYER, variant: 'v1' })).status, 303);
   assert.equal('skipTrial' in checkouts[1], false);
+});
+
+test('a form ticked for another price or trial starts nothing', async () => {
+  const { at, siteId } = await live('join-seen');
+  for (const seen of [
+    seenOf({ ...TERMS, trialDays: 30 }, 'usd'),
+    seenOf(TERMS, 'eur'),
+    '',
+  ]) {
+    const answer = await press(at, {
+      ...BUYER,
+      variant: 'v2',
+      'terms-seen': seen,
+    });
+    assert.equal(answer.status, 422);
+    const page = await view(answer);
+    assert.equal(page.state, 'open');
+    assert.match(page.membership!.line, /^The price or the free trial changed/);
+    assert.equal(page.membership!.choices?.selected, 'v2');
+  }
+  assert.equal(checkouts.length, 0);
+  assert.deepEqual(await yeses(siteId), []);
+});
+
+test('nobody joins where they couldn’t sign in to cancel', async () => {
+  const { at } = await live('join-no-accounts');
+  env.BUYER_ACCOUNTS = undefined;
+  assert.equal((await view(await visit(at))).state, 'not-taking-orders');
+  const answer = await press(at, { ...BUYER, variant: 'v1' });
+  assert.equal((await view(answer)).state, 'not-taking-orders');
+  assert.equal(checkouts.length, 0);
 });
 
 test('a tier or trial changed since the press isn’t sold', async () => {

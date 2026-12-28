@@ -27,6 +27,7 @@ import {
   type MembershipInvalid,
   type MembershipSummary,
   NO_TRIAL_FIELD,
+  SEEN_FIELD,
 } from '@/lib/selling/membership-buy';
 import { ANSWERS_KEPT_DAYS } from '@/lib/selling/service-progress';
 import { seenHref, type ShipView } from '@/lib/selling/ship-buy';
@@ -435,6 +436,14 @@ export function BuyView({
                       type="hidden"
                       name={NONCE_FIELD}
                       value={nonce}
+                      autoComplete="off"
+                    />
+                  ) : null}
+                  {membership ? (
+                    <input
+                      type="hidden"
+                      name={SEEN_FIELD}
+                      value={membership.seen}
                       autoComplete="off"
                     />
                   ) : null}

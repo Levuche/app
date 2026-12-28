@@ -117,11 +117,15 @@ import {
   RENEWS_CONSENT,
   RENEWS_WORDING_VERSION,
 } from '../../src/lib/selling/membership-buy.ts';
-import { membershipOf } from '../../src/lib/selling/memberships.ts';
+import {
+  MEMBERSHIP_TYPE,
+  membershipOf,
+} from '../../src/lib/selling/memberships.ts';
 import {
   memberExtrasOn,
   type MemberExtrasEnv,
 } from '../../src/lib/selling/member-extras.ts';
+import { buyerAccountsSecret } from '../../src/lib/selling/buyer-access.ts';
 import { membershipsOfEmail } from './members.ts';
 import { serviceOf, tierOf } from '../../src/lib/selling/services.ts';
 import {
@@ -1132,6 +1136,13 @@ async function answerBuy(
     !soldHere(read!.buy.buyerCountries, buyerCountry)
   )
     return page('not-sold-here', read);
+  // A membership (#382) is seen and cancelled under Your purchases: where
+  // buyers can't sign in, nobody could stop paying.
+  if (
+    sale.typeKey === MEMBERSHIP_TYPE &&
+    !buyerAccountsSecret(env as unknown as Record<string, unknown>)
+  )
+    return page('not-taking-orders', read);
   // Something shipped (#400): what it can be sent with, and a page that
   // ships says how in its own Shipping and returns policy.
   const shipped = isShipped(sale.typeKey);
@@ -1289,7 +1300,9 @@ async function answerBuy(
       const typed = service
         ? readServiceForm(left, service, start).values
         : null;
-      const joining = membership && readMembershipForm(left, membership).values;
+      const joining =
+        membership &&
+        readMembershipForm(left, membership, sale.currency).values;
       // Their package can be picked again, even the last one.
       const { live, buy } = read!;
       const stock =
@@ -1382,7 +1395,9 @@ async function answerBuy(
   const asked = service ? readServiceForm(form, service, start) : null;
   const askedBack = asked ? { service: asked.values } : {};
   // A membership (#382): the plan, checked against what the press confirmed.
-  const joined = membership ? readMembershipForm(form, membership) : null;
+  const joined = membership
+    ? readMembershipForm(form, membership, sale.currency)
+    : null;
   const joinedBack = joined ? { membership: joined.values } : {};
   /** Everything typed, for a form drawn again. */
   const typedBack = {

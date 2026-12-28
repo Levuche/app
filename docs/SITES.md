@@ -1147,7 +1147,10 @@ the card is charged and how to stop, and needs one ticked box: the yes to
 being charged again. `buyer_consents` keeps that yes as `renews`, with the
 version and hash of its words; `RENEWS_WORDING_VERSION` goes up when the
 words change. Only the tier and period are read from the form: the price and
-the free days are Buildbase's. Discount codes aren't taken.
+the free days are Buildbase's. What the form showed of both is posted back
+(`terms-seen`): when it isn't what the page has now, the form is drawn again,
+unticked, and says so. Discount codes aren't taken. Where buyers can't sign in
+(`BUYER_ACCOUNTS`), nobody can join, since nobody could cancel.
 
 Before a checkout, the Worker looks at the memberships this email has on the
 page (`membershipsOfEmail`). One that still runs stops a second

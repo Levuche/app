@@ -31,6 +31,9 @@ export const RENEWS_WORDING_VERSION = '1';
  */
 export const NO_TRIAL_FIELD = 'no-trial';
 
+/** What the form was drawn with: its prices, currency and free days. */
+export const SEEN_FIELD = 'terms-seen';
+
 /** The buy page's words for a membership, from selling-copy.ts. */
 export interface MembershipBuyWords extends MembershipLines {
   buy: {
@@ -39,6 +42,8 @@ export interface MembershipBuyWords extends MembershipLines {
     /** Under the plans: the trial, when it's charged and how to stop. */
     trial: (days: number) => string;
     noTrial: string;
+    /** On a form drawn again since a price or the trial changed. */
+    changed: string;
     paysToday: string;
     stop: string;
     /** The box's words, by the only plan's price; null with several. */
@@ -63,12 +68,16 @@ export interface MembershipSummary {
   agree: string;
   /** Drawn for someone who pays today, trial or not. */
   noTrial?: true;
+  /** What's shown here, posted back as SEEN_FIELD. */
+  seen: string;
 }
 
 export interface MembershipValues {
   variant?: string;
   /** They had their trial: said on the form, and posted back with it. */
   noTrial?: true;
+  /** Their form showed another price or trial: said on the next one. */
+  changed?: true;
 }
 export interface MembershipInvalid {
   variant?: boolean;
@@ -81,6 +90,22 @@ export const trialFor = (
   terms: Pick<MembershipTerms, 'trialDays'>,
   noTrial?: boolean
 ) => (noTrial ? 0 : terms.trialDays);
+
+/**
+ * What a form shows of the money, in one line: each plan's price, the
+ * currency and the free days. A press whose line isn't this one was ticked
+ * for something else, so the form is drawn again before anything starts.
+ */
+export const seenOf = (
+  terms: MembershipTerms,
+  currency: string,
+  noTrial = false
+) =>
+  [
+    ...plansOf(terms).map((plan) => `${plan.variantId}:${plan.amount}`),
+    currency,
+    trialFor(terms, noTrial),
+  ].join(' ');
 
 /** The box's words for these terms, as the page draws them. */
 export function agreeText(
@@ -103,7 +128,7 @@ export function membershipSummary(
   currency: string,
   words: MembershipBuyWords,
   seller: string,
-  { variant, noTrial }: MembershipValues = {}
+  { variant, noTrial, changed }: MembershipValues = {}
 ): MembershipSummary {
   const plans = plansOf(terms);
   const days = trialFor(terms, noTrial);
@@ -124,6 +149,7 @@ export function membershipSummary(
         }
       : {}),
     line: [
+      changed ? words.buy.changed : '',
       noTrial && terms.trialDays ? words.buy.noTrial : '',
       days ? words.buy.trial(days) : words.buy.paysToday,
       words.buy.stop,
@@ -132,6 +158,7 @@ export function membershipSummary(
       .join(' '),
     agree: agreeText(terms, currency, words, seller, noTrial),
     ...(noTrial ? { noTrial: true as const } : {}),
+    seen: seenOf(terms, currency, noTrial),
   };
 }
 
@@ -153,7 +180,8 @@ const typed = (value: unknown) => (typeof value === 'string' ? value : '');
  */
 export function readMembershipForm(
   form: FormData,
-  terms: MembershipTerms
+  terms: MembershipTerms,
+  currency: string
 ):
   | { plan: MembershipPlan; values: MembershipValues }
   | { invalid: MembershipInvalid; values: MembershipValues } {
@@ -172,5 +200,9 @@ export function readMembershipForm(
       },
       values,
     };
+  // Ticked for another price or trial than the page has now. The box is
+  // drawn unticked, for a yes to what they'd pay.
+  if (form.get(SEEN_FIELD) !== seenOf(terms, currency, values.noTrial))
+    return { invalid: {}, values: { ...values, changed: true } };
   return { plan, values };
 }

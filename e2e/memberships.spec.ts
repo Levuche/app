@@ -261,7 +261,9 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   // The order says when it's paid next, and where members go.
   const part = page.locator('[data-order-membership]');
   await expect(part).toContainText('It’s free until');
-  await expect(part).toContainText('$5 a month, until you cancel');
+  await expect(part).toContainText(
+    '$5 a month, plus any tax, until you cancel'
+  );
   await expect(main).toContainText('Welcome in.');
   await expectNoA11yViolations(page);
   await shot('order');
@@ -319,6 +321,18 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   const sheet = page.getByRole('dialog', { name: 'End this membership?' });
   await expectNoA11yViolations(page, '#member-end');
   await shot('end');
+  // Its order says what was paid: nothing yet, so there's nothing to refund.
+  await sheet.getByRole('link', { name: 'their order' }).click();
+  await expect(page.locator('[data-order-refund]')).toContainText(
+    'Nothing has been paid yet'
+  );
+  await expect(page.locator('[data-order-sheet]')).toContainText(
+    '$5 each time'
+  );
+  await expectNoA11yViolations(page, '#order-sheet');
+  await shot('order-sheet');
+  await page.goto(members);
+  await row.getByRole('button', { name: 'End Test Fan’s membership' }).click();
   await sheet.getByRole('button', { name: 'End it now' }).click();
   await expect(row.locator('[data-member-group="ended"]')).toBeVisible();
 

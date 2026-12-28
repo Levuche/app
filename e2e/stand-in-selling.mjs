@@ -2631,13 +2631,16 @@ export function createSelling({
       const { order } = kept;
       // Each payment toward the order, the deposit and the rest apart.
       const paidParts = order.parts?.filter((one) => one.status === 'paid');
-      const payments = (paidParts ?? [{ index: 0, amount: order.total }]).map(
-        (one) => ({
-          id: hex24(`payment:${saleId}:${one.index}`),
-          amount: one.amount,
-          refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
-        })
-      );
+      // A membership joined with a free trial has paid nothing (#346).
+      const free = memberships.of(saleId)?.status === 'trialing';
+      const payments = (
+        paidParts ?? (free ? [] : [{ index: 0, amount: order.total }])
+      ).map((one) => ({
+        id: hex24(`payment:${saleId}:${one.index}`),
+        ...(paidParts ? {} : { kind: 'full', paidAt: order.paidAt }),
+        amount: one.amount,
+        refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
+      }));
       const view = () => ({ ...saleOf(kept), payments });
       if (!saleAct) return { status: 200, body: view() };
       const given = (await read()) ?? {};

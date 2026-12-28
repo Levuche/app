@@ -1813,6 +1813,8 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** A deposit whose rest hasn't come in, or never will: "$45 of $90". */
     paidOf: (paid: Money, total: Money) => `${paid} of ${total}`,
+    /** A membership (#346): what's paid each month or year. */
+    eachTime: (amount: Money) => `${amount} each time`,
     noun: 'orders',
     download: 'Download as a spreadsheet',
     more: (n: number) =>
@@ -1866,6 +1868,20 @@ export const CREATOR_SELLING_WORDS = {
       /** After cantRefund when no reason came back (#1040). */
       tryAgain: 'Try again in a moment.',
       nothingLeft: 'This order is fully refunded.',
+      /** A membership (#346): each month or year is a payment of its own. */
+      member: {
+        joined: 'Joined on',
+        payments: 'Payments',
+        reading: 'Reading the payments…',
+        cantRead: 'Can’t show the payments right now. Open this order again.',
+        /** Beside a payment's date. */
+        change: 'move to another tier',
+        back: (amount: Money) => `${amount} refunded`,
+        none: 'Nothing has been paid yet, so there’s nothing to refund. To stop the membership, end it in Members.',
+        all: 'The latest payment is fully refunded.',
+        refund: (amount: Money) =>
+          `This sends the latest payment, ${amount}, back to the member’s card. Their membership ends at once and their card isn’t charged again. It can’t be undone.`,
+      },
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
         'Refunds for this order are made by Levuche. Write to us if the buyer needs one.',
@@ -2472,6 +2488,8 @@ export const BUYER_SELLING_WORDS = {
       trial: (days: number) =>
         `You pay nothing today. Your card is charged after ${days === 1 ? 'a free day' : `${days} free days`}, and then every month or year, as you pick.`,
       noTrial: 'You’ve had your free trial here.',
+      changed:
+        'The price or the free trial changed since you opened this page, so please read it again.',
       paysToday: 'You pay today, and then every month or year, as you pick.',
       stop: 'Cancel any time under Your purchases on this page, and you keep it until the time you paid for ends.',
       /**
@@ -2483,7 +2501,7 @@ export const BUYER_SELLING_WORDS = {
         price: Money | null,
         trialDays: number | string
       ) =>
-        `I agree to pay ${creator} ${price ?? 'the price I pick, every month or every year'}${
+        `I agree to pay ${creator} ${price ?? 'the price I pick, every month or every year'}, plus any tax${
           trialDays
             ? `, after ${trialDays === 1 ? 'a free day' : `${trialDays} free days`}`
             : ''
@@ -2496,9 +2514,9 @@ export const BUYER_SELLING_WORDS = {
     order: {
       title: 'Your membership',
       free: (day: string, price: Money) =>
-        `It’s free until ${day}. Then it’s ${price}, until you cancel.`,
+        `It’s free until ${day}. Then it’s ${price}, plus any tax, until you cancel.`,
       next: (day: string, price: Money) =>
-        `Your next payment is on ${day}: ${price}.`,
+        `Your next payment is on ${day}: ${price}, plus any tax.`,
       ends: (day: string) => `It ends on ${day} and won’t renew.`,
       over: 'It has ended.',
       open: 'Open the members area',
@@ -3293,8 +3311,9 @@ export const MEMBER_EMAIL_WORDS = {
   },
   moved: {
     subject: (seller: string) => `Your membership with ${seller} changed`,
-    body: (title: string, price: string, day: string) =>
-      `You’re now on ${title}, for ${price}. The next payment is on ${day}.`,
+    // No day: a move that waited starts as its first month is charged.
+    body: (title: string, price: string) =>
+      `You’re now on ${title}, for ${price}.`,
   },
   manage: 'See, change or cancel your membership, signed in with this email:',
   look: 'See what you’ve bought, signed in with this email:',
