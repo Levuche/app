@@ -602,7 +602,9 @@ Custom, with these exact names: `page_published`, `page_version_live`,
 `page_deleted`, `page_restored`. Then set it to `on`, dev first. Off unless
 set; then nobody is told, as before. The log line `Team notice` says what
 came of each one; `NOTIFICATION_EVENT_NOT_SET_UP` there means the console
-lacks that name.
+lacks that name. Once it's on in production, say so in
+`docs/help/signing-in.md`, under Your notifications: until then the help would
+promise what nobody gets.
 
 `DISCOUNT_CODES` (a plain variable, #263) switches on creators' discount
 codes: set it to `on` on both Workers, dev first. Buildbase needs no setting

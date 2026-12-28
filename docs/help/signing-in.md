@@ -43,9 +43,6 @@ other screen.
 - Choose one to mark it read and open what it's about: a sale opens your
   orders, a booking your bookings, and an answered invitation your team.
   A few, like a welcome, have nothing to open.
-- When someone else on your team publishes a page, puts an earlier version
-  back, takes it offline or back, changes its address, or deletes it, you
-  see who did it. What you do yourself isn't listed.
 - **Unread** shows only the ones you haven't read, and **Mark all as read**
   clears the number.
 - **Archive** takes one off the list.
