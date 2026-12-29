@@ -4,7 +4,8 @@
   // by GitHub Actions. Setup, domains and secrets: docs/DEPLOY.md. No
   // secrets belong in this file.
   "name": "levuche-app",
-  "main": ".open-next/worker.js",
+  // OpenNext's Worker (.open-next/worker.js), told when a visitor leaves.
+  "main": "worker.mjs",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Next.js inlines the next-themes no-flash script into the HTML, where
