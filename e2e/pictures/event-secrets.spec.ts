@@ -107,7 +107,7 @@ test('a new secret', async ({ page, request }) => {
   await page.keyboard.press('Escape');
   await shot(page, '10b-new-secret-made', '[data-apps]');
   await page.waitForTimeout(4500);
-  await app(page).locator('summary').click();
+  await app(page).getByRole('button', { name: 'Change what' }).click();
   await shot(page, '10c-change-events', '[data-app]');
   await app(page).getByText('Someone answers a form').last().click();
   await app(page).getByRole('button', { name: 'Save', exact: true }).click();
