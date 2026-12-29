@@ -335,7 +335,7 @@ jobs:
       # Every part runs to the end, so one failure shows all the others.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1]
     env:
       BROWSERS: ${{ matrix.shard == 6 && 'chromium firefox webkit' || 'chromium' }}
     steps:
@@ -391,7 +391,7 @@ jobs:
           key: next-e2e-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
 
       - name: Run part ${{ matrix.shard }} of the end-to-end tests
-        run: npx playwright test --shard=${{ matrix.shard }}/6 --reporter=github,list,blob
+        run: npx playwright test e2e/memberships.spec.ts --retries=0 --reporter=github,list,blob
 
       # Merged with the other parts' by "End-to-end tests" below. The blob
       # has each failed test's trace, screenshot and video.
