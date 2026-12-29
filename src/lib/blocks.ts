@@ -741,7 +741,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'link-chip': 'Link chip',
   'app-badges': 'App badges',
   'booking-card': 'Booking',
-  'membership-card': 'Membership',
+  'membership-card': 'Membership card',
   collection: 'Collection',
   'image-grid': 'Picture grid',
   'section-heading': 'Heading',

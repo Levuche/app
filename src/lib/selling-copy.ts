@@ -2274,7 +2274,8 @@ export const CREATOR_SELLING_WORDS = {
   /** See what buyers see (BuyerPreviewFlow). */
   buyerPreview: {
     title: 'See what buyers see',
-    lead: 'Your Featured product section, as a buyer meets it. The payment step is Stripe’s own page.',
+    lead: (section: string) =>
+      `Your ${section} section, as a buyer meets it. The payment step is Stripe’s own page.`,
     /** Back from the preview to the section in the editor. Not on a board yet. */
     back: 'Back to the section',
     stepLabel: 'Step',
@@ -2294,6 +2295,9 @@ export const CREATOR_SELLING_WORDS = {
     whatYouGet: {
       title: 'What you get',
       forEachSale: (product: string) => `For each sale of ${product}:`,
+      /** A membership (#346) is paid again and again, each plan its price. */
+      forEachPayment: (product: string) =>
+        `For each payment a member makes for ${product}:`,
       refunds:
         'Refunds are yours. Each order and its buyer’s email are in your Store, under Orders.',
     },
@@ -2992,6 +2996,12 @@ export const BUYER_SELLING_WORDS = {
     refunded: {
       title: 'This order was refunded',
       body: (amount: string) => `${amount} went back to how you paid.`,
+    },
+    /** Paid from a country it isn't sold in, and all given back. */
+    notSoldThere: {
+      title: 'This isn’t sold in your country',
+      body: (creator: string, amount: string) =>
+        `${creator} doesn’t sell this where your card or address is from, so the order didn’t go through. ${amount} went back to how you paid.`,
     },
     partlyRefunded: {
       title: 'Part of this order was refunded',

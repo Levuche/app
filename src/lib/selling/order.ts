@@ -196,6 +196,11 @@ export interface OrderView {
   unpaid: boolean;
   /** Something posted (#400); null for an order that ships nothing. */
   shipped: OrderShipped | null;
+  /**
+   * Paid from a country it isn't sold in, so Buildbase gave all the money
+   * back and nothing was sold.
+   */
+  notSoldThere: boolean;
 }
 
 /**
@@ -506,6 +511,7 @@ export function readOrderView(body: unknown): OrderView | null {
       Array.isArray(order.payments) &&
       order.payments.length === 0,
     shipped: readShipped(order, lines, standing),
+    notSoldThere: order.buyerCountryRefused === true,
   };
 }
 
