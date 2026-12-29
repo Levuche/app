@@ -214,6 +214,32 @@ test('a page started from an example is a copy of it, sample words and all (#582
   await expect(noLook).toHaveCount(0);
 });
 
+test('opening a section brings it into view on the preview', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'A phone shows the sections or the preview, not both.');
+  await signInAs(page, newCreator());
+  await page.goto('/new?example=coaching/maths-made-kind');
+  await page.getByLabel('Page name').fill('Priya tutors');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, '/edit'));
+  // Short enough that the questions start out of sight.
+  await page.setViewportSize({ width: 1280, height: 500 });
+  const preview = page.locator('[data-preview-screen]');
+  const questions = preview.locator(
+    '[data-edit-block]:has([data-block="faq-list"])'
+  );
+  await expect(questions).not.toBeInViewport();
+  await page
+    .getByRole('button', { name: /Questions and answers/, expanded: false })
+    .first()
+    .click();
+  await expect(questions).toBeInViewport();
+});
+
 test('a page started from an example page of tiles keeps its tiles where they were (#536)', async ({
   page,
 }) => {

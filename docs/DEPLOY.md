@@ -332,7 +332,9 @@ API roles are per environment, so give the dev key's role the same.
 - **Selling**: create `marketplace_orders` (guest checkout, #350) and read
   them (a creator's bookings in their own calendar, #372; emails to buyers,
   #279), update them and read `marketplace_affiliate_programs` (a buyer's
-  account, #381), admin
+  account, #381), read and update `marketplace_order_links` (the order
+  page, so each visitor is counted by themselves; without it the page works
+  as before), admin
   rights on marketplace sellers (the staff pause), `docs:read` (Seller
   terms), and a session from `token.exchange`.
 - **Help guides** (#469): create, read and update `docs`, `docs_folders`,
@@ -591,6 +593,27 @@ are filled for the pages that sold before: run the data script
 `fill-sellers` with `--write` ([DATABASE.md](DATABASE.md), Scripts on a
 database). Off unless set; then a page is
 deleted as before.
+
+`TEAM_NOTICES` (a plain variable on the app) tells a page's team when a
+teammate publishes it, puts an earlier version back, takes it offline or
+back, changes its address, connects its own domain, or deletes it or brings
+it back ([ROLES.md](ROLES.md), Notices). Buildbase sends each one, so its
+console for the same environment has to have them first, under Notifications >
+Custom, with these exact names: `page_published`, `page_version_live`,
+`page_offline`, `page_online`, `page_address_changed`, `page_domain_ready`,
+`page_deleted`, `page_restored`. Then set it to `on`, dev first. Off unless
+set; then nobody is told, as before. The log line `Team notice` says what
+came of each one; `NOTIFICATION_EVENT_NOT_SET_UP` there means the console
+lacks that name. Once it's on in production, say so in
+`docs/help/signing-in.md`, under Your notifications: until then the help would
+promise what nobody gets.
+
+`EVENT_SENDS` (a plain variable) lets an owner or admin have their page's
+events sent to other apps ([SITES.md](SITES.md), Events to other apps). Set it
+to `on` on both Workers, dev first: the app has the screen and sends page
+events and sales, and the sites Worker sends form answers and tries failed
+sends again. Sales and payouts come through the Buildbase webhook that is
+already set up. Off, the screen isn't there and nothing is sent.
 
 `DISCOUNT_CODES` (a plain variable, #263) switches on creators' discount
 codes: set it to `on` on both Workers, dev first. Buildbase needs no setting

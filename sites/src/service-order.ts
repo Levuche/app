@@ -27,6 +27,7 @@ import {
 } from '../../src/lib/selling/service-progress.ts';
 import { SERVICE_TYPE } from '../../src/lib/selling/services.ts';
 import { type BuyEnv, orgOf } from './buy.ts';
+import { askOrder } from './guest-order.ts';
 
 const TIMEOUT_MS = 8000;
 
@@ -144,20 +145,11 @@ export async function payTheRest(
   if (!key) return 'busy';
   let answer: Response;
   try {
-    answer = await fetch(
-      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/orders/${link.orderId}/parts/${part.index}/pay`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          accept: 'application/json',
-          'x-order-token': link.token,
-          ...(ip ? { 'X-Forwarded-For': ip } : {}),
-        },
-        body: '{}',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
+    answer = await askOrder(key, link, ip, {
+      path: `/parts/${part.index}/pay`,
+      body: {},
+      timeoutMs: TIMEOUT_MS,
+    });
   } catch (error) {
     console.error(
       `The rest of an order could not be paid (${error instanceof Error ? error.name : 'unknown'})`

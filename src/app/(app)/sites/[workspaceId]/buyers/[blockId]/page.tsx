@@ -6,6 +6,7 @@ import { BuyerPreview } from '@/components/buyer-preview';
 import { readSellerContact } from '@/lib/seller-contact';
 import { currentSessionId } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
+import { blockPanel } from '@/lib/blocks';
 import { siteStore } from '@/lib/db';
 import { readDesign } from '@/lib/design';
 import { pageTheme } from '@/lib/page-fonts';
@@ -144,6 +145,7 @@ export default async function BuyersPage({ params }: Props) {
           <div className="max-w-180">
             <BuyerPreview
               block={{ id: block.id, type: block.type, props }}
+              section={blockPanel(block.type)?.label ?? WORDS.title}
               theme={pageTheme(readDesign(draft.theme), [{ props }])}
               product={card.ok.title}
               price={
@@ -185,6 +187,7 @@ export default async function BuyersPage({ params }: Props) {
               )}
               liveHref={`${base}/`}
               split={card.ok.split}
+              plans={card.ok.membership?.plans}
               feePercent={card.ok.feePercent}
             />
           </div>

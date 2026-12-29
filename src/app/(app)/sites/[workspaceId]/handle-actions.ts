@@ -5,6 +5,7 @@ import { HOLD_DAYS, MAX_HELD_HANDLES, siteStore } from '@/lib/db';
 import { handleProblem, siteAddress } from '@/lib/handle';
 import { fromForm } from '@/lib/site-action';
 import { database, siteAction } from '@/lib/sites';
+import { tellTeamLater } from '@/lib/tell-team';
 
 export interface HandleState {
   /** What's in the box: the new handle, or what was typed when it failed. */
@@ -36,7 +37,11 @@ export const changeHandle = siteAction(
       failed,
     }),
   },
-  async ({ site }, _: HandleState, form: FormData): Promise<HandleState> => {
+  async (
+    { site, userId },
+    _: HandleState,
+    form: FormData
+  ): Promise<HandleState> => {
     const workspaceId = site.workspaceId;
     const handle = typedHandle(form);
     const problem = handleProblem(handle);
@@ -45,6 +50,16 @@ export const changeHandle = siteAction(
       workspaceId,
     }).changeHandle(site.id, handle);
     if (changed === true) {
+      await tellTeamLater({
+        workspaceId,
+        by: userId,
+        notice: {
+          kind: 'address',
+          address: siteAddress(handle),
+          old: siteAddress(site.handle),
+          days: HOLD_DAYS,
+        },
+      });
       revalidatePath(`/sites/${workspaceId}`, 'layout');
       return {
         handle: '',

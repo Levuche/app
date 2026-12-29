@@ -20,7 +20,8 @@ import {
   pinnedPolicies,
   privacyPolicyLink,
 } from '@/lib/policy-pins';
-import { previewSales } from '@/lib/selling/buy';
+import { previewSales, withConfirmedTiers } from '@/lib/selling/buy';
+import { publicSnapshot } from '@/lib/selling/members-only';
 import { sellingRecords } from '@/lib/selling/records';
 import { siteName } from '@/lib/sharing';
 import { siteMenu, untitled } from '@/lib/site-menu';
@@ -57,7 +58,9 @@ export default async function ViewFrame({ params }: Props) {
   const db = await database();
   const found = await siteStore(db, { workspaceId }).shown(site.id, shown);
   if (found?.kind !== 'shown') notFound();
-  const { snapshot, version } = found;
+  const { version } = found;
+  // As visitors see it: a section for members only never shows here (#383).
+  const snapshot = publicSnapshot(found.snapshot);
   const at = path.map(decodeURIComponent).join('/');
   const base = viewFramePath(workspaceId, shown);
   const policies =
@@ -114,8 +117,19 @@ export default async function ViewFrame({ params }: Props) {
       : {};
   // Each uploaded picture's size and smaller copies, as live (#1202).
   const pictures = await pagePictureSizes(db, page.blocks);
+  // A membership keeps no price of its own in the draft, so one that isn't
+  // live yet shows the tiers its last press confirmed (#346).
+  const drawn =
+    sells && version === null
+      ? withConfirmedTiers(
+          page.blocks,
+          await sellingRecords(db, workspaceId)
+            .saleConfirmations(site.id)
+            .catch(() => [])
+        )
+      : page.blocks;
   // A link to one of the site's own pages opens it in this frame.
-  const blocks = withOwnBase(page.blocks, base);
+  const blocks = withOwnBase(drawn, base);
   const privacy = formPrivacyLink(
     privacyPolicyLink(policies, legalLinks(snapshot.legal, isSafeHref), base),
     levuche.websiteUrl
@@ -133,7 +147,10 @@ export default async function ViewFrame({ params }: Props) {
     <>
       <ScrollTogether />
       <CreatorPage
-        blocks={pageBlocks(blocks, undefined, drawing)}
+        blocks={pageBlocks(blocks, undefined, {
+          ...drawing,
+          title: untitled(page),
+        })}
         overlays={pageOverlaySheets(blocks, drawing)}
         frame={page.frame}
         // The creator's own arrangement on each screen, as live.

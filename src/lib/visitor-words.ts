@@ -26,6 +26,8 @@ export interface VisitorWords {
   badge: string;
   /** The badge on a permanent showcase. */
   badgeExample: string;
+  /** The jump past that menu, for the Tab key and screen readers. */
+  skipToContent: string;
   /** The menu between a site's pages, and its sheet of all of them. */
   menuPages: string;
   /** Opens that sheet, where there are more pages than places. */
@@ -52,6 +54,7 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Back to top',
     badge: 'Get your own page',
     badgeExample: 'Example page · Make one like it',
+    skipToContent: 'Skip to content',
     menuPages: 'Pages',
     menuMore: 'More',
     menuItem: 'item',
@@ -71,6 +74,7 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'ऊपर जाएँ',
     badge: 'अपना पेज बनाएँ',
     badgeExample: 'उदाहरण पेज · ऐसा ही पेज बनाएँ',
+    skipToContent: 'सीधे पेज पर जाएँ',
     menuPages: 'पेज',
     menuMore: 'और',
     menuItem: 'आइटम',
@@ -90,6 +94,7 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Volver arriba',
     badge: 'Crea tu propia página',
     badgeExample: 'Página de ejemplo · Crea una igual',
+    skipToContent: 'Ir al contenido',
     menuPages: 'Páginas',
     menuMore: 'Más',
     menuItem: 'artículo',
@@ -109,6 +114,7 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Nach oben',
     badge: 'Erstell deine eigene Seite',
     badgeExample: 'Beispielseite · Erstell eine wie diese',
+    skipToContent: 'Zum Inhalt springen',
     menuPages: 'Seiten',
     menuMore: 'Mehr',
     menuItem: 'Artikel',
@@ -128,6 +134,7 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Retour en haut',
     badge: 'Créez votre propre page',
     badgeExample: 'Page d’exemple · Créez la même',
+    skipToContent: 'Aller au contenu',
     menuPages: 'Pages du site',
     menuMore: 'Plus',
     menuItem: 'article',
@@ -147,6 +154,7 @@ const WORDS: Record<PageLanguage, VisitorWords> = {
     backToTop: 'Voltar ao topo',
     badge: 'Crie sua própria página',
     badgeExample: 'Página de exemplo · Crie uma igual',
+    skipToContent: 'Ir para o conteúdo',
     menuPages: 'Páginas',
     menuMore: 'Mais',
     menuItem: 'oferta',

@@ -282,7 +282,9 @@ and the WebKit and Chromium web views Instagram, TikTok and Facebook use.
 **Not** Firefox (off by default) and browsers or blockers that turn
 "hyperlink auditing" off (Brave, uBlock Origin's default). So clicks
 undercount by a few percent, mostly on desktop. The dashboard says so in
-one line, and points to short links for an exact count.
+one line, and points to short links for an exact count: the total in
+Settings (D1) counts every person, while Stats leaves out visitors who
+asked not to be tracked, so Settings' number can be the higher one.
 
 **Visits and pages opened (#22).** A view whose referrer is the same site
 has the channel `internal`: someone going from page to page. `visitsOf`

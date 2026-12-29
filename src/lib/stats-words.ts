@@ -122,7 +122,8 @@ export const STATS_WORDS = {
     'Busy days are counted from a sample, so some numbers are estimates.',
   explainer:
     'Counted with no cookies and nothing stored on visitors’ phones. Some browsers don’t report link clicks (Firefox, Brave and some blockers), and visitors who asked not to be tracked aren’t counted. A reload is another view.',
-  shortLinksExact: 'Short links are counted exactly, in every browser.',
+  shortLinksExact:
+    'Short links are counted in every browser. Settings has each one’s exact total, with visitors who asked not to be tracked.',
 };
 
 /** Whether two time zones' clocks read the same at a moment. */

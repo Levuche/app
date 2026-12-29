@@ -6,6 +6,7 @@ import { domainStore } from '@/lib/domain-store';
 import {
   domainPaid,
   domainProblem,
+  domainReady,
   makeVerifyCode,
   typedDomain,
 } from '@/lib/domains';
@@ -18,6 +19,7 @@ import {
 } from '@/lib/site-domain';
 import { fromForm } from '@/lib/site-action';
 import { database, listAddOns, siteAction } from '@/lib/sites';
+import { tellTeamLater } from '@/lib/tell-team';
 
 /*
  * Connecting, checking and removing a page's own domain (#591). The owner
@@ -111,7 +113,10 @@ export const checkDomainNow = siteAction(
   'ownDomain',
   { workspace: fromForm, refused },
   async (
-    { site }: { site: { id: string; workspaceId: string } },
+    {
+      site,
+      userId,
+    }: { site: { id: string; workspaceId: string }; userId: string },
     ...rest: [DomainFormState, FormData]
   ): Promise<DomainFormState> => {
     void rest;
@@ -119,6 +124,12 @@ export const checkDomainNow = siteAction(
     const row = await domainStore(db, site.id).get();
     if (!row) return { domain: '', failed: 'This page has no domain yet.' };
     const result = await checkDomain(db, row);
+    if (result === 'ready' && !domainReady(row))
+      await tellTeamLater({
+        workspaceId: site.workspaceId,
+        by: userId,
+        notice: { kind: 'domain', domain: row.hostname },
+      });
     revalidatePath(`/sites/${site.workspaceId}`, 'layout');
     return { domain: '', ...CHECKED[result] };
   }

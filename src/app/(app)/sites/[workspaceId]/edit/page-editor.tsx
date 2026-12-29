@@ -161,6 +161,7 @@ import { SectionSettings } from './section-settings';
 import { sectionSettingNote } from '@/lib/setting-notes';
 import { styleWarnings } from '@/lib/style-checks';
 import { useSideBySideFits } from './side-by-side';
+import { useShowInPreview } from './use-show-in-preview';
 import {
   copyPreset,
   copyTargets,
@@ -1622,6 +1623,8 @@ export function PageEditor({
     if (id && panel) setPanels((was) => ({ ...was, [id]: panel }));
     setAsked({ section: id ?? '', path });
   };
+
+  useShowInPreview(selected);
 
   /** Opens the setting that fixes what the accessibility list says (#734). */
   const openNote = ({ blockId, setting }: AccessibilityNote) => {

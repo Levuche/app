@@ -436,3 +436,16 @@ test('a membership’s order says when it’s paid next, or that it ends', () =>
       null
     );
 });
+
+test('an order paid from a country it isn’t sold in says so (#346)', () => {
+  const back = readOrderView(
+    order({
+      paymentStatus: 'refunded',
+      refunded: 1200,
+      buyerCountryRefused: true,
+    })
+  );
+  assert.equal(back?.standing, 'refunded');
+  assert.equal(back?.notSoldThere, true);
+  assert.equal(readOrderView(order())?.notSoldThere, false);
+});
