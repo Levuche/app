@@ -615,6 +615,13 @@ events and sales, and the sites Worker sends form answers and tries failed
 sends again. Sales and payouts come through the Buildbase webhook that is
 already set up. Off, the screen isn't there and nothing is sent.
 
+`TEAM_SUMMARIES` (a plain variable) sends a page's team a daily email of what
+teammates changed and a weekly and monthly one of its visits
+([SITES.md](SITES.md), Summaries). Set it to `on` on both Workers, dev first:
+the sites Worker sends them, and the app has the setting to turn them off, so
+never set the sites Worker's alone. The sites Worker needs
+`BUILDBASE_API_TOKEN`, as for form answers. Off, nothing is sent.
+
 `DISCOUNT_CODES` (a plain variable, #263) switches on creators' discount
 codes: set it to `on` on both Workers, dev first. Buildbase needs no setting
 of its own: sellers' coupons come with selling, and the org key the sites

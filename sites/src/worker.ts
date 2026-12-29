@@ -12,6 +12,7 @@ import {
 } from '../../src/lib/domain-reminders';
 import { runEventSends } from '../../src/lib/event-send-run';
 import { clearOldSends } from '../../src/lib/event-sends';
+import { clearOldSummaries, runSummaries } from '../../src/lib/team-summaries';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
 import { runLiveRefresh } from '../../src/lib/live-refresh';
 import { twitchKey } from '../../src/lib/twitch';
@@ -139,6 +140,8 @@ async function nightly(env: SitesEnv) {
   // What was sent to other apps, kept 30 days (src/lib/event-sends.ts).
   const sends = await clearOldSends(env.DB).catch(() => 'failed');
   console.log(JSON.stringify({ message: 'Old event sends', cleared: sends }));
+  const summaries = await clearOldSummaries(env.DB).catch(() => 'failed');
+  console.log(JSON.stringify({ message: 'Old summaries', cleared: summaries }));
 }
 
 /**
@@ -210,6 +213,25 @@ async function eventSends(env: SitesEnv) {
   }));
   if (Object.values(run).some(Boolean))
     console.log(JSON.stringify({ message: 'Events to other apps', ...run }));
+}
+
+/**
+ * Summary emails to pages' teams, with the same five-minute timer: a few
+ * pages at a time each morning (src/lib/team-summaries.ts).
+ */
+async function teamSummaries(env: SitesEnv) {
+  const pathHost = env.SITES_PATH_HOST?.trim().toLowerCase() || undefined;
+  const run = await runSummaries(env, {
+    on: env.TEAM_SUMMARIES,
+    events: env.EVENT_SENDS,
+    config: mailConfig(env),
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    addressOf: (handle) => pageLinkOf(handle, pathHost),
+  }).catch((error: unknown) => ({
+    stopped: error instanceof Error ? error.name : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Team summaries', ...run }));
 }
 
 /**
@@ -300,8 +322,10 @@ const worker = {
     context: { waitUntil(promise: Promise<unknown>): void }
   ) {
     if (controller.cron === LIVE_CRON) context.waitUntil(searchEngines(env));
-    if (controller.cron === BUYER_EMAIL_CRON)
+    if (controller.cron === BUYER_EMAIL_CRON) {
       context.waitUntil(eventSends(env));
+      context.waitUntil(teamSummaries(env));
+    }
     context.waitUntil(
       controller.cron === BUYER_EMAIL_CRON
         ? buyerEmails(env)

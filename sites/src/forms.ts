@@ -69,6 +69,8 @@ export interface FormEnv {
   SELLING?: string;
   /** "on" where pages send events to other apps (src/lib/event-sends.ts). */
   EVENT_SENDS?: string;
+  /** "on" where a page's team gets summary emails (src/lib/team-summaries.ts). */
+  TEAM_SUMMARIES?: string;
 }
 
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
