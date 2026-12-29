@@ -117,3 +117,29 @@ test('a page beside Home with no profile is named by its own title', () => {
   assert.equal(untitled(page('about', 'About', home.blocks)), null);
   assert.equal(untitled(page('', 'Home')), null);
 });
+
+test('a page inside another comes right after it, one step in', () => {
+  const menu = siteMenu(
+    [
+      home,
+      page('shop/cakes', 'Cakes'),
+      page('about', 'About'),
+      page('shop', 'Shop'),
+      page('shop/cakes/wedding', 'Wedding'),
+      page('hidden', 'Hidden', [], true),
+      page('hidden/inside', 'Inside'),
+    ],
+    { ...where, at: 'shop/cakes' }
+  );
+  assert.deepEqual(
+    menu?.pages.map((one) => [one.title, one.depth]),
+    [
+      ['About', 0],
+      ['Shop', 0],
+      ['Cakes', 1],
+      ['Wedding', 2],
+      ['Inside', 0],
+    ]
+  );
+  assert.equal(menu?.pages.find((one) => one.current)?.title, 'Cakes');
+});

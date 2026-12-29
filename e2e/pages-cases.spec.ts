@@ -665,6 +665,18 @@ for (const { look, label } of [
         await expect(
           visitor.getByRole('heading', { level: 1, name: 'About me' })
         ).toHaveCount(1);
+        // Its own Heading says the name, so nothing says it a second time.
+        await expect(
+          visitor.getByRole('heading', { name: 'About me' })
+        ).toHaveCount(1);
+        // The first Tab offers the way past the menu.
+        const skip = visitor.locator('[data-skip-link]');
+        await visitor.keyboard.press('Tab');
+        await expect(skip).toBeFocused();
+        await expect(skip).toBeInViewport();
+        await expect(skip).toHaveAttribute('href', '#top');
+        await visitor.keyboard.press('Enter');
+        await expect(visitor.locator('main#top')).toBeFocused();
         const names =
           look === 'side' ? nav.getByRole('link') : sheet.getByRole('link');
         if (look !== 'side') {

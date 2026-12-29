@@ -66,7 +66,9 @@ Choose **Download as a spreadsheet** to save every list in one file.
 - Visitors whose browser asks not to be tracked aren't counted.
 - Some browsers don't report link presses (Firefox, Brave and some
   blockers), so link clicks can be lower than the real number. Short
-  links are counted exactly, in every browser.
+  links are counted in every browser. **Settings** has each short link's
+  exact total, which also counts visitors who asked not to be tracked, so
+  it can be higher than the number in Stats.
 - A press on a video's or song's play button isn't counted: the player
   plays on your page, straight from its own site, so nothing tells
   Levuche about it. Use the player's own site for its plays.

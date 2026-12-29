@@ -26,6 +26,7 @@ import {
 } from '../../src/lib/policy-pins.ts';
 import {
   facePage,
+  pageShareCard,
   iconHash,
   readSharingLook,
   SHARE_PICTURE,
@@ -725,7 +726,7 @@ export async function findSiteNearby(
 
 /**
  * What a site's sharing picture is drawn from: its home page's profile and
- * its theme (#7), so every page of a site shares one picture.
+ * its theme (#7). A page beside it has its own (pagePicture).
  */
 export async function sitePicture(
   snapshot: SiteSnapshot,
@@ -741,6 +742,34 @@ export async function sitePicture(
     readSharingLook(snapshot.settings).picture
   );
   return { card, hash: await shareHash(card) };
+}
+
+/**
+ * A page's own sharing picture (pageShareCard): the site's, with the page's
+ * name on it where the page isn't Home and has no profile.
+ */
+export async function pagePicture(
+  snapshot: SiteSnapshot,
+  site: Located,
+  page?: PageSnapshot
+) {
+  const whole = await sitePicture(snapshot, site, page);
+  if (!whole || !page) return whole;
+  const card = pageShareCard(whole.card, page);
+  return card === whole.card ? whole : { card, hash: await shareHash(card) };
+}
+
+/** The picture a hash names, of the site or one of its pages, or null. */
+async function pictureNamed(
+  snapshot: SiteSnapshot,
+  site: Located,
+  hash: string
+) {
+  for (const page of snapshot.pages) {
+    const picture = await pagePicture(snapshot, site, page);
+    if (picture?.hash === hash) return picture;
+  }
+  return null;
 }
 
 /**
@@ -878,6 +907,7 @@ const ORDER_PATHS: ReadonlySet<string> = new Set([
   'order/invoice',
   'order/work',
   'order/pay',
+  'order/invoice-email',
   'order/move',
   'order/cancel',
 ]);
@@ -1287,11 +1317,12 @@ export async function serve(
   const buyPost =
     request.method === 'POST' && !post && /\/buy\/[^/]+$/.test(url.pathname);
   // A booking's move or cancel (#371), at /order/move and /order/cancel, and
-  // paying the rest of a deposit (#395), at /order/pay.
+  // paying the rest of a deposit (#395), at /order/pay, and asking for the
+  // invoice by email, at /order/invoice-email.
   const orderPost =
     request.method === 'POST' &&
     !post &&
-    /\/order\/(move|cancel|pay)$/.test(url.pathname);
+    /\/order\/(move|cancel|pay|invoice-email)$/.test(url.pathname);
   // Signing in and out as a buyer (#381), at /access and /account/sign-out.
   const accountPost =
     request.method === 'POST' &&
@@ -1541,8 +1572,8 @@ export async function serve(
         }),
       });
     let open = lapsedTarget(base, url);
-    if (path === 'order/pay') {
-      // The one press whose link is in the form, not the address.
+    if (path === 'order/pay' || path === 'order/invoice-email') {
+      // Presses whose link is in the form, not the address.
       const { postedLink } = await import('./order.ts');
       const link = await postedLink(request);
       open = `${base}/order${link ? `?${new URLSearchParams({ order: link.orderId, token: link.token })}` : ''}`;
@@ -1727,6 +1758,7 @@ export async function serve(
       invoice: site.path === 'order/invoice',
       work: site.path === 'order/work',
       pay: site.path === 'order/pay',
+      invoiceEmail: site.path === 'order/invoice-email',
       later,
       change:
         site.path === 'order/move'
@@ -2037,7 +2069,7 @@ export async function serve(
         ),
       });
     const page = snapshot.pages.find((one) => one.path === site.path)!;
-    const picture = await sitePicture(snapshot, site, page);
+    const picture = await pagePicture(snapshot, site, page);
     return answer(
       await withPictureSizes(
         await render.page({
@@ -2049,7 +2081,7 @@ export async function serve(
           app,
           website,
           noindex: true,
-          sharePicture: `${site.base}/${sharePicturePath(picture!.hash)}`,
+          sharePicture: `${site.base}/${sharePicturePath(picture!.hash, picture!.card)}`,
           policies,
           form: outcome.state,
           refresh: outcome.kind === 'next' ? outcome.next : undefined,
@@ -2174,7 +2206,10 @@ export async function serve(
   const pictureHash = sharePictureHash(site.path);
   if (pictureHash !== null) {
     const snapshot = await versionSnapshot(env.DB, live.siteId, version);
-    const picture = snapshot && (await sitePicture(snapshot, site));
+    const picture =
+      snapshot &&
+      ((await pictureNamed(snapshot, site, pictureHash)) ??
+        (await sitePicture(snapshot, site)));
     if (!picture) return missing('no-page');
     const path = sharePicturePath(picture.hash, picture.card);
     const at = `${site.base}/${path}`;
@@ -2554,7 +2589,7 @@ async function draw(
   }
 
   const [picture, look] = await Promise.all([
-    sitePicture(snapshot, site, page),
+    pagePicture(snapshot, site, page),
     pageLook(snapshot, site),
   ]);
   const unlisted = (page?.hidden ?? false) || how.hidden;
@@ -2747,7 +2782,7 @@ async function drawExample(
   const page = snapshot.pages.find((one) => one.path === site.path);
   if (!page) return null;
   const [picture, look] = await Promise.all([
-    sitePicture(snapshot, site, page),
+    pagePicture(snapshot, site, page),
     pageLook(snapshot, site),
   ]);
   const drawn = await render.page({

@@ -254,8 +254,11 @@ export interface SaleDetail extends SaleRow {
    * which leaves payments out: only an order read on its own has them.
    */
   payments: SalePayment[];
-  /** Each refund made, newest last. */
-  refunds: { at: string; amount: number }[];
+  /**
+   * Each refund made, newest last. `failed` when the money never reached
+   * the buyer: a bank can send a refund back minutes or weeks later.
+   */
+  refunds: { at: string; amount: number; failed: boolean }[];
   /** The discount code it was paid with (#263), and what it took off. */
   discount: { code: string; off: number } | null;
   /** Buildbase's shape of the sale; a seller refunds only a storefront's. */
@@ -330,6 +333,10 @@ function sharesOf(order: Record<string, unknown>, paid: number, total: number) {
   return { appFee: fee, sellerAmount: Math.max(paid - fee - other, 0) };
 }
 
+/** A refund whose money came back: the buyer is still owed it. */
+const refundFailed = (refund: Record<string, unknown>) =>
+  ['failed', 'canceled'].includes(text(refund.status));
+
 /**
  * The same two after refunds. Buildbase leaves both as they were sold, and
  * says on each refund how much of the app's fee went back with it. The
@@ -344,7 +351,7 @@ function keptOf(
 ) {
   const withRefunds = (Array.isArray(order.refunds) ? order.refunds : [])
     .map(record)
-    .filter((refund) => !['failed', 'canceled'].includes(text(refund.status)))
+    .filter((refund) => !refundFailed(refund))
     .reduce((all, refund) => all + count(refund.appFeeReturned), 0);
   // `appFeeRefunded` is Stripe's own running total, which also has a fee
   // given back in Stripe's dashboard; it can come a moment later.
@@ -390,6 +397,7 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     .map((refund) => ({
       at: text(refund.createdAt, 40),
       amount: count(refund.amount),
+      failed: refundFailed(refund),
     }))
     .filter((refund) => refund.amount > 0);
   const parts = orderPartsOf(order);

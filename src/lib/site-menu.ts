@@ -1,7 +1,7 @@
 /*
  * The menu that joins a site's pages (#6): what it says, from the version
  * or draft being drawn. Home and every page that isn't hidden, in menu
- * order, each with a fact from the page itself ("4 items", "Sat 9 Jan"), so
+ * order (one inside another right after it), each with a fact from the page itself ("4 items", "Sat 9 Jan"), so
  * a visitor knows what's behind a name before pressing it. A site with only
  * Home to show has no menu and looks as it always did.
  *
@@ -24,6 +24,8 @@ export interface MenuLink {
   /** What's there: its next date, how many things it offers, or null. */
   fact: string | number | null;
   current: boolean;
+  /** How many of the menu's own pages it's inside: 0 for most. */
+  depth: number;
 }
 
 /**
@@ -99,6 +101,37 @@ export function pageFact(
 }
 
 /**
+ * The menu's pages with each one inside another ("shop/cakes") right after
+ * the page it's in ("shop"), and how deep it is. The creator's own order
+ * holds among the rest. A page whose parent isn't in the menu (hidden, or
+ * gone) stands on its own.
+ */
+function underTheirOwn<Page extends MenuPage>(
+  pages: readonly Page[]
+): { page: Page; depth: number }[] {
+  const paths = new Set(pages.map((page) => page.path));
+  const parentOf = (path: string): string | null => {
+    for (
+      let at = path.lastIndexOf('/');
+      at > 0;
+      at = path.lastIndexOf('/', at - 1)
+    ) {
+      const above = path.slice(0, at);
+      if (paths.has(above)) return above;
+    }
+    return null;
+  };
+  const inside = (parent: string | null, depth: number) =>
+    pages
+      .filter((page) => parentOf(page.path) === parent)
+      .flatMap((page): { page: Page; depth: number }[] => [
+        { page, depth },
+        ...inside(page.path, depth + 1),
+      ]);
+  return inside(null, 0);
+}
+
+/**
  * The menu for a page of `pages` at `at` ('' for Home, a policy's address
  * for a policy), or null when there's only Home to show.
  */
@@ -132,12 +165,14 @@ export function siteMenu(
       href: href(''),
       fact: null,
       current: at === '',
+      depth: 0,
     },
-    pages: shown.map((page) => ({
+    pages: underTheirOwn(shown).map(({ page, depth }) => ({
       title: page.title,
       href: href(page.path),
       fact: pageFact(page, now),
       current: page.path === at,
+      depth,
     })),
   };
 }

@@ -22,8 +22,12 @@ import {
   sendTransactionalEmail,
 } from '../transactional-email.ts';
 import { sellingDb, type SellingEnv } from './db.ts';
+import { isMaskedEmail } from './order.ts';
 import { type ServiceMail, serviceOrderStore } from './service-orders.ts';
 import type { ServiceOrder } from './service-progress.ts';
+
+/** How long Buildbase may take to give one order. */
+const ORDER_TIMEOUT_MS = 10_000;
 
 const CREATOR = CREATOR_SELLING_WORDS.requests.email;
 const BUYER = BUYER_SELLING_WORDS.service.email;
@@ -166,6 +170,39 @@ export function tellCreator(
 }
 
 /**
+ * The order's whole email, by the org key: an order read by its link can
+ * show only part of it. Null when Buildbase doesn't give it, so the email
+ * is tried again another day and never goes to an address that isn't one.
+ */
+async function wholeEmail(
+  { config, fetchFn = fetch }: MailSettings,
+  orderId: string
+): Promise<string | null> {
+  if (!config) return null;
+  const answer = await fetchFn(
+    `${config.serverUrl}/api/v1/server/commerce/orders/${encodeURIComponent(orderId)}`,
+    {
+      headers: {
+        authorization: `Bearer ${config.token}`,
+        accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(ORDER_TIMEOUT_MS),
+    }
+  );
+  if (!answer.ok) {
+    console.error(`An order's email could not be read (${answer.status})`);
+    return null;
+  }
+  type Order = { buyer?: { email?: unknown } | null };
+  const body = (await answer.json().catch(() => null)) as
+    (Order & { order?: Order }) | null;
+  const email = (body?.order ?? body)?.buyer?.email;
+  return typeof email === 'string' && email && !isMaskedEmail(email)
+    ? email
+    : null;
+}
+
+/**
  * Tells the buyer how their order stands. `buyer` is Buildbase's record of
  * the order: the address is used here and never kept.
  */
@@ -183,7 +220,10 @@ export function tellBuyer(
     if (!settings.config) return 'off';
     const store = serviceOrderStore(sellingDb(env));
     if (await store.mailed(order.orderId, mail.kind)) return 'already';
-    if (!buyer.email) return 'no-address';
+    const to = isMaskedEmail(buyer.email)
+      ? await wholeEmail(settings, order.orderId)
+      : buyer.email;
+    if (!to) return 'no-address';
     const [page, token] = await Promise.all([
       pageOf(env.DB, siteId),
       store.token(order.orderId),
@@ -226,7 +266,7 @@ export function tellBuyer(
       ...said,
       link ? `${BUYER[mail.kind].open} ${link}` : BUYER.earlier,
     ];
-    return send(env, settings, order, mail.kind, [buyer.email], {
+    return send(env, settings, order, mail.kind, [to], {
       subject: BUYER[mail.kind].subject(seller),
       text: [...lines, ...(link ? [BUYER.questions(seller)] : [])].join('\n\n'),
     });

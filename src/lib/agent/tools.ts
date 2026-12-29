@@ -55,6 +55,11 @@ export interface AgentContext {
   /** A stand-in for fetching a picture by its address, for tests only. */
   pictureFetch?: typeof fetch;
   /**
+   * A stand-in for the sites a section is read from (GitHub, npm, a blog),
+   * for tests only.
+   */
+  webFetch?: typeof fetch;
+  /**
    * A stand-in for Buildbase's seller routes for items, uploads and
    * releases (selling/seller-items.ts), for tests only: left out, the
    * product tools call Buildbase as the creator's session.

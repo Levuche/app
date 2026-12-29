@@ -55,11 +55,13 @@ A page can go inside another, so a cakes page in your shop opens at
 yoursite/shop/cakes. In **Page settings**, set **Where it goes** to the page it
 belongs in. Pages go one step deep. When you change the outer page's address,
 the pages inside it move with it. When you remove the outer page, they stay at
-the address they have.
+the address they have. In the menu, a page inside another is listed right after
+it, and set in under it in the lists.
 
 Left empty, a page's shared title is its name and your site's, as in "Shop |
-Sam Rivera". Home's title and description, and the picture every page's link
-shows, are in **Settings** under **How your link looks when shared**.
+Sam Rivera", and its description comes from the first words on the page. The
+picture its link shows has the page's name on it, unless you upload one of your
+own for the whole site. Home's title and description, and that picture, are in **Settings** under **How your link looks when shared**.
 
 When you change the address of a page that's live, its old address sends
 visitors to the new one from your next publish, so links and QR codes you've

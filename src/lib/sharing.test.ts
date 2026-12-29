@@ -5,10 +5,12 @@ import { test } from 'node:test';
 import {
   barColorHex,
   cleanShareText,
+  describedByHome,
   facePage,
   iconHash,
   levucheLink,
   MAX_SHARE_TITLE,
+  pageShareCard,
   refCode,
   readSharingLook,
   shareCard,
@@ -483,4 +485,88 @@ test('the creator’s footer links to other sites are tagged as footer', () => {
       'https://shop.example/?utm_campaign=mine',
     ]
   );
+});
+
+test('a page with no text is described by what’s on it', () => {
+  const words = (blocks: { type: string; props: Record<string, unknown> }[]) =>
+    shareText({ blocks }, 'sam').description;
+  assert.equal(
+    words([
+      { type: 'section-heading', props: { title: 'Questions' } },
+      {
+        type: 'faq-list',
+        props: {
+          items: [
+            { question: 'Do you deliver?', answer: 'Yes' },
+            { question: 'Can I order for tomorrow?', answer: 'Yes' },
+          ],
+        },
+      },
+    ]),
+    'Do you deliver? Can I order for tomorrow?'
+  );
+  // A section that describes itself comes before names.
+  assert.equal(
+    words([
+      { type: 'link-list', props: { links: [{ label: 'Shop' }] } },
+      {
+        type: 'event-card',
+        props: { title: 'Open day', description: 'Come and *taste*.' },
+      },
+    ]),
+    'Come and taste.'
+  );
+  // Nothing a visitor has to unlock, or that's for members, is said.
+  assert.equal(
+    words([
+      { type: 'locked-link', props: { label: 'Secret page' } },
+      {
+        type: 'link-card',
+        props: { title: 'Members', description: 'Hush', membersOnly: 'all' },
+      },
+    ]),
+    null
+  );
+});
+
+test('a page of pictures is described by its name and its owner’s line', () => {
+  const home = {
+    path: '',
+    title: 'Home',
+    ...header({ name: 'Sam', tagline: 'Prints in *Pune*' }),
+  };
+  const gallery = { path: 'gallery', title: 'Gallery', blocks: [] };
+  assert.equal(
+    describedByHome(gallery, [home, gallery]),
+    'Gallery: Prints in Pune'
+  );
+  assert.equal(describedByHome(home, [home, gallery]), null);
+  assert.equal(
+    describedByHome(gallery, [{ path: '', blocks: [] }, gallery]),
+    null
+  );
+});
+
+test('a page beside Home has its own sharing picture', () => {
+  const site = shareCard(
+    header({ name: 'Sam', tagline: 'Printer' }),
+    {},
+    { handle: 'sam', base: 'https://sam.levuche.page' }
+  );
+  const shop = { path: 'shop', title: 'Shop', blocks: [] };
+  assert.deepEqual(pageShareCard(site, shop), {
+    ...site,
+    name: 'Shop',
+    tagline: 'Sam',
+    address: 'sam.levuche.page/shop',
+  });
+  // Home, a page with a profile of its own, and the creator's own picture
+  // stay as they are.
+  assert.equal(pageShareCard(site, { ...shop, path: '' }), site);
+  assert.equal(
+    pageShareCard(site, { ...shop, ...header({ name: 'Lee' }) }),
+    site
+  );
+  const own = { ...site, picture: 'https://example.com/a.jpg' };
+  assert.equal(pageShareCard(own, shop), own);
 });

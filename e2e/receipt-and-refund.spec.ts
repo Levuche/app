@@ -204,3 +204,31 @@ test('a refund from an old tab is refused with the total of now', async ({
   const asked = await calls(request, id, 'sale-refund');
   expect(asked.map((call) => call.asked?.seenRefunded)).toEqual([0, 500]);
 });
+
+test('a refund the bank sent back says so, and can be sent again', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await signInAs(page, newCreator());
+  const { id, orderId } = await sold(page, request, 'Refund sent back');
+  await post(request, '/e2e/order', { orderId, refundFailed: true });
+  await page.goto(`${APP}/sites/${id}/selling/orders?order=${orderId}`);
+  const sheet = page.locator('[data-sheet="order-sheet"]');
+  const failed = sheet.locator('[data-order-refund-failed]');
+  await expect(failed).toHaveText(
+    'It didn’t go through. The buyer is still owed this.'
+  );
+  await expectNoA11yViolations(page);
+  await expectCleanLayout(page, testInfo, 'refund-failed', {
+    within: '[data-sheet="order-sheet"]',
+  });
+
+  // Sent again: the new one has no such line, the first keeps it.
+  await sheet.locator('[data-order-refund-start]').click();
+  await sheet.locator('[data-order-refund-send]').click();
+  await expect(sheet.locator('[data-order-refund]')).toContainText(
+    'This order is fully refunded.'
+  );
+  await expect(failed).toHaveCount(1);
+});

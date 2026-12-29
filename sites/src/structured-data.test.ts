@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import '../../src/test/load-ui.ts';
 import type { PageSnapshot } from '../../src/lib/db.ts';
 
-const { creatorJsonLd, jsonLdScript, socialAccounts } =
+const { creatorJsonLd, jsonLdScript, pageEvents, socialAccounts } =
   await import('./structured-data.ts');
 
 const site = { handle: 'asha', base: 'https://asha.levuche.page' };
@@ -348,5 +348,93 @@ test('a map card’s place is in the data, linked to the page (#1000)', () => {
   assert.equal(
     creatorJsonLd({ site, page: sly, home: sly, noindex: true }),
     ''
+  );
+});
+
+test('a page tells search engines the questions it answers, once', () => {
+  const faq = page('questions', [
+    [
+      'faq-list',
+      {
+        items: [
+          { question: 'Do you **deliver**?', answer: 'On Fridays.' },
+          { question: 'No answer yet', answer: '' },
+        ],
+      },
+    ],
+    ['faq-list', { items: [{ question: 'Is it vegan?', answer: 'Most is.' }] }],
+  ]);
+  const { '@graph': graph } = JSON.parse(
+    /<script[^>]*>(.*)<\/script>/s.exec(
+      creatorJsonLd({ site, page: faq, home, noindex: false })
+    )![1]
+  );
+  const pages = graph.filter(
+    (one: { '@type': string }) => one['@type'] === 'FAQPage'
+  );
+  assert.equal(pages.length, 1);
+  assert.deepEqual(
+    pages[0].mainEntity.map(
+      (one: { name: string; acceptedAnswer: { text: string } }) => [
+        one.name,
+        one.acceptedAnswer.text,
+      ]
+    ),
+    [
+      ['Do you deliver?', 'On Fridays.'],
+      ['Is it vegan?', 'Most is.'],
+    ]
+  );
+});
+
+test('a page tells search engines the events it lists', () => {
+  const events = pageEvents(
+    page('classes', [
+      [
+        'event-card',
+        {
+          title: 'Open oven day',
+          start: '2027-03-06T10:00',
+          end: '2027-03-06T13:00',
+          timeZone: 'America/Los_Angeles',
+          venue: 'Our kitchen',
+          city: 'Portland',
+        },
+      ],
+      // No place: search engines don't take it.
+      ['event-card', { title: 'Somewhere', start: '2027-03-07' }],
+      [
+        'event-list',
+        {
+          data: [
+            {
+              date: 'Sat 6 Mar',
+              dateTime: '2027-03-06',
+              title: 'Fair',
+              city: 'Pune',
+            },
+            { date: 'Soon', title: 'No day yet', city: 'Pune' },
+          ],
+        },
+      ],
+    ]).blocks,
+    { '@type': 'Person', name: 'Asha Rao' }
+  );
+  assert.deepEqual(
+    events.map((one) => [
+      one.name,
+      one.startDate,
+      one.endDate,
+      (one.location as { address: string }).address,
+    ]),
+    [
+      [
+        'Open oven day',
+        '2027-03-06T18:00:00Z',
+        '2027-03-06T21:00:00Z',
+        'Our kitchen, Portland',
+      ],
+      ['Fair', '2027-03-06', undefined, 'Pune'],
+    ]
   );
 });

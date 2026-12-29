@@ -28,13 +28,43 @@ export function SiteMenu({
   );
 }
 
+/**
+ * The first thing the Tab key reaches on a page with a menu, out of sight
+ * until then: a jump past the menu to the page's own <main> (`to`), so
+ * nobody has to press Tab through every page's name on every page.
+ */
+export function SkipLink({ to }: { to: string }) {
+  const words = visitorWords(usePageLocale());
+  return (
+    <a
+      href={`#${to}`}
+      data-skip-link=""
+      className="bg-site-text text-site-bg fixed start-4 top-4 z-50 flex min-h-11 items-center rounded-full px-5 text-base font-bold no-underline not-focus:sr-only"
+    >
+      {words.skipToContent}
+    </a>
+  );
+}
+
+/**
+ * How far a page inside another is set in under it. Two steps at most, so a
+ * long name keeps its room.
+ */
+const setIn = ({ depth }: MenuLink) =>
+  depth === 0 ? undefined : { paddingInlineStart: `${Math.min(depth, 2)}rem` };
+
 /** The creator's name and photo, which lead Home in every menu. */
 function HomeLink({
   name,
   photo,
   home,
   className,
-}: Pick<SiteMenuContent, 'name' | 'photo' | 'home'> & { className?: string }) {
+  nameClass,
+}: Pick<SiteMenuContent, 'name' | 'photo' | 'home'> & {
+  className?: string;
+  /** In place of cutting a long name to one line. */
+  nameClass?: string;
+}) {
   return (
     <a
       href={home.href}
@@ -55,7 +85,7 @@ function HomeLink({
           className="size-10 shrink-0 rounded-full object-cover"
         />
       ) : null}
-      <span className="truncate">{name}</span>
+      <span className={cn('min-w-0', nameClass ?? 'truncate')}>{name}</span>
     </a>
   );
 }
@@ -94,10 +124,19 @@ function IndexMenu({ name, photo, home }: SiteMenuContent) {
   );
 }
 
+/** A name shown whole beside the page, on as many lines as it needs. */
+const WHOLE =
+  'max-lg:truncate lg:[overflow-wrap:anywhere] lg:whitespace-normal';
+
+/** setIn beside the page; on a smaller screen the names are pills. */
+const SET_IN = ['', 'lg:ms-4', 'lg:ms-8'];
+
 /**
  * Side: the names beside the page on a computer, in view while it scrolls,
  * and wrapped under the creator's name on a smaller screen. Every name shows
  * at every width, so there's no More. CreatorPage leaves the room for it.
+ * There a long name takes as many lines as it needs, and a page inside
+ * another is set in under it.
  */
 function SideMenu({ name, photo, home, pages }: SiteMenuContent) {
   const words = visitorWords(usePageLocale());
@@ -107,7 +146,7 @@ function SideMenu({ name, photo, home, pages }: SiteMenuContent) {
       className="border-site-border mb-6 border-b pb-4 lg:absolute lg:inset-y-0 lg:start-0 lg:mb-0 lg:w-60 lg:border-e lg:border-b-0 lg:pb-0"
     >
       <div className="flex flex-col gap-2 lg:sticky lg:top-0 lg:max-h-dvh lg:gap-6 lg:overflow-y-auto lg:px-6 lg:pt-10 lg:pb-20">
-        <HomeLink name={name} photo={photo} home={home} />
+        <HomeLink name={name} photo={photo} home={home} nameClass={WHOLE} />
         <nav
           aria-label={words.menuPages}
           className="flex flex-wrap gap-2 lg:flex-col lg:gap-1"
@@ -116,15 +155,18 @@ function SideMenu({ name, photo, home, pages }: SiteMenuContent) {
             <a
               key={page.href}
               href={page.href}
+              data-menu-depth={page.depth || undefined}
               aria-current={page.current ? 'page' : undefined}
               className={cn(
                 'border-site-border flex min-h-11 max-w-full min-w-0 flex-col justify-center rounded-full border px-4 text-base leading-tight font-bold no-underline hover:underline lg:rounded-lg lg:border-transparent lg:px-3 lg:py-2 lg:text-lg',
+                SET_IN[Math.min(page.depth, 2)],
                 page.current ? 'bg-site-text text-site-bg' : 'text-site-text'
               )}
             >
               <Words
                 title={page.title}
                 fact={factWords(page, words)}
+                titleClass={WHOLE}
                 factClass="max-lg:hidden"
               />
             </a>
@@ -245,7 +287,12 @@ export function SiteMenuSheet({
         {[home, ...pages].map((page) => {
           const fact = factWords(page, words);
           return (
-            <li key={page.href} className="border-site-border border-t">
+            <li
+              key={page.href}
+              data-menu-depth={page.depth || undefined}
+              className="border-site-border border-t"
+              style={setIn(page)}
+            >
               <a
                 href={page.href}
                 aria-current={page.current ? 'page' : undefined}
@@ -283,15 +330,19 @@ const place = (current: boolean) =>
 function Words({
   title,
   fact,
+  titleClass,
   factClass,
 }: {
   title: string;
   fact: string | null;
+  titleClass?: string;
   factClass?: string;
 }) {
   return (
     <>
-      <span className="max-w-full truncate">{title}</span>{' '}
+      <span className={cn('max-w-full', titleClass ?? 'truncate')}>
+        {title}
+      </span>{' '}
       {fact ? (
         <span
           className={cn(
