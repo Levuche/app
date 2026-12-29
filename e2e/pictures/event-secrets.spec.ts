@@ -143,7 +143,9 @@ test('stopped, and what went', async ({ page, request }) => {
   await page.reload();
   await shot(page, '14-stopped', '[data-apps]');
   await page.waitForTimeout(1000);
-  await shot(page, '15-sent-list', '[data-sends]');
+  await page.locator('[data-sends]').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await shot(page, '15-sent-list');
   await app(page).getByRole('button', { name: 'Start again' }).click();
   await shot(page, '15b-started-again', '[data-apps]');
 });
