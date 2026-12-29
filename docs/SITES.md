@@ -1365,8 +1365,8 @@ stopped for it.
 
 An owner or admin can have a page's events sent to another app, such as
 Zapier or Make, on Settings > Send events to other apps
-(`/sites/<id>/other-apps`, `src/lib/event-sends.ts`). Off unless
-`EVENT_SENDS` is on ([DEPLOY.md](DEPLOY.md)).
+(`/sites/<id>/other-apps`, `src/lib/event-sends.ts`). Every page has it, free,
+with one address for now (`MAX_ADDRESSES`).
 
 - **What.** `EVENTS` is the one list. A form's or contact form's answer and a
   sign-up come from the sites Worker, publishing, offline and online from

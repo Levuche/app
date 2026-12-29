@@ -566,12 +566,13 @@ export function Apps({
   workspaceId,
   apps,
   choices,
-  most,
+  full,
 }: {
   workspaceId: string;
   apps: readonly AppView[];
   choices: readonly EventChoice[];
-  most: number;
+  /** What to say instead of the box, once no more fit. */
+  full: string | null;
 }) {
   const [added, add, adding] = useActionState(addApp, EMPTY);
   const [removed, remove, removing] = useActionState(removeApp, EMPTY);
@@ -682,7 +683,7 @@ export function Apps({
         );
       })}
       <div className="bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-4 border p-5">
-        {apps.length < most ? (
+        {full === null ? (
           <>
             <p className="text-lv-text-2 m-0">
               Form answers and sign-ups carry what people typed, so only add an
@@ -697,9 +698,7 @@ export function Apps({
             />
           </>
         ) : (
-          <p className="m-0">
-            A page can send to {most} addresses. Remove one to add another.
-          </p>
+          <p className="m-0">{full}</p>
         )}
       </div>
       {removed.failed ? <Said state={removed} /> : null}

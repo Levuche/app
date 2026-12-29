@@ -3,7 +3,7 @@
 // who pressed the button has their answer. Server code only.
 import { after } from 'next/server';
 import { bbWrites, currentSessionId } from '@/lib/buildbase';
-import { eventSendsOn, sendEvent } from '@/lib/event-sends';
+import { sendEvent } from '@/lib/event-sends';
 import { pageSend } from '@/lib/event-sources';
 import { appUrl } from '@/lib/site';
 import { database } from '@/lib/sites';
@@ -47,7 +47,7 @@ export async function tellTeamLater(told: Told) {
 /** Sends the step to the owner's other apps later, if any asked for it. */
 function sendPageEvent({ workspaceId, notice }: Told) {
   const event = pageSend(notice);
-  if (!event || !eventSendsOn()) return;
+  if (!event) return;
   after(async () => {
     const db = await database();
     const site = await db

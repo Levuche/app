@@ -10,8 +10,7 @@ import {
 import {
   cleanSendUrl,
   eventAddresses,
-  eventSendsOn,
-  MAX_ADDRESSES,
+  ONE_ADDRESS,
   pickedEvents,
   sendDue,
   TESTS_PER_HOUR,
@@ -44,7 +43,6 @@ export interface AppsState {
 
 const NOT_THERE =
   'That address isn’t on this page any more. Reload to see what is.';
-const OFF = 'Sending events to other apps isn’t on yet.';
 
 const guard = {
   workspace: fromForm,
@@ -72,9 +70,8 @@ type Site = { site: { id: string; workspaceId: string }; userId: string };
 
 const idOf = (form: FormData) => String(form.get('id') ?? '').slice(0, 40);
 
-/** The page's addresses, or null where this isn't switched on. */
+/** The page's addresses. */
 async function addressesOf({ site }: Site) {
-  if (!eventSendsOn()) return null;
   const db = await database();
   return { db, addresses: eventAddresses(db, site.id) };
 }
@@ -89,7 +86,6 @@ export const addApp = siteAction(
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
     const typed = typedIn(form);
     const at = await addressesOf(access);
-    if (!at) return { ...typed, failed: OFF };
     const url = cleanSendUrl(typed.url);
     if (!url)
       return {
@@ -122,7 +118,7 @@ export const addApp = siteAction(
     if (added === 'too-many')
       return {
         ...typed,
-        failed: `A page can send to ${MAX_ADDRESSES} addresses. Remove one first.`,
+        failed: ONE_ADDRESS,
       };
     redraw(access);
     return {
@@ -140,7 +136,6 @@ export const changeAppEvents = siteAction(
   guard,
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
     const at = await addressesOf(access);
-    if (!at) return { url: '', failed: OFF };
     const events = pickedEvents(form.getAll('event'));
     if (!events.length)
       return {
@@ -162,7 +157,6 @@ export const testApp = siteAction(
   guard,
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
     const at = await addressesOf(access);
-    if (!at) return { url: '', failed: OFF };
     const id = idOf(form);
     const there = (await at.addresses.list()).find((one) => one.id === id);
     if (!there) return { url: '', failed: NOT_THERE };
@@ -203,7 +197,6 @@ export const newAppSecret = siteAction(
   guard,
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
     const at = await addressesOf(access);
-    if (!at) return { url: '', failed: OFF };
     const checkBy = checkOf(form);
     const made = await at.addresses.newSecret(idOf(form), checkBy);
     if (!made) return { url: '', failed: NOT_THERE };
@@ -223,7 +216,6 @@ export const resumeApp = siteAction(
   guard,
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
     const at = await addressesOf(access);
-    if (!at) return { url: '', failed: OFF };
     if (!(await at.addresses.resume(idOf(form))))
       return { url: '', failed: NOT_THERE };
     redraw(access);
@@ -240,10 +232,7 @@ export const removeApp = siteAction(
   'sendEvents',
   guard,
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
-    const at = await addressesOf(access);
-    // Removing one works even where this was switched off meanwhile.
-    const addresses =
-      at?.addresses ?? eventAddresses(await database(), access.site.id);
+    const { addresses } = await addressesOf(access);
     const gone = await addresses.remove(idOf(form));
     redraw(access);
     return {
@@ -260,7 +249,6 @@ export const sendAgain = siteAction(
   guard,
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
     const at = await addressesOf(access);
-    if (!at) return { url: '', failed: OFF };
     const id = idOf(form);
     if (!(await at.addresses.again(id)))
       return { url: '', failed: 'There’s nothing left to send again here.' };

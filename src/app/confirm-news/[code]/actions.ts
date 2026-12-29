@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { isStopCode } from '@/lib/selling/buyer-emails';
 import { confirmPath, confirmSignup } from '@/lib/selling/news-signups';
-import { eventSendsOn, sendEvent } from '@/lib/event-sends';
+import { sendEvent } from '@/lib/event-sends';
 import { appUrl } from '@/lib/site';
 import { databases } from '@/lib/sites';
 
@@ -18,23 +18,21 @@ export async function confirmNow(form: FormData) {
   const env = await databases();
   await confirmSignup({ ...env }, code);
   // Now they're on the list: the creator's other apps hear of it, once.
-  if (eventSendsOn()) {
-    const signup = await env.DB.prepare(
-      `SELECT site_id AS siteId, answer_id AS answerId FROM news_signups
-       WHERE id = ?1 AND confirmed_at IS NOT NULL`
-    )
-      .bind(code)
-      .first<{ siteId: string; answerId: string }>();
-    if (signup)
-      after(() =>
-        sendEvent(
-          env.DB,
-          { appUrl },
-          signup.siteId,
-          'subscriber.added',
-          signup.answerId
-        )
-      );
-  }
+  const signup = await env.DB.prepare(
+    `SELECT site_id AS siteId, answer_id AS answerId FROM news_signups
+     WHERE id = ?1 AND confirmed_at IS NOT NULL`
+  )
+    .bind(code)
+    .first<{ siteId: string; answerId: string }>();
+  if (signup)
+    after(() =>
+      sendEvent(
+        env.DB,
+        { appUrl },
+        signup.siteId,
+        'subscriber.added',
+        signup.answerId
+      )
+    );
   redirect(confirmPath(code));
 }

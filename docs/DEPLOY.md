@@ -608,13 +608,6 @@ lacks that name. Once it's on in production, say so in
 `docs/help/signing-in.md`, under Your notifications: until then the help would
 promise what nobody gets.
 
-`EVENT_SENDS` (a plain variable) lets an owner or admin have their page's
-events sent to other apps ([SITES.md](SITES.md), Events to other apps). Set it
-to `on` on both Workers, dev first: the app has the screen and sends page
-events and sales, and the sites Worker sends form answers and tries failed
-sends again. Sales and payouts come through the Buildbase webhook that is
-already set up. Off, the screen isn't there and nothing is sent.
-
 `TEAM_SUMMARIES` (a plain variable) sends a page's team a daily email of what
 teammates changed and a weekly and monthly one of its visits
 ([SITES.md](SITES.md), Summaries). Set it to `on` on both Workers, dev first:

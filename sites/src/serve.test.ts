@@ -2671,7 +2671,7 @@ test('a contact form and a newsletter sign-up post like a form (#513)', async ()
   assert.equal(JSON.parse(kept.answers)[0].type, 'email');
 });
 
-test('answers and sign-ups go to the page’s other apps, only where that’s on', async () => {
+test('answers and sign-ups go to the page’s other apps', async () => {
   const form = await formSite('eventsam', QUESTIONS);
   const band = await formSite(
     'eventnews',
@@ -2726,8 +2726,6 @@ test('answers and sign-ups go to the page’s other apps, only where that’s on
   };
   try {
     await press(env);
-    assert.equal(got.length, 0);
-    await press({ ...env, EVENT_SENDS: 'on' });
   } finally {
     globalThis.fetch = real;
   }
