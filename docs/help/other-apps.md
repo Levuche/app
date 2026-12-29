@@ -34,6 +34,9 @@ anything. Levuche doesn't charge for sending.
 2. In Levuche, open your page's **Settings**. Under **Other apps**, open
    **Send events to other apps** and choose **Choose apps and events**.
 3. Paste the address into **Address from the other app**.
+
+![Send events to other apps, with the box for the address marked 3](pictures/other-apps-add.png)
+
 4. Under **What to send**, tick the events you want.
 5. Under **How it knows an event is really from Levuche**, keep **A secret sent
    with each event**, then choose **Add address**.
@@ -41,7 +44,9 @@ anything. Levuche doesn't charge for sending.
    window says. It lets the other app refuse anything that isn't from Levuche.
 7. Choose **Send a test**. Levuche says if the other app took it.
 
-A page can send to 5 addresses.
+A page can send to one address for now. To use a different one, remove the one
+you have first. One address can carry as many kinds of events as you like, and
+Zapier, Make and n8n can each pass them on to several apps.
 
 ## Finish it in the other app
 
@@ -67,8 +72,8 @@ it, but the event comes as one piece of text.
 
 ## Change or stop it
 
-On **Send events to other apps**, each address has its own card. It says if the
-last event went through.
+On **Send events to other apps**, your address has a card. It says if the last
+event went through.
 
 - **Change what it gets** opens the list of events again.
 - **Make a new secret** gives you a new one. The old one stops working at once,

@@ -204,7 +204,6 @@ async function buyerEmails(env: SitesEnv) {
 async function eventSends(env: SitesEnv) {
   const pathHost = env.SITES_PATH_HOST?.trim().toLowerCase() || undefined;
   const run = await runEventSends(env.DB, {
-    on: env.EVENT_SENDS,
     appUrl: env.APP_URL || 'https://app.levuche.com',
     addressOf: (handle) => pageLinkOf(handle, pathHost),
     config: mailConfig(env),
@@ -223,7 +222,6 @@ async function teamSummaries(env: SitesEnv) {
   const pathHost = env.SITES_PATH_HOST?.trim().toLowerCase() || undefined;
   const run = await runSummaries(env, {
     on: env.TEAM_SUMMARIES,
-    events: env.EVENT_SENDS,
     config: mailConfig(env),
     appUrl: env.APP_URL || 'https://app.levuche.com',
     addressOf: (handle) => pageLinkOf(handle, pathHost),

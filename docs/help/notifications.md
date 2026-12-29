@@ -69,6 +69,9 @@ in the day.
 2. Under **People**, open **Emails you get about this page**.
 3. Take the tick off the ones you don't want, then choose **Save**.
 
+![Emails you get about this page, with the three emails marked 3](pictures/notifications-emails.png)
+
+
 These come to your own email, and you choose for each page on its own.
 
 ## What only the owner and admins hear

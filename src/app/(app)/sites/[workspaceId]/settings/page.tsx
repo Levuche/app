@@ -66,7 +66,6 @@ import {
   sitePolicies,
 } from '@/lib/sites';
 import { BIO_PLACES, bioAddress } from '@/lib/bio-links';
-import { eventSendsOn } from '@/lib/event-sends';
 import {
   SUMMARIES,
   summariesOn,
@@ -417,8 +416,6 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       paid,
       why: undefined,
     });
-  // Sending events to other apps (src/lib/event-sends.ts), where it's on.
-  const appsOn = eventSendsOn();
   // The summary emails this person gets (src/lib/team-summaries.ts). A guest
   // has no address to send them to.
   const myEmails =
@@ -446,10 +443,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           current={current}
           groups={GROUPS.map((group) => ({
             ...group,
-            rows: group.rows.filter(
-              (row) =>
-                (row !== 'apps' || appsOn) && (row !== 'emails' || myEmails)
-            ),
+            rows: group.rows.filter((row) => row !== 'emails' || myEmails),
           }))
             .filter(({ rows }) => rows.length)
             .map((group) => ({
@@ -750,30 +744,28 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 </SettingRow>
               ) : null}
             </Group>
-            {appsOn ? (
-              <Group title={GROUPS[4].title}>
-                <SettingRow
-                  id="apps"
-                  title={TITLES['apps']}
-                  value="Zapier, Make or your own"
-                  open={open('apps')}
-                >
-                  <p className="m-0">
-                    When something happens on your page, such as a form answer
-                    or a sale, Levuche can tell another app at once.
-                  </p>
-                  <Allowed access={access} action="sendEvents">
-                    <Link
-                      href={`/sites/${workspaceId}/other-apps`}
-                      className={buttonClasses('outline', 'self-start')}
-                    >
-                      Choose apps and events
-                    </Link>
-                  </Allowed>
-                  <GuideLink guide="other-apps" className="-ml-3 self-start" />
-                </SettingRow>
-              </Group>
-            ) : null}
+            <Group title={GROUPS[4].title}>
+              <SettingRow
+                id="apps"
+                title={TITLES['apps']}
+                value="Zapier, Make or your own"
+                open={open('apps')}
+              >
+                <p className="m-0">
+                  When something happens on your page, such as a form answer or
+                  a sale, Levuche can tell another app at once.
+                </p>
+                <Allowed access={access} action="sendEvents">
+                  <Link
+                    href={`/sites/${workspaceId}/other-apps`}
+                    className={buttonClasses('outline', 'self-start')}
+                  >
+                    Choose apps and events
+                  </Link>
+                </Allowed>
+                <GuideLink guide="other-apps" className="-ml-3 self-start" />
+              </SettingRow>
+            </Group>
             <Group title={GROUPS[5].title}>
               <SettingRow
                 id="more"

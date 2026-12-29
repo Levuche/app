@@ -2,7 +2,7 @@
 // and emails a page's owner and admins once when an address is stopped.
 // Never logs an address or a person.
 import type { D1Database } from '@cloudflare/workers-types';
-import { eventSendsOn, sendDue, type SendSettings } from './event-sends.ts';
+import { sendDue, type SendSettings } from './event-sends.ts';
 import { noticeRecipients } from './notice-recipients.ts';
 import {
   type EmailConfig,
@@ -26,12 +26,8 @@ const TOLD_AT_ONCE = 10;
 
 export async function runEventSends(
   db: D1Database,
-  settings: SendSettings & {
-    on: string | undefined;
-    config: EmailConfig | null;
-  }
+  settings: SendSettings & { config: EmailConfig | null }
 ): Promise<{ sent: number; failed: number; told: number }> {
-  if (!eventSendsOn(settings.on ?? '')) return { sent: 0, failed: 0, told: 0 };
   const run = await sendDue(db, settings);
   return { ...run, told: await tellStopped(db, settings) };
 }

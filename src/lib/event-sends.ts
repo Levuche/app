@@ -14,7 +14,7 @@
  * kept is ids and states: an answer's words are read when it's sent, and a
  * buyer is never named (docs/SELLING.md).
  *
- * Off unless EVENT_SENDS is "on" (docs/DEPLOY.md). Plain functions with the
+ * Every page has it, on dev and in production. Plain functions with the
  * database and `fetch` passed in, so both Workers and node's tests use them.
  */
 import type { D1Database } from '@cloudflare/workers-types';
@@ -46,13 +46,11 @@ export const TEST_EVENT = 'test';
 export const isEventName = (value: unknown): value is EventName =>
   typeof value === 'string' && Object.hasOwn(EVENTS, value);
 
-/** Whether pages can send events here. */
-export const eventSendsOn = (
-  value: string | undefined = process.env.EVENT_SENDS
-) => value?.trim().toLowerCase() === 'on';
-
-/** The most addresses one page keeps. */
-export const MAX_ADDRESSES = 5;
+/** The most addresses one page keeps, for now; ONE_ADDRESS says it. */
+export const MAX_ADDRESSES = 1;
+/** What a page that has its address reads. */
+export const ONE_ADDRESS =
+  'A page can send events to one address for now. To use another, remove this one first.';
 /** The most tests one page sends in an hour. */
 export const TESTS_PER_HOUR = 20;
 /** How long the other app has to answer. */
@@ -147,7 +145,12 @@ type AddressRow = Omit<EventAddress, 'events' | 'last'> & {
 };
 
 /** A page's addresses. Only with a site getSite() answered. */
-export function eventAddresses(db: D1Database, siteId: string) {
+export function eventAddresses(
+  db: D1Database,
+  siteId: string,
+  /** Tests fill it with more, as the sends take any number. */
+  most = MAX_ADDRESSES
+) {
   return {
     async list(): Promise<EventAddress[]> {
       const { results } = await db
@@ -204,7 +207,7 @@ export function eventAddresses(db: D1Database, siteId: string) {
           JSON.stringify(events),
           by,
           now.toISOString(),
-          MAX_ADDRESSES,
+          most,
           checkBy
         )
         .run();

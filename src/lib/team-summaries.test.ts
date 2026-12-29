@@ -103,7 +103,6 @@ function settings(now: Date, { status = 200, team = 200 } = {}) {
     mails,
     settings: {
       on: 'on',
-      events: undefined as string | undefined,
       config: { serverUrl: 'https://api.example.test', token: 'org:key' },
       appUrl: 'https://app.example.test',
       addressOf: (handle: string) => `${handle}.levuche.page`,
@@ -300,7 +299,7 @@ test('each person turns off their own, for one page', async () => {
   assert.deepEqual(await mine.list(), SUMMARY_KINDS);
 });
 
-test('the week goes to other apps too, once, where that’s on', async () => {
+test('the week goes to other apps too, once', async () => {
   // A year on: a sale can't be taken back out of selling_events.
   await views('2028-06-07', 30);
   await eventAddresses(db, site).add(
@@ -309,7 +308,7 @@ test('the week goes to other apps too, once, where that’s on', async () => {
     'own'
   );
   const { settings: on } = settings(new Date('2028-06-12T07:05:00.000Z'));
-  await runSummaries({ DB: db }, { ...on, events: 'on' });
+  await runSummaries({ DB: db }, on);
   const { results } = await db
     .prepare('SELECT event, subject, data FROM event_sends')
     .all<{ event: string; subject: string; data: string }>();

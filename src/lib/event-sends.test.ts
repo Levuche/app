@@ -18,7 +18,6 @@ import {
   clearOldSends,
   eventAddresses,
   EVENTS,
-  eventSendsOn,
   isEventName,
   MAX_ADDRESSES,
   pickedEvents,
@@ -97,7 +96,7 @@ const at = (fetchFn: typeof fetch, now = T0) => ({
 });
 
 const add = async (events = Object.keys(EVENTS), url = HOOK, id = site) => {
-  const added = await eventAddresses(db, id).add(
+  const added = await eventAddresses(db, id, 5).add(
     url,
     pickedEvents(events),
     'u1',
@@ -248,7 +247,6 @@ test('an address that says it’s gone stops, and its team hears once', async ()
   }) as typeof fetch;
   const settings = {
     ...at(both),
-    on: 'on',
     config: { serverUrl: 'https://api.example.test', token: 'org:key' },
   };
   assert.deepEqual(await runEventSends(db, settings), {
@@ -354,17 +352,16 @@ test('two questions with one name both arrive, whatever they’re called', () =>
   assert.equal(data.answers.length, 4);
 });
 
-test('a page keeps a few addresses, each once, and only its own', async () => {
+test('a page keeps one address for now, and only its own', async () => {
   const store = eventAddresses(db, site);
   const first = await add();
   assert.equal(await store.add(HOOK, ['order.paid'], 'u1'), 'there');
-  for (let n = 1; n < MAX_ADDRESSES; n += 1)
-    await add(undefined, `https://n${n}.example.com/a`);
   assert.equal(
     await store.add('https://more.example.com/a', ['order.paid'], 'u1'),
     'too-many'
   );
-  assert.equal((await store.list()).length, MAX_ADDRESSES);
+  assert.equal(MAX_ADDRESSES, 1);
+  assert.equal((await store.list()).length, 1);
   assert.doesNotMatch(JSON.stringify(await store.list()), /whsec_/);
 
   // Another page's store can't touch it.
@@ -383,11 +380,13 @@ test('a page keeps a few addresses, each once, and only its own', async () => {
     ['order.paid']
   );
   assert.equal(await store.remove(first.id), true);
-  assert.equal((await store.list()).length, MAX_ADDRESSES - 1);
+  assert.equal((await store.list()).length, 0);
+  // Its place is free again.
+  await add(undefined, 'https://more.example.com/a');
 });
 
 test('a secret goes along only where it was asked to, and only the current one', async () => {
-  const store = eventAddresses(db, site);
+  const store = eventAddresses(db, site, 5);
   const send = async () => {
     const { got, fetchFn } = app(200);
     await queueEvent(db, site, 'page.offline', crypto.randomUUID(), {}, T0);
@@ -469,21 +468,11 @@ test('a test is sent once, isn’t tried again, and has a limit', async () => {
   assert.ok(await store.test(id, later(61)));
 });
 
-test('old sends are forgotten, and nothing runs while it’s off', async () => {
+test('old sends are forgotten', async () => {
   await add();
-  const { got, fetchFn } = app(200);
   await queueEvent(db, site, 'page.offline', 'p1', {}, T0);
-  const off = { ...at(fetchFn), on: undefined, config: null };
-  assert.deepEqual(await runEventSends(db, off), {
-    sent: 0,
-    failed: 0,
-    told: 0,
-  });
-  assert.equal(got.length, 0);
   assert.equal(await clearOldSends(db, later(29 * 24 * 60)), 0);
   assert.equal(await clearOldSends(db, later(31 * 24 * 60)), 1);
-  assert.equal(eventSendsOn(undefined), false);
-  assert.equal(eventSendsOn('ON '), true);
 });
 
 test('a sale never says who bought or for how much', () => {

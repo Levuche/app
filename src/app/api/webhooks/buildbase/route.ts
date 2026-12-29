@@ -12,7 +12,7 @@ import { tellFanWaiting } from '@/lib/selling/fan-waiting';
 import { takeMemberEvent } from '@/lib/selling/member-notices';
 import { serviceMail } from '@/lib/selling/service-mail-settings';
 import { servicePaid } from '@/lib/selling/service-paid';
-import { eventSendsOn, sendEvent } from '@/lib/event-sends';
+import { sendEvent } from '@/lib/event-sends';
 import { sellingSend } from '@/lib/event-sources';
 import { appUrl } from '@/lib/site';
 import { databases, fileBucket } from '@/lib/sites';
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     // To the page's owner's other apps (src/lib/event-sends.ts).
     onSellingEvent: async (siteId, event) => {
       const send = sellingSend(event);
-      if (send && eventSendsOn())
+      if (send)
         after(() =>
           sendEvent(db, { appUrl }, siteId, send.event, event.id, send.data)
         );

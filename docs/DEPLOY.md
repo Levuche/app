@@ -604,18 +604,12 @@ Custom, with these exact names: `page_published`, `page_version_live`,
 `page_deleted`, `page_restored`. Then set it to `on`, dev first. Off unless
 set; then nobody is told, as before. The log line `Team notice` says what
 came of each one; `NOTIFICATION_EVENT_NOT_SET_UP` there means the console
-lacks that name. Once this, `EVENT_SENDS` and `TEAM_SUMMARIES` are on in
-production, set the repository variable `PRODUCTION_NOTICES` to `on` and
-deploy: it shows the help guides `notifications` and `other-apps`, in the app
-and on levuche.com (`noticesOn` in `src/lib/buildbase-config.ts`). Until then
-the help would promise what nobody gets. The dev app always shows them.
-
-`EVENT_SENDS` (a plain variable) lets an owner or admin have their page's
-events sent to other apps ([SITES.md](SITES.md), Events to other apps). Set it
-to `on` on both Workers, dev first: the app has the screen and sends page
-events and sales, and the sites Worker sends form answers and tries failed
-sends again. Sales and payouts come through the Buildbase webhook that is
-already set up. Off, the screen isn't there and nothing is sent.
+lacks that name. Once this and `TEAM_SUMMARIES` are on in production, set the
+repository variable `PRODUCTION_NOTICES` to `on` and deploy: it shows the help
+guides `notifications` and `other-apps`, in the app and on levuche.com
+(`noticesOn` in `src/lib/buildbase-config.ts`). Until then the first would
+promise what nobody gets. Events to other apps need no switch; their guide
+waits for the same variable. The dev app always shows both.
 
 `TEAM_SUMMARIES` (a plain variable) sends a page's team a daily email of what
 teammates changed and a weekly and monthly one of its visits
