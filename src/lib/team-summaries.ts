@@ -19,7 +19,7 @@
  * person, a page's name or an address.
  */
 import type { D1Database } from '@cloudflare/workers-types';
-import { eventSendsOn, queueEvent } from './event-sends.ts';
+import { queueEvent } from './event-sends.ts';
 import { teamMembers, type TeamMember } from './notice-recipients.ts';
 import { visitsOf } from './page-stats.ts';
 import { readRollups } from './page-stats-rollup.ts';
@@ -408,8 +408,6 @@ export function summaryChoices(db: D1Database, siteId: string, userId: string) {
 
 export interface SummarySettings {
   on: string | undefined;
-  /** EVENT_SENDS: whether a week and a month also go to other apps. */
-  events: string | undefined;
   config: EmailConfig | null;
   /** The app, without a trailing slash. */
   appUrl: string;
@@ -466,7 +464,7 @@ async function write(
     kind === 'edits' ? null : await reportOf(env, page.siteId, period);
   // Views can all be from one page of the site to another: no visit.
   if (report && !report.visits) return done;
-  if (report && eventSendsOn(settings.events ?? ''))
+  if (report)
     await queueEvent(
       db,
       page.siteId,

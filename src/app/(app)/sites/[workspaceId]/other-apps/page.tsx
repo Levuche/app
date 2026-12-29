@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { LocalTime } from '@/components/local-time';
 import { Allowed } from '@/components/role-notice';
 import {
@@ -9,10 +8,10 @@ import {
   EVENTS,
   eventAddresses,
   type EventName,
-  eventSendsOn,
   isEventName,
   KEEP_SENDS_DAYS,
   MAX_ADDRESSES,
+  ONE_ADDRESS,
 } from '@/lib/event-sends';
 import { answerWords, hostOf } from '@/lib/event-checks';
 import { database, getSite } from '@/lib/sites';
@@ -50,7 +49,6 @@ function standing({ state, answer }: EventSend, to?: EventAddress) {
 export default async function OtherAppsPage({ params }: Props) {
   const { workspaceId } = await params;
   const access = await getSite(workspaceId);
-  if (!eventSendsOn()) notFound();
   const { site, allows } = access;
   const may = allows('sendEvents');
   const store = eventAddresses(await database(), site.id);
@@ -84,7 +82,7 @@ export default async function OtherAppsPage({ params }: Props) {
           workspaceId={workspaceId}
           apps={addresses}
           choices={CHOICES}
-          most={MAX_ADDRESSES}
+          full={addresses.length >= MAX_ADDRESSES ? ONE_ADDRESS : null}
         />
 
         {sends.length ? (

@@ -40,7 +40,7 @@ import {
   askToConfirm,
   asksToConfirm,
 } from '../../src/lib/selling/news-signups.ts';
-import { eventSendsOn, sendEvent } from '../../src/lib/event-sends.ts';
+import { sendEvent } from '../../src/lib/event-sends.ts';
 import { siteName } from '../../src/lib/sharing.ts';
 import { noticeRecipients } from '../../src/lib/notice-recipients.ts';
 import { formState } from '../../src/lib/page-states.ts';
@@ -67,8 +67,6 @@ export interface FormEnv {
   BUYER_EMAILS?: string;
   BUYER_EMAILS_PER_DAY?: string;
   SELLING?: string;
-  /** "on" where pages send events to other apps (src/lib/event-sends.ts). */
-  EVENT_SENDS?: string;
   /** "on" where a page's team gets summary emails (src/lib/team-summaries.ts). */
   TEAM_SUMMARIES?: string;
 }
@@ -309,36 +307,35 @@ export async function receiveForm(input: {
     }).catch((error) => console.error('form-pass-on', error))
   );
 
-  if (eventSendsOn(env.EVENT_SENDS ?? ''))
-    input.later(
-      (async () => {
-        const signup = block.type === 'newsletter-band';
-        // One asked to confirm by email counts once they have
-        // (src/app/confirm-news), as for the creator's own emails.
-        if (
-          signup &&
-          formMailConfig(env, input.appUrl) &&
-          (await asksToConfirm({ ...env }, input.siteId, input.snapshot.legal))
-        )
-          return;
-        await sendEvent(
-          env.DB,
-          {
-            appUrl: input.appUrl,
-            addressOf: () => site.base.replace(/^https?:\/\//, ''),
-            fetchFn: input.fetchFn,
-          },
-          input.siteId,
-          signup ? 'subscriber.added' : 'form.answered',
-          id
-        );
-      })().catch((error) =>
-        console.error(
-          'event-send-failed',
-          error instanceof Error ? error.name : 'unknown'
-        )
+  input.later(
+    (async () => {
+      const signup = block.type === 'newsletter-band';
+      // One asked to confirm by email counts once they have
+      // (src/app/confirm-news), as for the creator's own emails.
+      if (
+        signup &&
+        formMailConfig(env, input.appUrl) &&
+        (await asksToConfirm({ ...env }, input.siteId, input.snapshot.legal))
       )
-    );
+        return;
+      await sendEvent(
+        env.DB,
+        {
+          appUrl: input.appUrl,
+          addressOf: () => site.base.replace(/^https?:\/\//, ''),
+          fetchFn: input.fetchFn,
+        },
+        input.siteId,
+        signup ? 'subscriber.added' : 'form.answered',
+        id
+      );
+    })().catch((error) =>
+      console.error(
+        'event-send-failed',
+        error instanceof Error ? error.name : 'unknown'
+      )
+    )
+  );
 
   if (block.type === 'newsletter-band')
     input.later(

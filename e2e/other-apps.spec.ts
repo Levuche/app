@@ -72,6 +72,11 @@ test('an owner adds an address, copies its secret once and tries it', async ({
   await expect(app(page).locator('[data-app-secret]')).toContainText(
     `••••••••${secret.slice(-4)}`
   );
+  // One address for now: the box gives way to how to use another.
+  await expect(page.locator('[data-add-app]')).toHaveCount(0);
+  await expect(
+    page.getByText('A page can send events to one address for now.')
+  ).toBeVisible();
   await expect(page.getByText('whsec_')).toHaveCount(0);
   await page.reload();
   expect(await page.content()).not.toContain(secret);
@@ -163,6 +168,7 @@ test('each step that can’t be undone asks first and says what it did', async (
   await expect(gone).toBeVisible();
   await gone.getByRole('button', { name: 'Stop and remove' }).click();
   await expect(app(page)).toHaveCount(0);
+  await expect(page.locator('[data-add-app]')).toBeVisible();
   await expect(
     toast(page).filter({ hasText: 'Address removed' })
   ).toBeVisible();
