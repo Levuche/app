@@ -35,13 +35,17 @@ export const GONE_TABLES: readonly string[] = [];
 /**
  * Tables the app trims by itself: the nightly job forgets a checkout nobody
  * paid after two days, with its answers (sites/src/service-night.ts), so on
- * a quiet database half the rows can leave in one night (#1666). Their rows
- * are never compared with last night. They must still be there:
+ * a quiet database half the rows can leave in one night (#1666). An erased
+ * buyer's messages and copies of emails go too (#1572,
+ * src/lib/selling/erase-orders.ts). Their rows are never compared with last
+ * night. They must still be there:
  * `NEEDED_TABLES`.
  */
 export const TRIMMED_TABLES: readonly string[] = [
   'service_orders',
   'order_answers',
+  'tip_messages',
+  'buyer_email_recipients',
 ];
 
 /** The sizes at which somebody should look (docs/DATABASE.md, Size). */

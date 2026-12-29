@@ -174,7 +174,9 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
 `src/lib/billing-events.ts`. Selling events (`order.*`, `payout.*`,
 `seller.status_changed`, #351) pass the same checks and then go to
 `src/lib/selling-events.ts` and their own log, `selling_events`:
-[SELLING.md](SELLING.md).
+[SELLING.md](SELLING.md). So does `buyer.erased` (#1572), which makes the app
+forget an erased buyer's orders
+([SELLING.md](SELLING.md#buyers-buildbase-erased-1572)).
 
 - **Checks, in order.** No `BUILDBASE_WEBHOOK_SECRET` set: 503 and nothing
   read. Then the signature over the raw body with the SDK's

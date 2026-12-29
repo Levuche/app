@@ -34,6 +34,7 @@ export const SELLING_TABLES: readonly string[] = [
   'buyer_email_recipients',
   'buyer_email_stops',
   'checkout_reminders',
+  'buyer_erasures',
   'seller_email_stops',
   'notices',
   'site_closings',

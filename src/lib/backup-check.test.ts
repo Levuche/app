@@ -117,7 +117,12 @@ test('a table the app trims by itself is never flagged for losing rows', () => {
   assert.deepEqual(problems(without, before, { trimmed }), [
     'The export has no blocks table.',
   ]);
-  assert.deepEqual(TRIMMED_TABLES, ['service_orders', 'order_answers']);
+  assert.deepEqual(TRIMMED_TABLES, [
+    'service_orders',
+    'order_answers',
+    'tip_messages',
+    'buyer_email_recipients',
+  ]);
 });
 
 test('every table the app trims is made by a migration and trimmed at night', () => {
@@ -134,6 +139,10 @@ test('every table the app trims is made by a migration and trimmed at night', ()
     made,
     /REFERENCES service_orders \(order_id\)\s+ON DELETE CASCADE/
   );
+  // And an erased buyer's messages and copies of emails (#1572).
+  const erased = readFileSync('src/lib/selling/erase-orders.ts', 'utf8');
+  assert.match(erased, /DELETE FROM tip_messages/);
+  assert.match(erased, /DELETE FROM buyer_email_recipients/);
 });
 
 test('every table a backup must hold is made by a migration', () => {
