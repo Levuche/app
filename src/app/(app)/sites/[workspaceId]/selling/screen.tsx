@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { cn } from '@levuche/kit';
+import { Banner } from '@/components/app-ui/banner';
 import { ButtonLink } from '@/components/app-ui/button';
 import { EmptyState } from '@/components/app-ui/empty-state';
 import { GuideLink } from '@/components/guide-link';
@@ -21,7 +22,9 @@ const AREA = CREATOR_SELLING_WORDS.area;
  * where selling doesn't show, and those who don't see sales (it says who
  * to ask). A screen that needs a page that sells, on a page that can't
  * sell yet, gets `pending` and shows SetupPending in its own frame, so
- * the menu doesn't jump to Start selling under the creator's click.
+ * the menu doesn't jump to Start selling under the creator's click. A
+ * page that sold and can't now (`stopped`) keeps its screens: buyers still
+ * need their orders looked after.
  * Null `start` when Buildbase didn't answer.
  */
 export async function sellingScreen(
@@ -36,7 +39,9 @@ export async function sellingScreen(
   if (!sellingVisible(access.site, process.env) || !access.allows('seeSales'))
     redirect(sellingTabPath(workspaceId, 'setup'));
   const start = await startSellingFor(access);
-  const pending = Boolean(start && needsSale && !start.facts.canSell);
+  const pending = Boolean(
+    start && needsSale && !start.facts.canSell && !start.facts.stopped
+  );
   return { access, start, pending };
 }
 
@@ -92,16 +97,57 @@ export function SetupPending({
 }
 
 /**
+ * A page that was selling and can't now: who stopped it, and what still
+ * works. Nothing while it sells, or before it ever could.
+ */
+export function SellingStopped({
+  workspaceId,
+  start,
+  linkSetup = true,
+}: {
+  workspaceId: string;
+  start: StartSelling | null;
+  /** Off on Start selling itself. */
+  linkSetup?: boolean;
+}) {
+  const stopped = start?.facts.stopped;
+  if (!stopped) return null;
+  const words = AREA.stopped[stopped];
+  return (
+    <div data-selling-stopped={stopped}>
+      <Banner
+        tone="warn"
+        title={words.title}
+        action={
+          stopped === 'account' && linkSetup ? (
+            <ButtonLink href={sellingTabPath(workspaceId, 'setup')}>
+              {AREA.stopped.account.button}
+            </ButtonLink>
+          ) : null
+        }
+      >
+        {words.body}
+      </Banner>
+    </div>
+  );
+}
+
+/**
  * A Selling screen's frame (#1065): the screen's name and its line, then
- * the screen, as wide as the room beside the sub-menu.
+ * the screen, as wide as the room beside the sub-menu. With `start` and
+ * `workspaceId`, it says first when the page can't sell now.
  */
 export function SellingFrame({
   tab,
+  workspaceId,
+  start,
   actions,
   wide = true,
   children,
 }: {
   tab: Exclude<SellingTab, 'setup'>;
+  workspaceId: string;
+  start: StartSelling | null;
   actions?: ReactNode;
   /** Tables take the whole width; forms keep a reading width. */
   wide?: boolean;
@@ -133,6 +179,7 @@ export function SellingFrame({
         </div>
       </div>
       <div className={cn('flex min-w-0 flex-col gap-5', !wide && 'max-w-180')}>
+        <SellingStopped workspaceId={workspaceId} start={start} />
         {children}
       </div>
     </main>

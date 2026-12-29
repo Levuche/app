@@ -39,9 +39,12 @@ email says they've already claimed it, and to check their email. An
 older free product may not have this limit yet: open it in your **Store**,
 under **Products**, and choose **Save** to add it.
 
-Levuche doesn't keep their email or name, and doesn't add anyone to a
-list. Your **Products** table counts how many people claimed each free
-product.
+Levuche keeps a record of each free download: the visitor's name and email,
+the product, and who gave it away. Nobody is added to a mailing list. Your
+**Products** table counts how many people claimed each free product.
+
+Once someone has your free download, your page can't be deleted, so their
+link keeps working. See [Delete your page](sites.md#delete-your-page).
 
 ## If something goes wrong
 

@@ -3233,6 +3233,15 @@ or page address.
   (`SOURCES`, in list order); `src/lib/help.test.ts` fails while a file is
   missing there, a guide has no `#` title, first paragraph or "If something
   goes wrong" section, or a link to another guide or heading is broken.
+- **Some guides show only where what they're about is on** (`guideShown` in
+  `src/lib/help-docs.ts`): `ai-agents` with `agentsOn`, `notifications` and
+  `other-apps` with `noticesOn` (`NEXT_PUBLIC_NOTICES`, the repository
+  variable `PRODUCTION_NOTICES` in production, docs/DEPLOY.md). The app's Help
+  and the copy on levuche.com both go by it. Use it for a guide on anything
+  that waits behind a switch: a guide merged into dev is on the live site with
+  the next release. Never link to one from a guide that always shows.
+- **No tables in a guide**: the reader below knows none, so a table shows as
+  one line with bars in it. Use a list.
 - **Reader** `src/lib/help.ts` (no dependency): headings, paragraphs,
   lists, strong, emphasis, code, code blocks, links. It builds a tree that
   `src/components/help-markdown.tsx` draws as React elements, never

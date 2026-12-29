@@ -69,7 +69,7 @@ export default async function SellingRequests({ params, searchParams }: Props) {
   );
   if (pending && start && !kept.size)
     return (
-      <SellingFrame tab="requests">
+      <SellingFrame tab="requests" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="requests" start={start} />
       </SellingFrame>
     );
@@ -104,7 +104,7 @@ export default async function SellingRequests({ params, searchParams }: Props) {
   ];
 
   return (
-    <SellingFrame tab="requests">
+    <SellingFrame tab="requests" workspaceId={workspaceId} start={start}>
       {/* Buyers' names: never in session recordings. */}
       <div data-clarity-mask="true" className="min-w-0" data-requests>
         <TableFrame

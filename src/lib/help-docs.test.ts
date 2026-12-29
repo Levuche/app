@@ -33,10 +33,24 @@ test('the order is SOURCES, with every guide in docs/help once', () => {
   assert.equal(order[0], 'signing-in');
 });
 
-test('ai-agents is copied only where agents are on', () => {
-  assert.ok(guidesToSync(order, true).includes('ai-agents'));
-  assert.ok(!guidesToSync(order, false).includes('ai-agents'));
-  assert.equal(guidesToSync(order, false).length, order.length - 1);
+const ALL_ON = { agentsOn: true, noticesOn: true };
+
+test('a guide is copied only where what it is about is on', () => {
+  assert.deepEqual(guidesToSync(order, ALL_ON), order);
+  assert.deepEqual(
+    order.filter(
+      (slug) =>
+        !guidesToSync(order, { ...ALL_ON, agentsOn: false }).includes(slug)
+    ),
+    ['ai-agents']
+  );
+  assert.deepEqual(
+    order.filter(
+      (slug) =>
+        !guidesToSync(order, { ...ALL_ON, noticesOn: false }).includes(slug)
+    ),
+    ['notifications', 'other-apps']
+  );
 });
 
 test('links go to the docs, the app or stay as they are', () => {
@@ -52,7 +66,10 @@ test('links go to the docs, the app or stay as they are', () => {
     'https://levuche.com/pricing'
   );
   // A guide that isn't copied here is read in the app's Help.
-  const noAgents = { ...links, synced: new Set(guidesToSync(order, false)) };
+  const noAgents = {
+    ...links,
+    synced: new Set(guidesToSync(order, { ...ALL_ON, agentsOn: false })),
+  };
   assert.equal(
     docHref('ai-agents.md#connect', noAgents),
     'https://app.levuche.com/help/ai-agents#connect'

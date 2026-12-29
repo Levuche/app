@@ -24,12 +24,17 @@ export default async function SellingTax({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="tax">
+      <SellingFrame tab="tax" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="tax" start={start} />
       </SellingFrame>
     );
   return (
-    <SellingFrame tab="tax" wide={false}>
+    <SellingFrame
+      tab="tax"
+      workspaceId={workspaceId}
+      start={start}
+      wide={false}
+    >
       <SellerTax
         workspaceId={workspaceId}
         canManage={access.allows('connectPayouts')}

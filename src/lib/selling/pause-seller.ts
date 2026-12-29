@@ -36,8 +36,8 @@ export function pauseSellerConfig(
 }
 
 export type FindSellerResult =
-  /** The workspace's seller in Buildbase. */
-  | { id: string }
+  /** The workspace's seller in Buildbase, and whether it's paused now. */
+  | { id: string; paused: boolean }
   /** The workspace has no seller: nothing to pause. */
   | 'none'
   /** Buildbase refused or couldn't be reached: say so on the staff screen. */
@@ -81,7 +81,7 @@ export async function findSeller(
     // The filter is Buildbase's; the match is checked here too, since the
     // wrong seller would stop somebody else's sales.
     const found = sellers.find((seller) => seller.workspaceId === workspaceId);
-    return found ? { id: found.id } : 'none';
+    return found ? { id: found.id, paused: found.paused } : 'none';
   } catch {
     console.error('find-seller-failed', 'network');
     return 'failed';
@@ -91,6 +91,7 @@ export async function findSeller(
 interface SellerRow {
   id: string;
   workspaceId: string;
+  paused: boolean;
 }
 
 /** The sellers of the answer, or null when it isn't a list. */
@@ -98,13 +99,20 @@ function sellerRows(body: unknown): SellerRow[] | null {
   const record = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
   if (!record(body) || !Array.isArray(body.docs)) return null;
-  return body.docs.filter(
-    (row): row is SellerRow =>
-      record(row) &&
-      typeof row.id === 'string' &&
-      row.id !== '' &&
-      row.id.length <= 64 &&
-      typeof row.workspaceId === 'string'
+  return body.docs.flatMap((row) =>
+    record(row) &&
+    typeof row.id === 'string' &&
+    row.id !== '' &&
+    row.id.length <= 64 &&
+    typeof row.workspaceId === 'string'
+      ? [
+          {
+            id: row.id,
+            workspaceId: row.workspaceId,
+            paused: row.pausedBy === 'org' || row.status === 'paused',
+          },
+        ]
+      : []
   );
 }
 

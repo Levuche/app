@@ -52,12 +52,12 @@ export default async function SellingCodes({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="codes">
+      <SellingFrame tab="codes" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="codes" start={start} />
       </SellingFrame>
     );
   return (
-    <SellingFrame tab="codes">
+    <SellingFrame tab="codes" workspaceId={workspaceId} start={start}>
       <DiscountCodes
         workspaceId={workspaceId}
         siteId={access.site.id}

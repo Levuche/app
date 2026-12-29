@@ -40,7 +40,7 @@ export default async function SellingAffiliates({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="affiliates">
+      <SellingFrame tab="affiliates" workspaceId={workspaceId} start={start}>
         <SetupPending
           workspaceId={workspaceId}
           tab="affiliates"
@@ -51,7 +51,7 @@ export default async function SellingAffiliates({ params }: Props) {
   const terms = await affiliateTermsFor(access.site);
   if (terms !== 'agreed')
     return (
-      <SellingFrame tab="affiliates">
+      <SellingFrame tab="affiliates" workspaceId={workspaceId} start={start}>
         <Card data-owner-affiliates-terms={terms}>
           <EmptyState
             kind="first-use"
@@ -72,7 +72,7 @@ export default async function SellingAffiliates({ params }: Props) {
       </SellingFrame>
     );
   return (
-    <SellingFrame tab="affiliates">
+    <SellingFrame tab="affiliates" workspaceId={workspaceId} start={start}>
       <OwnerAffiliates
         workspaceId={workspaceId}
         // A guest gives an email first (#1275).

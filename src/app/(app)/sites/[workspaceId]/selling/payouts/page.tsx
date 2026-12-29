@@ -25,12 +25,12 @@ export default async function SellingPayouts({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="payouts">
+      <SellingFrame tab="payouts" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="payouts" start={start} />
       </SellingFrame>
     );
   return (
-    <SellingFrame tab="payouts">
+    <SellingFrame tab="payouts" workspaceId={workspaceId} start={start}>
       <PayoutsAccount
         workspaceId={workspaceId}
         bankHref={
