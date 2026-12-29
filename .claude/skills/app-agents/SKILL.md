@@ -478,6 +478,11 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   into empty fields and never refusing; without it, agent-made showcases
   had players with no cover (Hamza's reels, Dec 2026). Tests leave `files`
   out of the context, so no add_section test reaches the web.
+  Sections read from another site (`READ_BLOCKS`) are read by `readForAgent`
+  (same file) in `add_section`, and in `update_section` when `needsReading`;
+  before that an agent could add nine kinds that nobody but the editor could
+  finish, and they blocked Publish. The editor and agents share
+  `section-details.ts`. Tests pass `webFetch` (`madeUpWeb`) in the context.
   Fonts come in through `upload_font` (C11, app#1149): `licence_confirmed`
   and base64 `data` or an https `url`, `name`/`weight`/`italic` optional,
   through the editor's upload flow (`startFontUpload`, `receiveFontUpload`,

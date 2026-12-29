@@ -6,7 +6,13 @@
 // sections show (#253), how far the emails to buyers got (#279) and what
 // search engines were last told of a site (#1620).
 import { clearOldAnswers } from '../../src/lib/answers-keep';
-import { sendDomainReminders } from '../../src/lib/domain-reminders';
+import {
+  pageLinkOf,
+  sendDomainReminders,
+} from '../../src/lib/domain-reminders';
+import { runEventSends } from '../../src/lib/event-send-run';
+import { clearOldSends } from '../../src/lib/event-sends';
+import { clearOldSummaries, runSummaries } from '../../src/lib/team-summaries';
 import { runLinkCardRefresh } from '../../src/lib/link-card-refresh';
 import { runLiveRefresh } from '../../src/lib/live-refresh';
 import { twitchKey } from '../../src/lib/twitch';
@@ -20,6 +26,7 @@ import { clearBuyerAccess } from '../../src/lib/selling/buyer-access';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
 import { mailFromSellerOn } from '../../src/lib/selling/mail-from';
 import { runMemberNight } from '../../src/lib/selling/member-notices';
+import { eraseMissedBuyers } from './erased-buyers';
 import { fillSellerIds } from './fill-seller-ids';
 import { handleBase } from './locate';
 import { render } from './render';
@@ -55,7 +62,9 @@ async function answer(
  * clean-up, then the own-domain reminder emails (#590,
  * src/lib/domain-reminders.ts), then orders of custom work (#395,
  * ./service-night.ts), then memberships (#385,
- * src/lib/selling/member-notices.ts), then rows without a seller (./fill-seller-ids.ts).
+ * src/lib/selling/member-notices.ts), then buyers Buildbase
+ * erased (./erased-buyers.ts), then rows without a seller
+ * (./fill-seller-ids.ts).
  * Logs one line each; a failed night can be run again for its day
  * while Analytics Engine still has it (docs/SITES.md "Reading").
  */
@@ -104,6 +113,13 @@ async function nightly(env: SitesEnv) {
         ...(await runMemberNight(env, serviceMailOf(env))),
       })
     );
+  // Buyers Buildbase erased and the webhook didn't hear of (#1572).
+  console.log(
+    JSON.stringify({
+      message: 'Erased buyers',
+      ...(await eraseMissedBuyers(env, mailConfig(env))),
+    })
+  );
   // Rows of a sale that don't name their seller yet.
   console.log(
     JSON.stringify({
@@ -121,6 +137,11 @@ async function nightly(env: SitesEnv) {
     failed: error instanceof Error ? error.name : 'unknown',
   }));
   console.log(JSON.stringify({ message: 'Old form answers', ...old }));
+  // What was sent to other apps, kept 30 days (src/lib/event-sends.ts).
+  const sends = await clearOldSends(env.DB).catch(() => 'failed');
+  console.log(JSON.stringify({ message: 'Old event sends', cleared: sends }));
+  const summaries = await clearOldSummaries(env.DB).catch(() => 'failed');
+  console.log(JSON.stringify({ message: 'Old summaries', cleared: summaries }));
 }
 
 /**
@@ -174,6 +195,41 @@ async function buyerEmails(env: SitesEnv) {
   const result = await runBuyerEmails(env, settings);
   if (result.sent || result.skipped || result.failed)
     console.log(JSON.stringify({ message: 'Emails to buyers', ...result }));
+}
+
+/**
+ * Events to other apps, with the same five-minute timer: the sends whose
+ * next try is due (src/lib/event-send-run.ts). Quiet when nothing was.
+ */
+async function eventSends(env: SitesEnv) {
+  const pathHost = env.SITES_PATH_HOST?.trim().toLowerCase() || undefined;
+  const run = await runEventSends(env.DB, {
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    addressOf: (handle) => pageLinkOf(handle, pathHost),
+    config: mailConfig(env),
+  }).catch((error: unknown) => ({
+    stopped: error instanceof Error ? error.name : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Events to other apps', ...run }));
+}
+
+/**
+ * Summary emails to pages' teams, with the same five-minute timer: a few
+ * pages at a time each morning (src/lib/team-summaries.ts).
+ */
+async function teamSummaries(env: SitesEnv) {
+  const pathHost = env.SITES_PATH_HOST?.trim().toLowerCase() || undefined;
+  const run = await runSummaries(env, {
+    on: env.TEAM_SUMMARIES,
+    config: mailConfig(env),
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    addressOf: (handle) => pageLinkOf(handle, pathHost),
+  }).catch((error: unknown) => ({
+    stopped: error instanceof Error ? error.name : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Team summaries', ...run }));
 }
 
 /**
@@ -264,6 +320,10 @@ const worker = {
     context: { waitUntil(promise: Promise<unknown>): void }
   ) {
     if (controller.cron === LIVE_CRON) context.waitUntil(searchEngines(env));
+    if (controller.cron === BUYER_EMAIL_CRON) {
+      context.waitUntil(eventSends(env));
+      context.waitUntil(teamSummaries(env));
+    }
     context.waitUntil(
       controller.cron === BUYER_EMAIL_CRON
         ? buyerEmails(env)

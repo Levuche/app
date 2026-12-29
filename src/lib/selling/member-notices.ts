@@ -418,6 +418,25 @@ async function moneyBack(work: Work, one: Paying): Promise<Result> {
   return 'done';
 }
 
+/** A refund that isn't settled yet, or that the daily job has still to end. */
+const refundUnderWay = async (env: SellingEnv, about: string) =>
+  !!(await sellingDb(env)
+    .prepare(
+      `SELECT 1 FROM member_notices
+       WHERE about = ?1 AND kind = 'money-back' AND done_at IS NULL LIMIT 1`
+    )
+    .bind(about)
+    .first());
+
+/**
+ * "It won't renew, and ends on that day" is wrong for someone being
+ * refunded: they lose it as soon as the refund settles, and hear that then.
+ */
+const tellCancelled = async (work: Work, id: string, one: Paying) =>
+  (await refundUnderWay(work.env, one.id))
+    ? ('again' as const)
+    : tell(work, id, 'cancelled', one);
+
 const act = (work: Work, id: string, kind: NoticeKind, one: Paying) =>
   kind === 'money-back'
     ? moneyBack(work, one)
@@ -427,7 +446,9 @@ const act = (work: Work, id: string, kind: NoticeKind, one: Paying) =>
         ? one.ending || one.status === 'ended'
           ? Promise.resolve<Result>('done')
           : end(work, one, 'at_period_end')
-        : tell(work, id, kind, one);
+        : kind === 'cancelled'
+          ? tellCancelled(work, id, one)
+          : tell(work, id, kind, one);
 
 /** Writes the row first; false when it's there already. */
 async function claim(

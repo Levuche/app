@@ -300,8 +300,33 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   );
   expect((await bill.body()).subarray(0, 5).toString()).toBe('%PDF-');
   expect(newsKept(id)).toBe(1);
+  // A while later the link shows only part of the email, and the invoice
+  // goes to that address instead of a download.
+  const orderUrl = page.url();
+  const shown = await request.post(`${MOCK}/e2e/order-link`, {
+    data: {
+      orderId: new URL(orderUrl).searchParams.get('order'),
+      masked: true,
+    },
+  });
+  expect(shown.status()).toBe(200);
+  await page.goto(orderUrl);
+  await expect(invoice).toHaveCount(0);
+  await expect(main).toContainText('•••@');
+  const byEmail = page.getByRole('button', { name: 'Email me the invoice' });
+  await expectNoA11yViolations(page);
+  await byEmail.click();
+  await expect(page).toHaveURL(`${orderUrl}&done=invoice`);
+  await expect(main.locator('[data-order-file-note]')).toHaveText(
+    /^We sent the invoice to .•••@.+\.$/
+  );
+  // Pressed again at once: it says it went already.
+  await byEmail.click();
+  await expect(main.locator('[data-order-file-note]')).toContainText(
+    'We’ve sent the invoice already'
+  );
   // The same page, with a wrong token, finds no order.
-  const wrong = new URL(page.url());
+  const wrong = new URL(orderUrl);
   wrong.searchParams.set('token', 'not-the-token');
   await page.goto(wrong.href);
   await expect(
@@ -585,6 +610,37 @@ test('with JavaScript off, a product in a list still sells as a plain form', asy
   } finally {
     await plain.close();
   }
+});
+
+test('a visitor with too many payments open is told so, and buys later', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Shop with holds');
+  const { blockId } = await onSale(request, id);
+  const open = (on: boolean) =>
+    request.post(`${MOCK}/e2e/open-payments`, {
+      data: { workspaceId: id, on },
+    });
+  await open(true);
+  await page.context().clearCookies();
+  await page.goto(`${SITES}/${handle}/buy/${blockId}`);
+  await press(page);
+  await expect(page.locator('main')).toContainText(
+    'Too many payments are open. Finish the one you’ve started, or try again in 30 minutes.'
+  );
+  await expectNoA11yViolations(page);
+  // Once a payment is done or has run out, the form is as they left it.
+  await open(false);
+  await page.getByRole('link', { name: 'Try again' }).click();
+  await expect(page.getByLabel('Your email')).toHaveValue('buyer@example.com');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Pay 12.00 USD' })
+  ).toBeVisible();
 });
 
 test('one form pressed again and again makes one order (#190)', async ({

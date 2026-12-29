@@ -25,10 +25,13 @@ import {
 import {
   itemSellOf,
   pickRefusal,
+  PRODUCT_CURRENCY_SHOWN,
+  PRODUCT_MEMBERSHIP_SHOWN,
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
 import {
+  MEMBERSHIP_TABLE,
   MEMBERSHIP_TYPE,
   membershipOf,
   type MembershipTerms,
@@ -60,10 +63,13 @@ export const buyPath = (base: string, blockId: string) =>
  * A version's pinned Put on sale presses as a page preview draws them
  * (#1280): each section's confirmed price, as the live page shows it
  * (the sites Worker's forSale), with a link that goes nowhere, since a
- * preview is only a picture. By section id.
+ * preview is only a picture: to the page it's on (`here`, a path). ui takes
+ * a buy link only as a path, and draws "Not on sale right now" for any other.
+ * By section id.
  */
 export function previewSales(
-  pinned: readonly (SaleCard & { blockId: string })[]
+  pinned: readonly (SaleCard & { blockId: string })[],
+  here: string
 ): Record<
   string,
   {
@@ -85,7 +91,7 @@ export function previewSales(
       {
         amount: sale.amount,
         currency: sale.currency,
-        buyHref: '#',
+        buyHref: `${here}#preview`,
         ...(sale.priceMode === 'pwyw'
           ? {
               priceMode: 'pwyw' as const,
@@ -115,6 +121,34 @@ export function pinnedMembership(sale: SaleCard): {
 } {
   const membership = membershipOf(sale);
   return membership ? { membership } : {};
+}
+
+/**
+ * A draft's sections, each membership with the tiers and prices its latest
+ * press confirmed (`presses`, oldest first), so the preview shows one that
+ * isn't live yet. One never pressed is left as it is.
+ */
+export function withConfirmedTiers<
+  B extends { id: string; type: string; props: object },
+>(
+  blocks: readonly B[],
+  presses: readonly (SaleCard & { blockId: string })[]
+): B[] {
+  return blocks.map((block) => {
+    if (block.type !== MEMBERSHIP_TABLE) return block;
+    const press = presses.findLast((one) => one.blockId === block.id);
+    const terms = press && membershipOf(press);
+    return terms
+      ? {
+          ...block,
+          props: {
+            ...block.props,
+            [PRODUCT_MEMBERSHIP_SHOWN]: terms,
+            [PRODUCT_CURRENCY_SHOWN]: press.currency.toUpperCase(),
+          },
+        }
+      : block;
+  });
 }
 
 /** A section of a published page, as the version's snapshot keeps it. */
@@ -371,6 +405,7 @@ export function checkoutRefusal(
   if (code === 'BUY_OWN_ITEM') return 'own-product';
   if (code === 'ITEM_NOT_FOUND') return 'not-on-sale';
   if (code && NOT_TAKING.has(code)) return 'not-taking-orders';
+  if (code === 'TOO_MANY_OPEN_CHECKOUTS') return 'payments-open';
   if (status === 429) return 'busy';
   if (
     claim &&

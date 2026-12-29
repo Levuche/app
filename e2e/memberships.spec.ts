@@ -338,6 +338,10 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
 
   // The creator sees who joined and what they pay, and ends it.
   await signInAs(page, creator);
+  // The look at the live page draws it on sale, with links that go nowhere.
+  await page.goto(`${APP}/view/${sold.id}/live`);
+  await expect(page.locator('a[href*="/live#preview"]').first()).toBeVisible();
+  await expect(page.getByText('Not on sale right now')).toHaveCount(0);
   await page.goto(members);
   const row = page.locator('[data-member]');
   await expect(row).toHaveCount(1);
@@ -357,7 +361,7 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
     'Nothing has been paid yet'
   );
   await expect(page.locator('[data-order-sheet]')).toContainText(
-    '$5 each time'
+    '$5 the first time'
   );
   await expect(page.locator('[data-order-sheet-status]')).toHaveText('Joined');
   await expectNoA11yViolations(page, '#order-sheet');
@@ -503,4 +507,20 @@ test('a creator makes a membership, adds it to the page and picks who sees a sec
   await expect(page.locator('[data-save]')).toHaveText('Saved');
   await page.waitForLoadState('networkidle');
   await shoot(page, info, 'section');
+  // See what buyers see (#189): the plans, how they renew, and what each
+  // payment leaves, under the section's own name.
+  await page
+    .getByLabel('Product', { exact: true })
+    .selectOption({ label: 'Test club · From $5 a month' });
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await page.getByRole('link', { name: 'See what buyers see' }).click();
+  const preview = page.locator('[data-buyer-preview]');
+  await expect(preview).toContainText('Your Membership section');
+  const checkout = preview.locator('[data-preview-step="checkout"]');
+  await expect(checkout).toContainText('until I cancel');
+  await expect(checkout).toContainText('Friend');
+  await expect(checkout).not.toContainText('used only for this order');
+  await expect(preview.locator('[data-plan-split]')).toHaveCount(3);
+  await expectNoA11yViolations(page);
+  await shoot(page, info, 'buyers');
 });

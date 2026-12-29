@@ -12,6 +12,8 @@ import { tellFanWaiting } from '@/lib/selling/fan-waiting';
 import { takeMemberEvent } from '@/lib/selling/member-notices';
 import { serviceMail } from '@/lib/selling/service-mail-settings';
 import { servicePaid } from '@/lib/selling/service-paid';
+import { sendEvent } from '@/lib/event-sends';
+import { sellingSend } from '@/lib/event-sources';
 import { appUrl } from '@/lib/site';
 import { databases, fileBucket } from '@/lib/sites';
 import { emailConfig } from '@/lib/transactional-email';
@@ -27,7 +29,9 @@ import { emailConfig } from '@/lib/transactional-email';
  * src/lib/billing-events.ts; a page taken offline emails its creator after
  * the answer (src/lib/billing-email.ts, off without BUILDBASE_API_TOKEN).
  * An idle guest Buildbase removed (#1113) has their unpublished pages
- * removed for good after the answer too (src/lib/guest-cleanup.ts).
+ * removed for good after the answer too (src/lib/guest-cleanup.ts). What the
+ * app kept about an erased buyer's orders goes before the answer
+ * (src/lib/selling/erase-orders.ts).
  */
 export const dynamic = 'force-dynamic';
 
@@ -74,6 +78,7 @@ export async function POST(request: Request) {
     secret,
     env,
     catalog,
+    files: fileBucket,
     // After the answer, so Buildbase never waits on (or retries for) it.
     onTakenOffline: async (takedown) =>
       after(() =>
@@ -99,6 +104,14 @@ export async function POST(request: Request) {
       ),
     onMemberEvent: async (parsed) =>
       after(() => takeMemberEvent(env, serviceMail(), parsed)),
+    // To the page's owner's other apps (src/lib/event-sends.ts).
+    onSellingEvent: async (siteId, event) => {
+      const send = sellingSend(event);
+      if (send)
+        after(() =>
+          sendEvent(db, { appUrl }, siteId, send.event, event.id, send.data)
+        );
+    },
     onFanWaiting: async (waiting) =>
       after(() =>
         tellFanWaiting(db, waiting, { config: emailConfig(), appUrl })

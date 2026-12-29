@@ -6,6 +6,7 @@
 // (#192), the same list as the sheet and publishSite, and reports their
 // codes; for a page of free sections its answer is as it always was.
 import { defineMcpTool } from '@buildbase/sdk/mcp';
+import { notReadAdvice, notReadYet } from '../blocks.ts';
 import { hasDraftChanges } from '../db.ts';
 import { keptFiles } from '../files.ts';
 import { mustBuyFor, PAGES_FEATURE } from '../billing.ts';
@@ -34,6 +35,15 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+
+/**
+ * A problem as an agent can act on it: the Publish sheet says which of the
+ * editor's buttons reads a section again, and an agent has none.
+ */
+const forAgent = (problem: string, type: string | undefined) =>
+  type && notReadYet(type) && problem === notReadAdvice(type)
+    ? 'It has nothing to show yet. Call update_section with its link to read it again, or remove it.'
+    : problem;
 
 export const publishSite = defineMcpTool<never, AgentContext>({
   name: 'publish_site',
@@ -90,6 +100,14 @@ export const publishSite = defineMcpTool<never, AgentContext>({
     // The editor's and Publish screen's reminder to add a Privacy policy,
     // the same check (draftPrivacyReminder), only when there's one to give.
     const remind = draft ? draftPrivacyReminder(draft, policies) : null;
+    const types = new Map(
+      draft?.pages.flatMap((page) =>
+        page.blocks.map((block): [string | null, string] => [
+          block.id,
+          block.type,
+        ])
+      )
+    );
     const free = {
       site_id,
       publish_url: `${appUrl}/sites/${site.workspaceId}/publish`,
@@ -98,7 +116,9 @@ export const publishSite = defineMcpTool<never, AgentContext>({
         section_id: fix.blockId,
         label: fix.label,
         ...(fix.page ? { page: fix.page.title } : {}),
-        problems: fix.problems,
+        problems: fix.problems.map((one) =>
+          forAgent(one, types.get(fix.blockId))
+        ),
       })),
       // Several pages are bought once before they go live (#1499).
       ...(draft && mustBuyFor(access, draft.pages.length) === PAGES_FEATURE

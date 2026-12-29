@@ -14,6 +14,10 @@
  * drawn around the first one, were drawn again from the new examples by ui
  * 0.32.6, so they still say what 0.32.7 has to match.
  *
+ * ui 0.32.9 changed what its musicians' and podcasters' example pages hold
+ * (ui#575). Those 15 fingerprints were drawn again the same way, from the new
+ * examples by ui 0.32.8.
+ *
  * To draw the snapshot again from older code, put this file in that copy
  * of the app and run `node scripts/old-pages-snapshot.ts` there. Only add
  * pages here, never change one, or the comparison stops meaning anything.
@@ -107,9 +111,29 @@ const ROOM: readonly (readonly [now: string, before: string])[] = [
 const NAME_AND_TICK =
   /<span data-name-tick=""(?: style="[^"]*")?><span>(<span data-part="name"[^>]*>[^<]*<\/span>)<\/span>(<span[^>]* data-tick=""[^>]*><svg[^>]*><path[^>]*><\/path><\/svg><\/span>)<\/span>/g;
 
+/**
+ * ui 0.32.9 (app#1953) puts a link under a player that opens in place, shown
+ * once it's open, with a box around the two; tells the browser to draw the
+ * slider's arrows on a page with no script; draws a map in the Map card's
+ * empty box; and draws the small map's lines in a colour that shows. All four
+ * were asked for, and nothing else on a page moved.
+ */
+const PLAYER_BOX =
+  /<div class="w-full">(<details class="[^"]*) peer\/player("(?:(?!<\/details>).)*<\/details>)<a [^>]*data-player-page=""[^>]*>[^<]*<\/a><\/div>/gs;
+const SLIDER_ARROWS = / data-css-arrows="" style="--carousel-previous:[^"]*"/g;
+const CARD_MAP =
+  /(cursor-pointer" data-part="media">)<svg aria-hidden="true" data-map-drawing=""(?:(?!<\/svg>).)*<\/svg>/gs;
+
 const sameDrawing = (html: string) =>
   ROOM.reduce((all, [now, before]) => all.replaceAll(now, before), html)
     .replace(NAME_AND_TICK, '$1$2')
+    .replace(PLAYER_BOX, '$1$2')
+    .replace(SLIDER_ARROWS, '')
+    .replace(CARD_MAP, '$1')
+    .replaceAll(
+      'bg-site-surface-2 text-site-text-2/35 absolute',
+      'bg-site-surface-2 text-site-border absolute'
+    )
     .replaceAll(
       'var(--site-highlight-title,var(--site-highlight-color,currentColor))',
       'var(--site-highlight-color,currentColor)'

@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { mustBuyFor, PAGES_FEATURE } from '@/lib/billing';
 import { currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
-import { MAX_BLOCKS, siteStore } from '@/lib/db';
+import { MAX_BLOCKS, RESTORE_DAYS, siteStore } from '@/lib/db';
 import {
   exampleArrangement,
   exampleCopy,
@@ -45,6 +45,7 @@ import {
   soldPagesStay,
 } from '@/lib/selling/sold';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
+import { tellTeamLater } from '@/lib/tell-team';
 
 /** A deleted page's guard: getSite answers for it only when asked to. */
 const deletedSiteAction = guardWith((workspaceId) =>
@@ -61,7 +62,7 @@ const deletedSiteAction = guardWith((workspaceId) =>
 export const setSiteOffline = siteAction(
   'manage',
   { workspace: fromForm, refused: refusedByThrowing },
-  async ({ site, paid, pagesOwned }, form: FormData): Promise<void> => {
+  async ({ site, userId, paid, pagesOwned }, form: FormData): Promise<void> => {
     const workspaceId = site.workspaceId;
     const offline = form.get('offline') === 'true';
     const store = siteStore(await database(), { workspaceId });
@@ -77,7 +78,12 @@ export const setSiteOffline = siteAction(
           `/sites/${workspaceId}/publish?done=${need === PAGES_FEATURE ? 'online-needs-pages' : 'needs-buying'}`
         );
     }
-    await store.setOffline(site.id, offline);
+    if (await store.setOffline(site.id, offline))
+      await tellTeamLater({
+        workspaceId,
+        by: userId,
+        notice: { kind: offline ? 'offline' : 'online' },
+      });
     revalidatePath(`/sites/${workspaceId}`, 'layout');
   }
 );
@@ -104,7 +110,7 @@ export const deleteSite = siteAction(
   'delete',
   { workspace: fromForm, refused: refusedAsMessage },
   async (
-    { site },
+    { site, userId },
     _previous: DeleteSiteResult,
     form: FormData
   ): Promise<DeleteSiteResult> => {
@@ -128,6 +134,12 @@ export const deleteSite = siteAction(
       const gone = await store.deleteSite(site.id, { unlessSold });
       if (!gone && unlessSold && (await store.current())?.firstOrderAt)
         why = 'just-sold';
+      if (gone)
+        await tellTeamLater({
+          workspaceId,
+          by: userId,
+          notice: { kind: 'deleted', days: RESTORE_DAYS },
+        });
     }
     if (why === 'busy')
       return { ok: false, why, message: DELETE_WORDS.busy, typed };
@@ -150,9 +162,15 @@ export const restoreSite = deletedSiteAction(
   'delete',
   { workspace: fromForm, refused: refusedByThrowing },
   // The form only names the page, which the guard reads from it.
-  async ({ site }): Promise<void> => {
+  async ({ site, userId }): Promise<void> => {
     const workspaceId = site.workspaceId;
-    await siteStore(await database(), { workspaceId }).restoreSite(site.id);
+    const store = siteStore(await database(), { workspaceId });
+    if (await store.restoreSite(site.id))
+      await tellTeamLater({
+        workspaceId,
+        by: userId,
+        notice: { kind: 'restored' },
+      });
     revalidatePath('/', 'layout');
     redirect(`/sites/${workspaceId}`);
   }

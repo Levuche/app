@@ -87,6 +87,7 @@ test('a guest gives an email before anything that spends, reaches people or goes
     'receipts',
     'removeMember',
     'sell',
+    'sendEvents',
     'verifySearch',
   ]);
   assert.equal(emailFirst({ guest: true }, 'sell'), GUEST_WORDS.selling);

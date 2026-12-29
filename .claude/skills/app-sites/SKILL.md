@@ -154,7 +154,10 @@ the creator's own titles stay as written. They are English until the page
 gets its language's words (`<CreatorTheme words>`, app #280).
 See "Policies" below. 6. Cache: Cache API key includes handle, live version, path, in-app flag
 and `BUILD_ID`; weak ETag; `max-age=0, must-revalidate`; header
-`X-Levuche-Cache: hit`. A publish or rollback changes the version, so
+`X-Levuche-Cache: hit`. A page with a clock (`page-clock.ts`) is sent
+`no-store` with no ETag, its age written into `--page-age` on each answer,
+and its copy holds only to the next quarter hour or a countdown's end
+(`X-Levuche-Drawn`, `X-Levuche-Until` on the kept copy). A publish or rollback changes the version, so
 nothing is ever purged by hand. Copies (page, link table, pictures) are
 put through `later` (the Worker's `waitUntil`), never awaited, so a miss
 answers without waiting on the write. A plain copy is also kept as the
@@ -261,8 +264,10 @@ position (`sites/src/broken-picture.test.ts`).
   card from the live version's home page profile + theme; the hash
   (`shareHash`, includes `PICTURE_DESIGN`) is in the path. Wrong hash →
   302 to the current one. Cached in the Cache API by hash + `BUILD_ID`,
-  `max-age=31536000, immutable`, CORP `cross-origin`, `noindex`. Every
-  page's `og:image` points at it (`summary_large_image`).
+  `max-age=31536000, immutable`, CORP `cross-origin`, `noindex`. Each
+  page's `og:image` points at its own (`pagePicture`: Home's card with the
+  page's name, `pageShareCard`; `summary_large_image`), so the path is
+  looked up over all the pages (`pictureNamed`).
 - C17 sharing look (site-wide, draft, migration 0023, read by
   `readSharingLook(snapshot.settings)`): an own picture puts
   `picture` in the card (absent when unset, so old hashes hold) and the
@@ -346,6 +351,9 @@ position (`sites/src/broken-picture.test.ts`).
   sections, once an hour a data centre: past some thousands of sites, keep
   that count in a column. Google takes the list only once the owner adds
   `levuche.page` to Search Console as a Domain property and sends it.
+- A page's name is said once: `pageBlocks`' `title` draws the first Heading
+  that says it as the h1 (`namesPage`), and CreatorPage then leaves its
+  hidden h1 out. A page with a menu starts with `SkipLink` to `#top`.
 - JSON-LD (#321): `render.page` puts `creatorJsonLd(...)`
   (`structured-data.ts`) in the head: Home and a page with a profile are a
   `ProfilePage`, any other a `WebPage` with a `BreadcrumbList`

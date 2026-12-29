@@ -174,8 +174,43 @@ test('an order’s sheet reads its lines, money and what is left to refund (#103
   ]);
   assert.equal(detail.refundable, 1000);
   assert.deepEqual(detail.refunds, [
-    { at: '2026-12-09T04:00:00.000Z', amount: 200 },
+    { at: '2026-12-09T04:00:00.000Z', amount: 200, failed: false },
   ]);
+});
+
+test('a refund that failed says so, and the order can be refunded again', () => {
+  const at = '2026-12-28T16:25:29.262Z';
+  const refund = (id: string, status: string) => ({
+    id,
+    amount: 1200,
+    status,
+    createdAt: at,
+  });
+  const failed = readSaleDetail(
+    sale({
+      paymentStatus: 'paid',
+      refunded: 0,
+      refunds: [refund('r1', 'failed')],
+    })
+  );
+  assert.ok(failed);
+  assert.deepEqual(failed.refunds, [{ at, amount: 1200, failed: true }]);
+  assert.equal(failed.refundable, 1200);
+  const again = readSaleDetail(
+    sale({
+      paymentStatus: 'refunded',
+      refunded: 1200,
+      refunds: [
+        refund('r1', 'canceled'),
+        refund('r2', 'succeeded'),
+        refund('r3', 'pending'),
+      ],
+    })
+  );
+  assert.deepEqual(
+    again?.refunds.map((one) => one.failed),
+    [true, false, false]
+  );
 });
 
 test('an order never paid has no sheet, and a refunded one has nothing left to refund', () => {
@@ -412,17 +447,38 @@ test('of a membership, the latest month goes back, never the first', () => {
   const now = member(three);
   assert.deepEqual(refundSteps(now), [{ paymentId: id(33) }]);
   assert.equal(now.refundable, 1200);
-  // A move's price is paid later than its month, and is no month.
-  assert.deepEqual(
-    refundSteps(member([...three, pay(34, 'change', 4, { amount: 300 })])),
-    [{ paymentId: id(33) }]
-  );
+  // A move's price goes back with its month, and before it: the month's own
+  // refund ends the membership. One from an older month stays.
+  const moved = member([
+    ...three,
+    pay(34, 'change', 1, { amount: 200, paidAt: '2027-01-20T00:00:00.000Z' }),
+    pay(35, 'change', 4, { amount: 300 }),
+  ]);
+  assert.deepEqual(refundSteps(moved), [
+    { paymentId: id(35) },
+    { paymentId: id(33) },
+  ]);
+  assert.equal(moved.refundable, 1500);
   // Refunded already, or never paid as in a free trial: nothing to give.
   const back = member([three[0], { ...three[1], refunded: 1200 }], {
     refunded: 1200,
   });
   assert.deepEqual([back.refundable, refundSteps(back)], [0, []]);
   assert.deepEqual(refundSteps(member([])), []);
+  // The first payment given back leaves the seller none of it; a later one's
+  // refund, which names it, takes nothing from the first.
+  const given = (paymentId: string | null) => {
+    const { appFee, sellerAmount } = member(undefined, {
+      refunded: 1200,
+      refunds: [
+        { amount: 1200, appFeeReturned: 48, status: 'succeeded', paymentId },
+      ],
+      appFeeRefunded: 48,
+    });
+    return [appFee, sellerAmount];
+  };
+  assert.deepEqual(given(null), [0, 0]);
+  assert.deepEqual(given(id(33)), [48, 1152]);
   // The list has no payments: nothing is refunded until they're read.
   const listed = member();
   assert.deepEqual(

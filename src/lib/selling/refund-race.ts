@@ -9,7 +9,8 @@
  *
  * An order paid in parts (#395) still goes back one payment at a time
  * (`refundSteps`): each step says what the step before it left refunded.
- * Of a membership (#346) only its latest payment goes back.
+ * Of a membership (#346) only its latest month or year goes back, with the
+ * price of each move to another tier made in it.
  * A platform from before the selling release refuses a body with
  * `seenRefunded`, and the SDK then asks once more without it, so a refund
  * there works as it did.
@@ -79,10 +80,11 @@ export async function refundWhatIsLeft<T>({
     if (!now) return { last: null, raced: null, done: false };
     const raced = raceOf(now, seen);
     if (raced) return { last: raw, raced, done: false };
-    // A membership renewed meanwhile: not the payment the sheet showed.
+    // A membership renewed or moved tier meanwhile: not what the sheet showed.
     if (
       shown.renews &&
-      latestPeriod(now.payments)?.id !== latestPeriod(shown.payments)?.id
+      (now.refundable !== shown.refundable ||
+        latestPeriod(now.payments)?.id !== latestPeriod(shown.payments)?.id)
     )
       return { last: raw, raced: null, done: false };
     steps = refundSteps(now);

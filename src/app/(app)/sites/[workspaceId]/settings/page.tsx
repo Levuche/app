@@ -66,6 +66,12 @@ import {
   sitePolicies,
 } from '@/lib/sites';
 import { BIO_PLACES, bioAddress } from '@/lib/bio-links';
+import {
+  SUMMARIES,
+  summariesOn,
+  SUMMARY_KINDS,
+  summaryChoices,
+} from '@/lib/team-summaries';
 import { qrDataAddress } from '@/lib/qr-codes';
 import { setSiteOffline } from '../actions';
 import { ChangeHandle } from '../change-handle';
@@ -91,6 +97,7 @@ import {
 import { SearchConsoleSetting } from '../search-console-setting';
 import { ShortLinks } from '../short-links';
 import { BioLinks } from '../bio-links';
+import { SummaryEmails } from '../summary-emails';
 import { EarlierVersions, PreviewLinkSetting } from '../versions';
 import { previewAddress } from '@/lib/preview-link';
 import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
@@ -123,6 +130,8 @@ type Row =
   | 'footer'
   | 'payment'
   | 'team'
+  | 'emails'
+  | 'apps'
   | 'more';
 /** Each row's name, the same in the sub-menu and on the row. */
 const TITLES: Record<Row, string> = {
@@ -135,6 +144,8 @@ const TITLES: Record<Row, string> = {
   footer: 'Footer',
   payment: 'Payment',
   team: 'Team',
+  emails: 'Emails you get about this page',
+  apps: 'Send events to other apps',
   more: 'More',
 };
 
@@ -149,6 +160,8 @@ const ICONS: Record<Row, React.ReactNode> = {
   footer: <TextIcon />,
   payment: <CardIcon />,
   team: <UsersIcon />,
+  emails: <TextIcon />,
+  apps: <ShareIcon />,
   more: <GearIcon />,
 };
 
@@ -160,7 +173,8 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   },
   { title: 'On the page', rows: ['policies', 'footer'] },
   { title: 'Buying and selling', rows: ['payment'] },
-  { title: 'People', rows: ['team'] },
+  { title: 'People', rows: ['team', 'emails'] },
+  { title: 'Other apps', rows: ['apps'] },
   { title: 'Page status', rows: ['more'] },
 ];
 
@@ -402,6 +416,12 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       paid,
       why: undefined,
     });
+  // The summary emails this person gets (src/lib/team-summaries.ts). A guest
+  // has no address to send them to.
+  const myEmails =
+    summariesOn() && !guest
+      ? await summaryChoices(await database(), site.id, access.userId).list()
+      : null;
   const people = memberNames.size;
   const team = people > 1;
   // The row the link opened, for the sub-menu; More's parts open More.
@@ -422,14 +442,19 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           className="w-app-sidebar hidden shrink-0 self-stretch lg:flex"
           current={current}
           groups={GROUPS.map((group) => ({
-            title: group.title,
-            items: group.rows.map((row) => ({
-              key: row,
-              label: TITLES[row],
-              href: `/sites/${workspaceId}/settings?open=${row}`,
-              icon: ICONS[row],
-            })),
-          }))}
+            ...group,
+            rows: group.rows.filter((row) => row !== 'emails' || myEmails),
+          }))
+            .filter(({ rows }) => rows.length)
+            .map((group) => ({
+              title: group.title,
+              items: group.rows.map((row) => ({
+                key: row,
+                label: TITLES[row],
+                href: `/sites/${workspaceId}/settings?open=${row}`,
+                icon: ICONS[row],
+              })),
+            }))}
         />
         <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
           <ScreenHeader
@@ -692,8 +717,50 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   <LeavePage workspaceId={workspaceId} name={site.name} />
                 )}
               </SettingRow>
+              {myEmails ? (
+                <SettingRow
+                  id="emails"
+                  title={TITLES['emails']}
+                  value={
+                    myEmails.length
+                      ? `${myEmails.length} of ${SUMMARY_KINDS.length}`
+                      : 'None'
+                  }
+                  open={open('emails')}
+                >
+                  <SummaryEmails
+                    workspaceId={workspaceId}
+                    choices={SUMMARY_KINDS.map((kind) => ({
+                      kind,
+                      words: SUMMARIES[kind],
+                      on: myEmails.includes(kind),
+                    }))}
+                  />
+                </SettingRow>
+              ) : null}
             </Group>
             <Group title={GROUPS[4].title}>
+              <SettingRow
+                id="apps"
+                title={TITLES['apps']}
+                value="Zapier, Make or your own"
+                open={open('apps')}
+              >
+                <p className="m-0">
+                  When something happens on your page, such as a form answer or
+                  a sale, Levuche can tell another app at once.
+                </p>
+                <Allowed access={access} action="sendEvents">
+                  <Link
+                    href={`/sites/${workspaceId}/other-apps`}
+                    className={buttonClasses('outline', 'self-start')}
+                  >
+                    Choose apps and events
+                  </Link>
+                </Allowed>
+              </SettingRow>
+            </Group>
+            <Group title={GROUPS[5].title}>
               <SettingRow
                 id="more"
                 title={TITLES['more']}

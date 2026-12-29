@@ -220,6 +220,11 @@ To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
 
+Sometimes a bank sends a refund back, days later. The order then says under
+**Refunds made** that it didn't go through, and the buyer is still owed the
+money. Choose **Refund** to try again, or ask the buyer how they'd like to
+be paid.
+
 If someone else on your team refunded the order while you had it open,
 nothing more goes back: the order says how much has been refunded and
 what's left, so you can choose again.
@@ -328,8 +333,9 @@ they don't in time.
 
 **End** stops someone's membership when the period they paid for ends, or
 right away. Ending it gives no money back: to do that, refund their order in
-**Orders** as well. **Refund** there gives back their latest payment, and
-their membership then ends by itself. In a free trial nothing was paid, so
+**Orders** as well. **Refund** there gives back all they paid for the latest
+month or year, a move to another tier included, and their membership then
+ends by itself. In a free trial nothing was paid, so
 there's nothing to refund.
 
 Members get an email when a free trial starts and before it's charged, when

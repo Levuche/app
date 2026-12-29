@@ -741,7 +741,7 @@ const LABELS: Record<EditorBlockType, string> = {
   'link-chip': 'Link chip',
   'app-badges': 'App badges',
   'booking-card': 'Booking',
-  'membership-card': 'Membership',
+  'membership-card': 'Membership card',
   collection: 'Collection',
   'image-grid': 'Picture grid',
   'section-heading': 'Heading',
@@ -1415,7 +1415,7 @@ export const missingInWords = (missing: readonly string[]) =>
     .join(' and ');
 
 /** What to do about a section that isn't read yet, for Publish to say. */
-const notReadAdvice = (type: string) =>
+export const notReadAdvice = (type: string) =>
   isLiveType(type)
     ? LIVE_SECTIONS[type].fix
     : 'Choose Read the profile again, so the section shows it from GitHub.';

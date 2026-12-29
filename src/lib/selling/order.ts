@@ -196,6 +196,11 @@ export interface OrderView {
   unpaid: boolean;
   /** Something posted (#400); null for an order that ships nothing. */
   shipped: OrderShipped | null;
+  /**
+   * Paid from a country it isn't sold in, so Buildbase gave all the money
+   * back and nothing was sold.
+   */
+  notSoldThere: boolean;
 }
 
 /**
@@ -506,6 +511,7 @@ export function readOrderView(body: unknown): OrderView | null {
       Array.isArray(order.payments) &&
       order.payments.length === 0,
     shipped: readShipped(order, lines, standing),
+    notSoldThere: order.buyerCountryRefused === true,
   };
 }
 
@@ -514,7 +520,22 @@ export function readOrderView(body: unknown): OrderView | null {
  * download of the file used, the order no longer gives it, or Buildbase
  * gave no invoice; or the rest of a deposit can't be paid now (#395).
  */
-export type FileNote = 'used-up' | 'gone' | 'no-invoice' | 'no-payment';
+export type FileNote =
+  | 'used-up'
+  | 'gone'
+  | 'no-invoice'
+  | 'invoice-sent'
+  | 'invoice-limit'
+  | 'no-payment';
+
+/**
+ * Whether Buildbase shows only part of an order's email: a while after
+ * paying, an order opened by its link can show `s•••@example.com`. Such an
+ * order's invoice goes by email instead of a download, and nothing is ever
+ * sent to the address as shown.
+ */
+export const isMaskedEmail = (email: string | null | undefined) =>
+  !!email?.includes('•');
 
 /** The address of one file's download on the order page, a path. */
 export function orderFilePath(

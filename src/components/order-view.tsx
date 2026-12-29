@@ -18,6 +18,7 @@ import {
   type FileNote,
   type OrderLink,
   hasInvoice,
+  isMaskedEmail,
   type OrderView as Order,
   orderFilePath,
   orderInvoicePath,
@@ -63,6 +64,12 @@ function standingWords(order: Order): { title?: string; line?: string } {
     };
   switch (order.standing) {
     case 'refunded':
+      // Paid for, but from a country it isn't sold in.
+      if (order.notSoldThere)
+        return {
+          title: WORDS.notSoldThere.title,
+          line: WORDS.notSoldThere.body(order.seller, refunded),
+        };
       return {
         title: WORDS.refunded.title,
         line: WORDS.refunded.body(refunded),
@@ -342,13 +349,14 @@ function serviceParts(
 
 /** A membership (#382): when it's paid next, and where members go. */
 function MembershipPart({
-  order: { membership, id },
+  order: { membership, id, notSoldThere },
   accountHref,
 }: {
   order: Order;
   accountHref?: string;
 }) {
-  if (!membership) return null;
+  // One refused for the buyer's country never began.
+  if (!membership || notSoldThere) return null;
   const { price, period, freeUntil, nextOn, endsOn, over } = membership;
   const words = BUYER_SELLING_WORDS.membership;
   const each = words.every[period](formatPrice(price));
@@ -576,7 +584,9 @@ export function OrderView({
       <div className="flex flex-col gap-5">
         {fileNote ? (
           <SiteText role="alert" data-order-file-note={fileNote}>
-            {WORDS.file[fileNote]}
+            {fileNote === 'invoice-sent' && order.email
+              ? WORDS.invoiceSentTo(order.email)
+              : WORDS.file[fileNote]}
           </SiteText>
         ) : null}
         {aside ? (
@@ -663,7 +673,11 @@ export function OrderView({
                   : order.shipped
                     ? WORDS.shipped.title
                     : WORDS.paid.title),
-            refunded: call ? WORDS.call.cancelled.title : WORDS.refunded.title,
+            refunded: order.notSoldThere
+              ? WORDS.notSoldThere.title
+              : call
+                ? WORDS.call.cancelled.title
+                : WORDS.refunded.title,
             refundedHint: said.line ?? '',
             cancelled: WORDS.call.cancelled.title,
             cancelledHint: WORDS.call.cancelled.body(order.seller),
@@ -738,7 +752,21 @@ export function OrderView({
             ))}
           </ul>
         ) : null}
-        {hasInvoice(order) ? (
+        {hasInvoice(order) && isMaskedEmail(order.email) ? (
+          // Opened by a link a while after paying: the invoice, with the
+          // whole address on it, goes to the order's own email instead.
+          <form method="post" action={`${orderPath}/invoice-email`}>
+            <input type="hidden" name="order" value={link.orderId} />
+            <input type="hidden" name="token" value={link.token} />
+            <button
+              type="submit"
+              className="text-site-link cursor-pointer text-sm font-semibold underline underline-offset-2"
+              data-order-invoice-email
+            >
+              {WORDS.invoiceEmail}
+            </button>
+          </form>
+        ) : hasInvoice(order) ? (
           <a
             href={orderInvoicePath(orderPath, link)}
             className="text-site-link self-start text-sm font-semibold underline underline-offset-2"

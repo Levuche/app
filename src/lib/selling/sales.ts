@@ -194,6 +194,26 @@ export const latestPeriod = (payments: readonly SalePayment[]) =>
     .at(-1) ?? null;
 
 /**
+ * All a membership's member paid for its latest month or year: that payment
+ * last, after the price of each move to another tier made since. The month's
+ * own refund ends the membership, so it goes back once the rest has.
+ */
+export function latestPaid(payments: readonly SalePayment[]): SalePayment[] {
+  const latest = latestPeriod(payments);
+  if (!latest) return [];
+  return [
+    ...payments.filter(({ kind, at }) => kind === 'change' && at >= latest.at),
+    latest,
+  ];
+}
+
+const leftOf = (payments: readonly SalePayment[]) =>
+  payments.reduce(
+    (sum, one) => sum + Math.max(one.amount - one.refunded, 0),
+    0
+  );
+
+/**
  * The refunds that give back all that is left of an order, in the order to
  * ask Buildbase for them. An order paid at once is one refund that names
  * nothing. An order in parts (#395) goes back one payment at a time:
@@ -201,20 +221,15 @@ export const latestPeriod = (payments: readonly SalePayment[]) =>
  * with something left is its own step, oldest first. None when its
  * payments aren't known (the list leaves them out): read the order on its
  * own first, and never ask for a refund that names no payment. A
- * membership's is its latest payment by name: without one, Buildbase gives
- * back the first ever made and shuts the member out, and goes on charging.
+ * membership's are its latest month or year and the moves made in it, each by
+ * name: without one, Buildbase gives back the first ever made and shuts the
+ * member out, and goes on charging.
  */
 export function refundSteps(
   sale: Pick<SaleDetail, 'inParts' | 'payments' | 'renews'>
 ): { paymentId?: string }[] {
-  if (sale.renews) {
-    const latest = latestPeriod(sale.payments);
-    return latest && latest.amount > latest.refunded
-      ? [{ paymentId: latest.id }]
-      : [];
-  }
-  if (!sale.inParts) return [{}];
-  return sale.payments
+  if (!sale.renews && !sale.inParts) return [{}];
+  return (sale.renews ? latestPaid(sale.payments) : sale.payments)
     .filter((one) => one.amount > one.refunded)
     .map((one) => ({ paymentId: one.id }));
 }
@@ -238,11 +253,12 @@ export interface SaleDetail extends SaleRow {
    * for good when the request was declined before it was.
    */
   paid: number;
-  /** What is left to refund; of a membership, of its latest payment. */
+  /** What is left to refund; of a membership, of its latest month or year. */
   refundable: number;
   /**
    * A membership (#346): `total`, `paid`, `appFee` and `sellerAmount` are
-   * then of each payment, and its payments are in `payments`.
+   * then of the first payment, and every payment is in `payments`: a move to
+   * another tier or a renewal can cost something else.
    */
   renews: boolean;
   /** Whether `payments` was read: the list leaves it out. */
@@ -254,8 +270,11 @@ export interface SaleDetail extends SaleRow {
    * which leaves payments out: only an order read on its own has them.
    */
   payments: SalePayment[];
-  /** Each refund made, newest last. */
-  refunds: { at: string; amount: number }[];
+  /**
+   * Each refund made, newest last. `failed` when the money never reached
+   * the buyer: a bank can send a refund back minutes or weeks later.
+   */
+  refunds: { at: string; amount: number; failed: boolean }[];
   /** The discount code it was paid with (#263), and what it took off. */
   discount: { code: string; off: number } | null;
   /** Buildbase's shape of the sale; a seller refunds only a storefront's. */
@@ -330,6 +349,10 @@ function sharesOf(order: Record<string, unknown>, paid: number, total: number) {
   return { appFee: fee, sellerAmount: Math.max(paid - fee - other, 0) };
 }
 
+/** A refund whose money came back: the buyer is still owed it. */
+const refundFailed = (refund: Record<string, unknown>) =>
+  ['failed', 'canceled'].includes(text(refund.status));
+
 /**
  * The same two after refunds. Buildbase leaves both as they were sold, and
  * says on each refund how much of the app's fee went back with it. The
@@ -340,12 +363,17 @@ function sharesOf(order: Record<string, unknown>, paid: number, total: number) {
 function keptOf(
   order: Record<string, unknown>,
   shares: { appFee: number; sellerAmount: number },
-  refunded: number
+  refunded?: number
 ) {
-  const withRefunds = (Array.isArray(order.refunds) ? order.refunds : [])
+  const refunds = (Array.isArray(order.refunds) ? order.refunds : [])
     .map(record)
-    .filter((refund) => !['failed', 'canceled'].includes(text(refund.status)))
-    .reduce((all, refund) => all + count(refund.appFeeReturned), 0);
+    .filter((refund) => !refundFailed(refund));
+  const withRefunds = refunds.reduce(
+    (all, refund) => all + count(refund.appFeeReturned),
+    0
+  );
+  const back =
+    refunded ?? refunds.reduce((all, refund) => all + count(refund.amount), 0);
   // `appFeeRefunded` is Stripe's own running total, which also has a fee
   // given back in Stripe's dashboard; it can come a moment later.
   const feeBack = Math.min(
@@ -354,9 +382,21 @@ function keptOf(
   );
   return {
     appFee: shares.appFee - feeBack,
-    sellerAmount: shares.sellerAmount - refunded + feeBack,
+    sellerAmount: shares.sellerAmount - back + feeBack,
   };
 }
+
+/**
+ * A membership's order with only the refunds of its first payment, which name
+ * no payment: a later one's are of money the order's own amounts leave out.
+ */
+const firstPaymentOf = (order: Record<string, unknown>) => ({
+  ...order,
+  appFeeRefunded: 0,
+  refunds: (Array.isArray(order.refunds) ? order.refunds : []).filter(
+    (refund) => !text(record(refund).paymentId, 40)
+  ),
+});
 
 /** One SaleView as its sheet; null when it isn't one, or was never paid. */
 export function readSaleDetail(body: unknown): SaleDetail | null {
@@ -390,6 +430,7 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     .map((refund) => ({
       at: text(refund.createdAt, 40),
       amount: count(refund.amount),
+      failed: refundFailed(refund),
     }))
     .filter((refund) => refund.amount > 0);
   const parts = orderPartsOf(order);
@@ -398,7 +439,6 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
     typeof order.subscriptionId === 'string' &&
     HEX24.test(order.subscriptionId);
   const payments = readPayments(order);
-  const latest = renews ? latestPeriod(payments) : null;
   const shares = sharesOf(order, paid, row.total);
   return {
     ...row,
@@ -411,13 +451,13 @@ export function readSaleDetail(body: unknown): SaleDetail | null {
       }))
       .filter((item) => HEX24.test(item.id)),
     lines,
-    ...(renews ? shares : keptOf(order, shares, row.refunded)),
+    ...(renews
+      ? keptOf(firstPaymentOf(order), shares)
+      : keptOf(order, shares, row.refunded)),
     paid,
     // Of a price in parts (#395), only what came in can go back.
     refundable: renews
-      ? latest
-        ? Math.max(latest.amount - latest.refunded, 0)
-        : 0
+      ? leftOf(latestPaid(payments))
       : Math.max(paid - row.refunded, 0),
     renews,
     paymentsRead: Array.isArray(order.payments),

@@ -82,8 +82,8 @@ export interface OrderWords {
   money: (amount: number, currency: string) => string;
   /** What came in of a price that hasn't been paid in full. */
   paidOf: (paid: string, total: string) => string;
-  /** What a membership's member pays each month or year (#346). */
-  eachTime: (amount: string) => string;
+  /** What a membership's member paid first (#346): later ones can differ. */
+  firstTime: (amount: string) => string;
 }
 
 /**
@@ -92,10 +92,10 @@ export interface OrderWords {
  */
 export const buyerPaid = (
   order: Pick<SaleDetail, 'paid' | 'total' | 'currency' | 'renews'>,
-  words: Pick<OrderWords, 'money' | 'paidOf' | 'eachTime'>
+  words: Pick<OrderWords, 'money' | 'paidOf' | 'firstTime'>
 ) =>
   order.renews
-    ? words.eachTime(words.money(order.total, order.currency))
+    ? words.firstTime(words.money(order.total, order.currency))
     : order.paid < order.total
       ? words.paidOf(
           words.money(order.paid, order.currency),
@@ -103,13 +103,18 @@ export const buyerPaid = (
         )
       : words.money(order.total, order.currency);
 
-/** The seller's part, before Stripe's fees; of a membership, each time. */
+/**
+ * The seller's part, before Stripe's fees; of a membership, of its first
+ * payment, and nothing more to say once that went back.
+ */
 export const sellerGets = (
   order: Pick<SaleDetail, 'sellerAmount' | 'currency' | 'renews'>,
-  words: Pick<OrderWords, 'money' | 'eachTime'>
+  words: Pick<OrderWords, 'money' | 'firstTime'>
 ) => {
   const amount = words.money(order.sellerAmount, order.currency);
-  return order.renews ? words.eachTime(amount) : amount;
+  return order.renews && order.sellerAmount > 0
+    ? words.firstTime(amount)
+    : amount;
 };
 
 /** Everything an order can be found by. */

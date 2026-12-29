@@ -619,3 +619,52 @@ test('a refund on its way stops the next payment, and ends it once it’s settle
   await runMemberNight(env, settings, NOW);
   assert.deepEqual(ends.at(-1), { id: hex(1), mode: 'now' });
 });
+
+test('someone being refunded isn’t told they keep it until the end of the month', async () => {
+  const [first, last] = paid().payments;
+  const back = (status: string, refunded: number) =>
+    orders.set(
+      hex(1001),
+      paid({
+        payments: [first, { ...last, refunded }],
+        refunds: [{ status }],
+      })
+    );
+  const stopped = sub(1, { cancelAtPeriodEnd: true, endsAt: on(25) });
+  const cancelled = (id: string) =>
+    event(id, 'item_subscription.canceled', { subscription: stopped });
+  // The refund stops the next payment, which Buildbase then tells of.
+  subs.set(hex(1), sub(1));
+  back('pending', 800);
+  assert.equal(await take(refunded('p1')), 'later');
+  subs.set(hex(1), stopped);
+  assert.equal(await take(cancelled('c1')), 'later');
+  await runMemberNight(env, settings, NOW);
+  assert.deepEqual(mails, []);
+  // Refunded: only that it has ended.
+  const over = sub(1, { status: 'ended', endReason: 'canceled' });
+  subs.set(hex(1), over);
+  back('succeeded', 800);
+  await take(event('e1', 'item_subscription.ended', { subscription: over }));
+  await runMemberNight(env, settings, NOW);
+  assert.deepEqual(
+    mails.map(({ subject }) => subject),
+    ['Your membership with Ana Draws has ended']
+  );
+  assert.ok((await rows()).every(({ done }) => done));
+
+  // A refund that failed: it does run out on that day, so that's said.
+  mails = [];
+  await env.DB.prepare('DELETE FROM member_notices').run();
+  subs.set(hex(1), sub(1));
+  back('pending', 800);
+  await take(refunded('p2'));
+  subs.set(hex(1), stopped);
+  await take(cancelled('c2'));
+  back('failed', 0);
+  await runMemberNight(env, settings, NOW);
+  assert.deepEqual(
+    mails.map(({ subject }) => subject),
+    ['Your membership with Ana Draws won’t renew']
+  );
+});

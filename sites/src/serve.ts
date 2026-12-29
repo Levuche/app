@@ -26,6 +26,7 @@ import {
 } from '../../src/lib/policy-pins.ts';
 import {
   facePage,
+  pageShareCard,
   iconHash,
   readSharingLook,
   SHARE_PICTURE,
@@ -70,6 +71,13 @@ import { addPings, pingTarget, type LinkTable } from './pings.ts';
 import { previewAt, previewHeaders, type PreviewAt } from './preview.ts';
 import { carriedAdTags, carryAdTags, levucheHosts } from './ad-tags.ts';
 import { withPictureSizes } from './pictures.ts';
+import {
+  clockHeaders,
+  keptClock,
+  pageClock,
+  type PageClock,
+  withPageAge,
+} from './page-clock.ts';
 import {
   clickMissed,
   countryOf,
@@ -336,6 +344,8 @@ export interface Renderer {
     preview?: PreviewBadge;
     /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
     madeWith?: boolean;
+    /** When it's drawn (ms), on a page with a clock (page-clock.ts). */
+    drawnAt?: number;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -725,7 +735,7 @@ export async function findSiteNearby(
 
 /**
  * What a site's sharing picture is drawn from: its home page's profile and
- * its theme (#7), so every page of a site shares one picture.
+ * its theme (#7). A page beside it has its own (pagePicture).
  */
 export async function sitePicture(
   snapshot: SiteSnapshot,
@@ -741,6 +751,34 @@ export async function sitePicture(
     readSharingLook(snapshot.settings).picture
   );
   return { card, hash: await shareHash(card) };
+}
+
+/**
+ * A page's own sharing picture (pageShareCard): the site's, with the page's
+ * name on it where the page isn't Home and has no profile.
+ */
+export async function pagePicture(
+  snapshot: SiteSnapshot,
+  site: Located,
+  page?: PageSnapshot
+) {
+  const whole = await sitePicture(snapshot, site, page);
+  if (!whole || !page) return whole;
+  const card = pageShareCard(whole.card, page);
+  return card === whole.card ? whole : { card, hash: await shareHash(card) };
+}
+
+/** The picture a hash names, of the site or one of its pages, or null. */
+async function pictureNamed(
+  snapshot: SiteSnapshot,
+  site: Located,
+  hash: string
+) {
+  for (const page of snapshot.pages) {
+    const picture = await pagePicture(snapshot, site, page);
+    if (picture?.hash === hash) return picture;
+  }
+  return null;
 }
 
 /**
@@ -878,6 +916,7 @@ const ORDER_PATHS: ReadonlySet<string> = new Set([
   'order/invoice',
   'order/work',
   'order/pay',
+  'order/invoice-email',
   'order/move',
   'order/cancel',
 ]);
@@ -1287,11 +1326,12 @@ export async function serve(
   const buyPost =
     request.method === 'POST' && !post && /\/buy\/[^/]+$/.test(url.pathname);
   // A booking's move or cancel (#371), at /order/move and /order/cancel, and
-  // paying the rest of a deposit (#395), at /order/pay.
+  // paying the rest of a deposit (#395), at /order/pay, and asking for the
+  // invoice by email, at /order/invoice-email.
   const orderPost =
     request.method === 'POST' &&
     !post &&
-    /\/order\/(move|cancel|pay)$/.test(url.pathname);
+    /\/order\/(move|cancel|pay|invoice-email)$/.test(url.pathname);
   // Signing in and out as a buyer (#381), at /access and /account/sign-out.
   const accountPost =
     request.method === 'POST' &&
@@ -1506,7 +1546,7 @@ export async function serve(
     if (!last) throw error;
     const robots = last.headers.get('X-Robots-Tag');
     return answer(
-      await last.text(),
+      withPageAge(await last.text(), keptClock(last), Date.now()),
       200,
       headers(env, 'text/html; charset=utf-8', {
         ...NO_CACHE,
@@ -1541,8 +1581,8 @@ export async function serve(
         }),
       });
     let open = lapsedTarget(base, url);
-    if (path === 'order/pay') {
-      // The one press whose link is in the form, not the address.
+    if (path === 'order/pay' || path === 'order/invoice-email') {
+      // Presses whose link is in the form, not the address.
       const { postedLink } = await import('./order.ts');
       const link = await postedLink(request);
       open = `${base}/order${link ? `?${new URLSearchParams({ order: link.orderId, token: link.token })}` : ''}`;
@@ -1727,6 +1767,7 @@ export async function serve(
       invoice: site.path === 'order/invoice',
       work: site.path === 'order/work',
       pay: site.path === 'order/pay',
+      invoiceEmail: site.path === 'order/invoice-email',
       later,
       change:
         site.path === 'order/move'
@@ -2037,19 +2078,20 @@ export async function serve(
         ),
       });
     const page = snapshot.pages.find((one) => one.path === site.path)!;
-    const picture = await sitePicture(snapshot, site, page);
+    const picture = await pagePicture(snapshot, site, page);
     return answer(
       await withPictureSizes(
         await render.page({
           site,
           page,
           snapshot,
+          drawnAt: pageClock(page.blocks, Date.now())?.drawnAt,
           inApp,
           url: url.href,
           app,
           website,
           noindex: true,
-          sharePicture: `${site.base}/${sharePicturePath(picture!.hash)}`,
+          sharePicture: `${site.base}/${sharePicturePath(picture!.hash, picture!.card)}`,
           policies,
           form: outcome.state,
           refresh: outcome.kind === 'next' ? outcome.next : undefined,
@@ -2174,7 +2216,10 @@ export async function serve(
   const pictureHash = sharePictureHash(site.path);
   if (pictureHash !== null) {
     const snapshot = await versionSnapshot(env.DB, live.siteId, version);
-    const picture = snapshot && (await sitePicture(snapshot, site));
+    const picture =
+      snapshot &&
+      ((await pictureNamed(snapshot, site, pictureHash)) ??
+        (await sitePicture(snapshot, site)));
     if (!picture) return missing('no-page');
     const path = sharePicturePath(picture.hash, picture.card);
     const at = `${site.base}/${path}`;
@@ -2397,13 +2442,27 @@ export async function serve(
   const key = new Request(
     `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${searchConsoleCode ? `&g=${searchConsoleCode}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
-  const kept = fresh ? undefined : await cache?.match(key);
+  const held = fresh ? undefined : await cache?.match(key);
+  // A page with a clock is kept only until the clock needs it drawn again
+  // (page-clock.ts), and each visitor's says how old it is. So a browser
+  // never keeps one: its copy would be that much behind.
+  const timed = held ? keptClock(held) : null;
+  const kept = timed && timed.until <= Date.now() ? undefined : held;
+  const neverKept = () => {
+    pageHeaders.delete('ETag');
+    pageHeaders.set('Cache-Control', 'private, no-store');
+  };
   if (kept) {
+    if (timed) neverKept();
     const robots = kept.headers.get('X-Robots-Tag');
     if (robots && !noindex) pageHeaders.set('X-Robots-Tag', robots);
     pageHeaders.set('X-Levuche-Cache', 'hit');
     if (counted) record(env.PAGE_STATS, 'view', request, visit);
-    return answer(carry(await kept.text()), kept.status, pageHeaders);
+    return answer(
+      carry(withPageAge(await kept.text(), timed, Date.now())),
+      kept.status,
+      pageHeaders
+    );
   }
 
   const drawn = await draw(env, render, site, live.siteId, version, {
@@ -2453,8 +2512,10 @@ export async function serve(
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'public, max-age=86400',
         ...(unlisted ? { 'X-Robots-Tag': 'noindex' } : {}),
+        ...clockHeaders(drawn.clock),
       },
     });
+  if (drawn.clock) neverKept();
   if (cache)
     later(
       Promise.all([
@@ -2520,7 +2581,13 @@ async function draw(
     liveReadAt?: string | null;
   }
 ): Promise<
-  | { html: string; unlisted: boolean; page: boolean; links: LinkTable }
+  | {
+      html: string;
+      unlisted: boolean;
+      page: boolean;
+      links: LinkTable;
+      clock: PageClock | null;
+    }
   | { moved: string }
   | null
 > {
@@ -2554,7 +2621,7 @@ async function draw(
   }
 
   const [picture, look] = await Promise.all([
-    sitePicture(snapshot, site, page),
+    pagePicture(snapshot, site, page),
     pageLook(snapshot, site),
   ]);
   const unlisted = (page?.hidden ?? false) || how.hidden;
@@ -2579,10 +2646,12 @@ async function draw(
         : null,
   };
   const sentForm = how.sentForm ?? null;
+  const clock = page ? pageClock(page.blocks, Date.now()) : null;
   const drawn = page
     ? await render.page({
         ...common,
         page,
+        drawnAt: clock?.drawnAt,
         url: how.url,
         searchConsoleCode: how.searchConsoleCode ?? null,
         noindex: unlisted || sentForm !== null,
@@ -2610,7 +2679,7 @@ async function draw(
     blockTypes,
     pings: how.pings,
   });
-  return { html, unlisted, page: Boolean(page), links };
+  return { html, unlisted, page: Boolean(page), links, clock };
 }
 
 /**
@@ -2712,7 +2781,14 @@ async function drawPreview(
   };
   const html = page
     ? await withPictureSizes(
-        await render.page({ ...common, page, url, states, sales: {} }),
+        await render.page({
+          ...common,
+          page,
+          url,
+          states,
+          sales: {},
+          drawnAt: pageClock(page.blocks, Date.now())?.drawnAt,
+        }),
         how.app,
         env.DB
       )
@@ -2747,13 +2823,14 @@ async function drawExample(
   const page = snapshot.pages.find((one) => one.path === site.path);
   if (!page) return null;
   const [picture, look] = await Promise.all([
-    sitePicture(snapshot, site, page),
+    pagePicture(snapshot, site, page),
     pageLook(snapshot, site),
   ]);
   const drawn = await render.page({
     site,
     page,
     snapshot,
+    drawnAt: pageClock(page.blocks, Date.now())?.drawnAt,
     inApp: how.inApp,
     url: how.url,
     app: how.app,

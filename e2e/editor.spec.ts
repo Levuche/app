@@ -214,6 +214,32 @@ test('a page started from an example is a copy of it, sample words and all (#582
   await expect(noLook).toHaveCount(0);
 });
 
+test('opening a section brings it into view on the preview', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'A phone shows the sections or the preview, not both.');
+  await signInAs(page, newCreator());
+  await page.goto('/new?example=coaching/maths-made-kind');
+  await page.getByLabel('Page name').fill('Priya tutors');
+  await page.getByLabel('Address').fill(newHandle());
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
+  await page.goto(page.url().replace(/\/edit\?tab=design&start=1$/, '/edit'));
+  // Short enough that the questions start out of sight.
+  await page.setViewportSize({ width: 1280, height: 500 });
+  const preview = page.locator('[data-preview-screen]');
+  const questions = preview.locator(
+    '[data-edit-block]:has([data-block="faq-list"])'
+  );
+  await expect(questions).not.toBeInViewport();
+  await page
+    .getByRole('button', { name: /Questions and answers/, expanded: false })
+    .first()
+    .click();
+  await expect(questions).toBeInViewport();
+});
+
 test('a page started from an example page of tiles keeps its tiles where they were (#536)', async ({
   page,
 }) => {
@@ -2237,8 +2263,9 @@ test('a section picks its own hovers and tap, and the preview shows each at once
     .selectOption({ label: 'Glow' });
   await expect(frame).toHaveAttribute('data-hover-preview', 'hover');
   await text
-    .getByLabel('On tap and click')
-    .selectOption({ label: 'Press down' });
+    .getByRole('radiogroup', { name: 'On tap and click' })
+    .getByRole('radio', { name: 'Press down' })
+    .click();
   await expect(frame).toHaveAttribute('data-hover-preview', 'press');
   await saved(page);
   await expectNoA11yViolations(page);
@@ -2261,8 +2288,11 @@ test('a section picks its own hovers and tap, and the preview shows each at once
       .locator('option:checked')
   ).toHaveText('Glow');
   await expect(
-    texts.first().getByLabel('On tap and click').locator('option:checked')
-  ).toHaveText('Press down');
+    texts
+      .first()
+      .getByRole('radiogroup', { name: 'On tap and click' })
+      .getByRole('radio', { name: 'Press down' })
+  ).toBeChecked();
 });
 
 test('Catch the eye stays on one section, and the editor says when it moves (#785)', async ({

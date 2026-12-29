@@ -14,6 +14,7 @@ import { getPlatformProxy } from 'wrangler';
 import '../../test/load-ui.ts';
 import { siteStore } from '../db.ts';
 import { migratedD1 } from '../../test/d1.ts';
+import { blogFeed, madeUpWeb } from '../../test/live-sources.ts';
 
 // Memberships are sold here too, where selling is on (#346).
 process.env.MEMBERSHIPS = 'on';
@@ -1950,4 +1951,162 @@ test('update_section takes rich text as a document or markdown, where the field 
   }>(getSectionSchema, { type: 'text-block' });
   assert.ok((settings.properties.text.maxLength ?? 0) > 2000);
   assert.match(settings.properties.text.description ?? '', /"v":1/);
+});
+
+/** A bucket in memory, for the pictures a read keeps. */
+const memoryBucket = () => {
+  const objects = new Map<string, Uint8Array>();
+  return {
+    async put(key: string, value: Uint8Array) {
+      objects.set(key, value);
+    },
+    async get() {
+      return null;
+    },
+    async delete(keys: string | string[]) {
+      for (const key of [keys].flat()) objects.delete(key);
+    },
+  };
+};
+
+type ReadAnswer = {
+  section: Section;
+  read_now?: string;
+  not_read?: string;
+};
+
+/** Calls a tool with these made-up sites standing in for the web. */
+const callReading = async (
+  tool: { execute: (input: never, ctx: never) => unknown },
+  input: unknown,
+  web: ReturnType<typeof madeUpWeb>
+) =>
+  (await tool.execute(
+    input as never,
+    {
+      ...(ctx() as object),
+      custom: { db, files: memoryBucket(), webFetch: web.fetch },
+    } as never
+  )) as ReadAnswer;
+
+test('add_section reads a section that shows another site’s details, so it can be published', async () => {
+  const web = madeUpWeb({
+    'https://blog.example.com/feed.xml': blogFeed([
+      { title: 'First loaf', day: '2026-12-01' },
+    ]),
+  });
+  const added = await callReading(
+    addSection,
+    {
+      site_id: MINE,
+      type: 'latest-posts',
+      settings: { feed: 'https://blog.example.com/feed.xml' },
+    },
+    web
+  );
+  assert.deepEqual(added.section.still_needs, []);
+  assert.match(added.read_now ?? '', /just now/);
+  assert.equal(added.not_read, undefined);
+
+  // A change that leaves the link alone doesn't read it again.
+  const asked = web.asked.length;
+  const renamed = await callReading(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { title: 'From the blog' },
+    },
+    web
+  );
+  assert.equal(web.asked.length, asked);
+  assert.equal(renamed.read_now, undefined);
+  assert.deepEqual(renamed.section.still_needs, []);
+
+  // A new link is read; one that can't be is said, and waited for.
+  const gone = await callReading(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { feed: 'https://gone.example.com/feed.xml' },
+    },
+    web
+  );
+  assert.deepEqual(gone.section.still_needs, ['The posts from your blog']);
+  assert.match(gone.not_read ?? '', /Call update_section with its link/);
+  // Publish's list says what an agent can do, not which button to press.
+  const { publishSite } = await import('./publish-tool.ts');
+  const { needs_fixing } = await call<{
+    needs_fixing: { section_id: string | null; problems: string[] }[];
+  }>(publishSite, { site_id: MINE });
+  const waiting = needs_fixing.find(
+    (one) => one.section_id === added.section.section_id
+  );
+  assert.match(waiting?.problems.join() ?? '', /Call update_section/);
+  assert.doesNotMatch(waiting?.problems.join() ?? '', /Choose Get/);
+  web.answers['https://gone.example.com/feed.xml'] = blogFeed([
+    { title: 'Back again', day: '2026-12-02' },
+  ]);
+  const back = await callReading(
+    updateSection,
+    {
+      site_id: MINE,
+      section_id: added.section.section_id,
+      settings: { feed: 'https://gone.example.com/feed.xml' },
+    },
+    web
+  );
+  assert.deepEqual(back.section.still_needs, []);
+  assert.match(back.read_now ?? '', /just now/);
+});
+
+test('add_section reads a GitHub profile, and says when GitHub has none', async () => {
+  const web = madeUpWeb({
+    'https://api.github.com/users/mayamakes': {
+      json: {
+        login: 'mayamakes',
+        name: 'Maya Makes',
+        bio: 'Bread and code',
+        public_repos: 0,
+        followers: 3,
+        html_url: 'https://github.com/mayamakes',
+      },
+    },
+    'https://api.github.com/users/mayamakes/repos?type=owner&per_page=100&page=1':
+      { json: [] },
+  });
+  const read = await callReading(
+    addSection,
+    {
+      site_id: MINE,
+      type: 'github-profile',
+      settings: { profile: 'https://github.com/mayamakes' },
+    },
+    web
+  );
+  assert.deepEqual(read.section.still_needs, []);
+  const none = await callReading(
+    addSection,
+    {
+      site_id: MINE,
+      type: 'github-profile',
+      settings: { profile: 'https://github.com/nobodyhere' },
+    },
+    web
+  );
+  assert.deepEqual(none.section.still_needs, ['The profile from GitHub']);
+  assert.match(none.not_read ?? '', /GitHub has no profile by that name/);
+});
+
+test('a section with no link yet isn’t read', async () => {
+  const web = madeUpWeb();
+  const empty = await callReading(
+    addSection,
+    { site_id: MINE, type: 'package-stats' },
+    web
+  );
+  assert.equal(web.asked.length, 0);
+  assert.equal(empty.read_now, undefined);
+  assert.equal(empty.not_read, undefined);
 });

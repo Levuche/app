@@ -121,6 +121,8 @@ export const BUY_STATES = [
   'not-on-sale',
   'not-taking-orders',
   'busy',
+  // This buyer, or their network, has unpaid checkouts open here already.
+  'payments-open',
   // A call with no free time on any date (#370).
   'no-times',
 ] as const;
@@ -1892,8 +1894,11 @@ export const CREATOR_SELLING_WORDS = {
     },
     /** A deposit whose rest hasn't come in, or never will: "$45 of $90". */
     paidOf: (paid: Money, total: Money) => `${paid} of ${total}`,
-    /** A membership (#346): what's paid each month or year. */
-    eachTime: (amount: Money) => `${amount} each time`,
+    /**
+     * A membership (#346): the order holds its first payment, and a renewal or
+     * a move to another tier can cost something else.
+     */
+    firstTime: (amount: Money) => `${amount} the first time`,
     noun: 'orders',
     download: 'Download as a spreadsheet',
     more: (n: number) =>
@@ -1930,6 +1935,8 @@ export const CREATOR_SELLING_WORDS = {
       messageLead:
         'Only you and your admins see it. It never shows on your page.',
       refundsMade: 'Refunds made',
+      /** Under a refund the buyer's bank or Stripe sent back. */
+      refundFailed: 'It didn’t go through. The buyer is still owed this.',
       refund: 'Refund',
       refundAll: (amount: string) => `Refund ${amount}`,
       refundLead: (amount: string) =>
@@ -1958,9 +1965,9 @@ export const CREATOR_SELLING_WORDS = {
         change: 'move to another tier',
         back: (amount: Money) => `${amount} refunded`,
         none: 'Nothing has been paid yet, so there’s nothing to refund. To stop the membership, end it in Members.',
-        all: 'The latest payment is fully refunded.',
+        all: 'All they paid for the latest month or year is refunded.',
         refund: (amount: Money) =>
-          `This sends the latest payment, ${amount}, back to the member’s card. Their membership ends at once and their card isn’t charged again. It can’t be undone.`,
+          `This sends ${amount} back to the member’s card: all they paid for the latest month or year. Their membership ends at once and their card isn’t charged again. It can’t be undone.`,
       },
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
@@ -2274,7 +2281,8 @@ export const CREATOR_SELLING_WORDS = {
   /** See what buyers see (BuyerPreviewFlow). */
   buyerPreview: {
     title: 'See what buyers see',
-    lead: 'Your Featured product section, as a buyer meets it. The payment step is Stripe’s own page.',
+    lead: (section: string) =>
+      `Your ${section} section, as a buyer meets it. The payment step is Stripe’s own page.`,
     /** Back from the preview to the section in the editor. Not on a board yet. */
     back: 'Back to the section',
     stepLabel: 'Step',
@@ -2294,6 +2302,9 @@ export const CREATOR_SELLING_WORDS = {
     whatYouGet: {
       title: 'What you get',
       forEachSale: (product: string) => `For each sale of ${product}:`,
+      /** A membership (#346) is paid again and again, each plan its price. */
+      forEachPayment: (product: string) =>
+        `For each payment a member makes for ${product}:`,
       refunds:
         'Refunds are yours. Each order and its buyer’s email are in your Store, under Orders.',
     },
@@ -2493,6 +2504,12 @@ export const BUYER_SELLING_WORDS = {
     busy: {
       title: 'Lots of people are buying right now.',
       body: () => 'Try again in a minute.',
+      button: 'Try again',
+    },
+    /** Not on a board. Never "you": the others may be on the same Wi-Fi. */
+    'payments-open': {
+      title: 'Too many payments are open.',
+      body: () => 'Finish the one you’ve started, or try again in 30 minutes.',
       button: 'Try again',
     },
     /** A call with nothing free (#370). Not on a board. */
@@ -2993,6 +3010,12 @@ export const BUYER_SELLING_WORDS = {
       title: 'This order was refunded',
       body: (amount: string) => `${amount} went back to how you paid.`,
     },
+    /** Paid from a country it isn't sold in, and all given back. */
+    notSoldThere: {
+      title: 'This isn’t sold in your country',
+      body: (creator: string, amount: string) =>
+        `${creator} doesn’t sell this where your card or address is from, so the order didn’t go through. ${amount} went back to how you paid.`,
+    },
     partlyRefunded: {
       title: 'Part of this order was refunded',
       body: (amount: string) => `${amount} went back to how you paid.`,
@@ -3057,6 +3080,9 @@ export const BUYER_SELLING_WORDS = {
     },
     /** Not on a board yet (#357): under the order, once it's paid. */
     invoice: 'Download the invoice',
+    /** In its place a while after paying, when it goes by email instead. */
+    invoiceEmail: 'Email me the invoice',
+    invoiceSentTo: (email: string) => `We sent the invoice to ${email}.`,
     /** Not on a board yet (#357): above the order, when a download isn't given. */
     file: {
       'used-up':
@@ -3064,6 +3090,9 @@ export const BUYER_SELLING_WORDS = {
       gone: 'That file isn’t part of this order any more. Ask the seller if you need it.',
       'no-invoice':
         'The invoice isn’t available right now. Ask the seller if you need it.',
+      'invoice-sent': 'We sent the invoice to the email on this order.',
+      'invoice-limit':
+        'We’ve sent the invoice already. Look for the newest email, or try again tomorrow.',
       'no-payment':
         'There’s nothing to pay on this order right now. Nothing was charged.',
     },
@@ -3322,6 +3351,8 @@ export const MEMBER_WORDS = {
   monthly:
     'To pay by the month instead, cancel this one. When it ends, join again and pick a month.',
   nothingToday: 'Nothing today',
+  /** A move that waits; ui adds " on" and the day after it. */
+  firstOn: (price: Money) => `${price}, first charged`,
   /** The price went up between the two presses. */
   changed: 'What you pay today changed, so please check it again.',
   /** Said once, after a press. */

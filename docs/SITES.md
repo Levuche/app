@@ -174,7 +174,9 @@ one endpoint for every Buildbase event the app handles (the buyer receipt,
 `src/lib/billing-events.ts`. Selling events (`order.*`, `payout.*`,
 `seller.status_changed`, #351) pass the same checks and then go to
 `src/lib/selling-events.ts` and their own log, `selling_events`:
-[SELLING.md](SELLING.md).
+[SELLING.md](SELLING.md). So does `buyer.erased` (#1572), which makes the app
+forget an erased buyer's orders
+([SELLING.md](SELLING.md#buyers-buildbase-erased-1572)).
 
 - **Checks, in order.** No `BUILDBASE_WEBHOOK_SECRET` set: 503 and nothing
   read. Then the signature over the raw body with the SDK's
@@ -506,6 +508,12 @@ Page views and clicks also go to Analytics Engine
 - **Speed.** Each version is drawn once per data centre and kept in the
   Cache API under its version number, so a publish or a rollback never
   needs a purge. Browsers keep it with an ETag of the version.
+  A page with a Countdown or Local time (`sites/src/page-clock.ts`) is
+  different: it runs no script, so the style sheet moves the clock on from
+  when the page was drawn, and each answer writes how old its copy is in
+  `--page-age`. The data centre draws it again on each quarter of an hour,
+  and when a countdown ends; browsers keep none (`no-store`, no ETag), since
+  their copy would show an old time.
   The owner's affiliate code on the badge (`sites.badge_ref`) is part of
   the page's own state: it goes in the ETag (`-r<code>`) and the cache key,
   the same for every visitor, so a changed code is drawn once and never
@@ -604,7 +612,9 @@ key and the buyer's own address (`buyerIp`, from `CF-Connecting-IP`, and
 `buyerIpCountry`): each buyer then counts on their own. A press with no
 buyer address starts nothing. Our own `BUY_LIMITER` (10 a minute per page
 and address) runs first; Buildbase's 429 `GUEST_CHECKOUT_LIMITED` shows the
-buyer the busy state with Try again.
+buyer the busy state with Try again. `TOO_MANY_OPEN_CHECKOUTS` (unpaid
+checkouts that hold stock or a time, by this buyer or from their network)
+says so in its own words, with Try again too.
 
 The buy page and the order page show the seller's name
 and the contact details the creator set in Settings > Selling: the email
@@ -1198,13 +1208,21 @@ After paying, Buildbase sends the buyer to `/order` on the page's
 levuche.page address (see "Own domains") with the order and
 a token that opens it (#191), and its receipt links to
 `levuche.page/order`, which sends the buyer on to the page that sold it.
+Everything it asks about an order goes as the app's server
+(`sites/src/guest-order.ts`), with the org key, the order's token and the
+visitor's address, so Buildbase counts each visitor by themselves; until
+the key's role has `marketplace_order_links` it asks the browser's way.
 The page reads the order fresh from Buildbase each time: what was bought,
 from whom, and a Download for each file the order gives now, through a
 five-minute link from Buildbase. Under it is the product's summary, as the
 seller has it now (#1038): the public item, kept a minute as `/buy` keeps
 it, and left out when it can't be read. A paid order that isn't refunded in full
 links its invoice, `<page>/order/invoice`, a PDF Buildbase issues on the
-first download and the page passes on to save. Downloads and the invoice
+first download and the page passes on to save. Buildbase can show only part
+of an order's email a while after paying (`s•••@example.com`): the invoice
+then goes to the order's own address, with **Email me the invoice**
+(`POST <page>/order/invoice-email`), and the emails about custom work read
+the whole address by the org key. Downloads and the invoice
 come only from the order page or a receipt link, at most 20 a minute per
 visitor. A refund, a dispute or a payment that never finished is said in
 words. It is served even while the page is paused, and
@@ -1343,13 +1361,80 @@ runs the page and links Levuche Privacy on the environment's website
 (`formPrivacyLink` in `src/lib/policy-pins.ts`, #662). Publishing is never
 stopped for it.
 
+## Events to other apps
+
+An owner or admin can have a page's events sent to another app, such as
+Zapier or Make, on Settings > Send events to other apps
+(`/sites/<id>/other-apps`, `src/lib/event-sends.ts`). Every page has it, free,
+with one address for now (`MAX_ADDRESSES`).
+
+- **What.** `EVENTS` is the one list. A form's or contact form's answer and a
+  sign-up come from the sites Worker, publishing, offline and online from
+  `src/lib/tell-team.ts` (an agent's step too), and sales and payouts from
+  Buildbase's webhook. A sign-up asked to confirm by email is sent once it's
+  confirmed. `src/lib/event-sources.ts` says which of our own happenings is
+  which event.
+- **Shape.** One JSON object: `id`, `event`, `sent_at`, `page` (its address),
+  `link` (the screen in Levuche) and `data`. Answers come by question under
+  `fields`, which Zapier and Make list, and in order under `answers`. A sale
+  has its order's id and never the buyer or an amount, as nothing of theirs
+  is read from Buildbase's event ([SELLING.md](SELLING.md)).
+- **Signed** the Standard Webhooks way: `webhook-id`, `webhook-timestamp` and
+  `webhook-signature` (`v1,` and the base64 HMAC-SHA256 of
+  `id.timestamp.body`, with the key after `whsec_` decoded from base64).
+- **Checked** by the other app in one of two ways the owner picks
+  (`check_by`, `src/lib/event-checks.ts`). `secret`: the address's secret
+  goes along in a header, `x-make-apikey` for Make and `x-levuche-secret`
+  for the rest, so Make and n8n refuse anything without it with no code.
+  `signature`: it only signs, and is never sent. Changing the way always
+  makes a new secret, so one that was sent along never signs alone.
+- **The secret** is shown whole once, when it's made. After that the screen
+  has its last 4 characters and the day it was made, to compare with the
+  other app's. A new one stops the old one at once. The answers an address
+  gives are put in words with what to do (`answerWords`).
+- **Tried** at once, then again after 5 and 30 minutes and 2, 8 and 16 hours
+  (`RETRY_AFTER`), by the sites Worker's five-minute timer. `id` stays the
+  same, so the other app can drop a repeat. After that the owner can send it
+  again by hand. One that only fails for three days, or answers 410, is
+  stopped, and the owner and admins get one email.
+- **Kept.** `event_sends` holds ids and states. An answer is read from
+  `form_answers` when it's sent, so one deleted meanwhile is never sent on.
+- **Safe.** https on the open web only (`canFetchLink`), checked when it's
+  added and at each send, no redirect followed, 5 seconds each.
+
+A Form section's own "Where answers go" address is apart from this and works
+as before.
+
+## Summaries
+
+Where `TEAM_SUMMARIES` is on ([DEPLOY.md](DEPLOY.md)), a page's team gets
+emails that add up what happened (`src/lib/team-summaries.ts`):
+
+- **Each morning**, what teammates changed in the draft yesterday, by person,
+  from `draft_saves`. Nobody hears of their own changes. That table keeps the
+  last save of each part, so a part changed again since counts for the later
+  day and person.
+- **On Mondays**, the page's week, and **on the 1st**, its month: visits
+  against the ones before, the links pressed most and good news (a first
+  sale, 100, 1,000 or more visits in all, the best week or month so far).
+  The owner and admins also read how many sales and answers came. The same
+  numbers can go to other apps (`report.weekly`, `report.monthly`).
+
+The sites Worker's five-minute timer writes for `PAGES_A_RUN` pages at a time
+from 07:00 UTC, after the night's stats. A page with nothing to say gets
+nothing. Each one is marked before it goes, so it's never sent twice, and one
+that fails isn't tried again. Each person turns their own off under Settings >
+Emails you get about this page. Sales are counted, never added up: Levuche
+keeps no amounts ([SELLING.md](SELLING.md)).
+
 ## Locked links
 
 A locked link (`locked-link`, #513) puts a link behind a code, an age check
 or a warning. An age check and a warning open in the page (`<details>`),
 with the link in it. A code is checked here: `readyProps` leaves the `code`
 and the `href` behind it out of every page, preview and copy, and the live
-page posts what the visitor typed to `?unlock=<block id>`
+page posts what the visitor typed to `?unlock=<block id>#s-<id>`, which
+brings them back to the section and not the top of the page
 (`src/lib/locked-link.ts`, `sites/src/unlock.ts`).
 
 - **Checks.** The same as a form's send: from this site, a form, to a
@@ -1541,8 +1626,8 @@ editors (viewers see it with nothing to change). The rules are in
   Up to 70 and 200 characters, one line each. They're part of the home
   page's draft (`pages.share_title`, `pages.share_description`), so they
   go live with the next publish. Every other page has its own, in its page
-  settings in the editor; left empty, its title is "Page | Site name" and it
-  has no description.
+  settings in the editor; left empty, its title is "Page | Site name" and its
+  description comes from the page itself (below).
 - **Sharing picture.** Every live site has one, 1200 × 630, drawn by the
   sites Worker from the home page's profile (photo or initials, name,
   tagline), the site's address and the theme's colours
@@ -1556,6 +1641,9 @@ editors (viewers see it with nothing to change). The rules are in
   WebP, which it can't read, so the Worker asks Cloudflare Images for a
   JPEG; where that's off, the picture shows initials
   ([DEPLOY.md](DEPLOY.md)). The default font covers Latin scripts.
+  A page beside Home with no profile of its own has its own picture
+  (`pageShareCard`): the same card with the page's name on it, the owner's
+  under it and the page's address.
 - **Your own sharing picture** (optional). A creator can upload a picture
   (or give an https address) to show in place of the drawn one. The
   Worker serves it at `<site>/share-<hash>.jpg`, cut to 1200 × 630 as a
@@ -1606,8 +1694,12 @@ editors (viewers see it with nothing to change). The rules are in
   the handle). It is not the title, which can be a whole line. Google picks
   it up when it next reads Home, which can take weeks.
 - **A page with no description** of its own and no tagline is described by
-  its first Text section, or the line under its first Heading, cut at a
-  word (`shareText`).
+  its first Text section, or the line under its first Heading, or else by
+  what's on it: the first section that describes itself, or the names of
+  the questions, products and links there (`shareText`). Sections for
+  members, or behind a code, are never read for it. A page with no words at
+  all, such as a gallery, says its name and the owner's tagline
+  (`describedByHome`). All cut at a word.
 - **Icons** carry no `noindex`: Google shows a site's icon only when it may
   read it.
 - **Google Search Console** (#1620). A creator on any address can prove the
@@ -1631,7 +1723,9 @@ editors (viewers see it with nothing to change). The rules are in
   (#1000): name, address, pin, and the opening hours that read one way only
   (`sites/src/opening-hours.ts`; "9–5" or "By appointment" is left out,
   never guessed). It is a `LocalBusiness` with an address and such hours,
-  else a `Place`. A page kept to its link and a site hidden from search (the pages
+  else a `Place`. The questions and answers on a page are one `FAQPage`
+  (`pageQuestions`), and each event with a day and a place, or online with
+  a page of its own, is an `Event` (`pageEvents`). A page kept to its link and a site hidden from search (the pages
   that say `noindex`) carry none, nor do policy pages, the preview link or
   any page that isn't live. Every `<`, `>` and `&` in it is written as a
   `\u` escape, so a creator's words can't end the element. Products and

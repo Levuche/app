@@ -107,7 +107,9 @@ export async function checkDomain(
 export async function loadDomain(
   db: Parameters<typeof domainStore>[0],
   siteId: string,
-  offers: readonly IAddOnOffer[] | null
+  offers: readonly IAddOnOffer[] | null,
+  /** Called once, when this check finds the domain works now. */
+  onReady?: (hostname: string) => Promise<void>
 ) {
   const store = domainStore(db, siteId);
   let row = await store.get();
@@ -120,7 +122,8 @@ export async function loadDomain(
   const fresh =
     row?.checkedAt && Date.now() - Date.parse(row.checkedAt) < 60_000;
   if (row && wantsCheck(row) && !fresh) {
-    await checkDomain(db, row);
+    // wantsCheck: it wasn't ready before this.
+    if ((await checkDomain(db, row)) === 'ready') await onReady?.(row.hostname);
     row = await store.get();
   }
   return row;

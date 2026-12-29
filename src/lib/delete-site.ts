@@ -119,6 +119,9 @@ export async function purgeDeletedSites(
       // Sign-ups to its news (#279) before the answers they point at.
       db.prepare('DELETE FROM news_signups WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM form_answers WHERE site_id = ?1').bind(id),
+      // Where its events went, the sends before the addresses they name.
+      db.prepare('DELETE FROM event_sends WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM event_addresses WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM files WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM site_fonts WHERE site_id = ?1').bind(id),
@@ -126,6 +129,9 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM reports WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM agent_changes WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM draft_saves WHERE site_id = ?1').bind(id),
+      // Which summary emails went, and who turned them off.
+      db.prepare('DELETE FROM summary_runs WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM summary_stops WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM discarded_drafts WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM showcase_links WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM preview_links WHERE site_id = ?1').bind(id),
