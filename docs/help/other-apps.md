@@ -60,6 +60,11 @@ the other app, add the step that does something with it:
 What people wrote in a form is under **fields**, by question, so you can pick
 each answer by its name.
 
+Zapier has two ways to start. **Catch Hook** gives you the email and the name
+ready to pick, but it doesn't look at the secret, so keep its address to
+yourself. **Catch Raw Hook** shows the secret, and you add a filter that checks
+it, but the event comes as one piece of text.
+
 ## Change or stop it
 
 On **Send events to other apps**, each address has its own card. It says if the
