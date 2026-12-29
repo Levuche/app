@@ -459,8 +459,12 @@ test('pictures of Stats, Answers, Team and the account menu, for their guides', 
   await page.goto(`/sites/${id}/other-apps`);
   const address = page.getByLabel('Address from the other app');
   await address.fill('https://hooks.example.com/catch/1');
-  await page.getByLabel('Someone signs up to your newsletter').check();
-  await mark(page, '[data-add-app]', 3);
+  // The drawn box covers the real one, so press its words, as people do.
+  await page
+    .locator('[data-add-app]')
+    .getByText('Someone signs up to your newsletter')
+    .click();
+  await mark(page, '[data-add-app] input[name="url"]', 3);
   await picture(page, 'other-apps-add');
   await unmark(page);
 
