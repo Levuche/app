@@ -2,6 +2,7 @@
 // migrations, with a stand-in renderer (the real one draws React, which
 // these tests can't load). Run with `npm test`.
 import assert from 'node:assert/strict';
+import { eventAddresses } from '../../src/lib/event-sends.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -2667,6 +2668,75 @@ test('a contact form and a newsletter sign-up post like a form (#513)', async ()
   const [kept] = await answersOf(band.siteId);
   assert.equal(JSON.parse(kept.answers)[0].label, 'Newsletter sign-up');
   assert.equal(JSON.parse(kept.answers)[0].type, 'email');
+});
+
+test('answers and sign-ups go to the page’s other apps, only where that’s on', async () => {
+  const form = await formSite('eventsam', QUESTIONS);
+  const band = await formSite(
+    'eventnews',
+    { title: 'Mine' },
+    'newsletter-band'
+  );
+  for (const { siteId } of [form, band])
+    await eventAddresses(env.DB, siteId).add(
+      'https://hooks.example.com/catch',
+      ['form.answered', 'subscriber.added'],
+      'u1'
+    );
+  const got: {
+    event: string;
+    page: string;
+    data: { email: string; fields: Record<string, unknown> };
+  }[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    assert.equal(String(input), 'https://hooks.example.com/catch');
+    got.push(JSON.parse(String(init?.body)));
+    return new Response('ok');
+  }) as typeof fetch;
+  const press = async (settings: SitesEnv) => {
+    const work: Promise<unknown>[] = [];
+    for (const [handle, blockId, fields] of [
+      [
+        'eventsam',
+        form.blockId,
+        { q0: 'Asha', q1: 'asha@example.com', q2: 'A shop' },
+      ],
+      ['eventnews', band.blockId, { email: 'asha@example.com' }],
+    ] as const) {
+      const url = `https://${handle}.levuche.page/?form=${blockId}`;
+      const body = new FormData();
+      for (const [name, value] of Object.entries(fields))
+        body.append(name, value);
+      const answer = await serve(
+        new Request(url, {
+          method: 'POST',
+          body,
+          headers: { Origin: new URL(url).origin },
+        }),
+        settings,
+        renderer,
+        memoryCache(),
+        (one) => work.push(one)
+      );
+      assert.equal(answer.status, 303);
+    }
+    await Promise.all(work);
+  };
+  try {
+    await press(env);
+    assert.equal(got.length, 0);
+    await press({ ...env, EVENT_SENDS: 'on' });
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.deepEqual(got.map(({ event, page }) => [event, page]).sort(), [
+    ['form.answered', 'eventsam.levuche.page'],
+    ['subscriber.added', 'eventnews.levuche.page'],
+  ]);
+  const answer = got.find(({ event }) => event === 'form.answered')!;
+  assert.equal(answer.data.fields['What do you need?'], 'A shop');
+  assert.equal(answer.data.email, 'asha@example.com');
 });
 
 test('a newsletter sign-up is asked to confirm, only where its creator can write to people (#279)', async () => {

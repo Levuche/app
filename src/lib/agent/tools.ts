@@ -23,6 +23,7 @@ import type { Shooter } from '../page-screenshots.ts';
 import type { SellingSources } from '../selling.ts';
 import { askStopUnsold } from '../selling/sold.ts';
 import type { SellerItemsApi } from '../selling/seller-items.ts';
+import type { TeamNotice } from '../team-notices.ts';
 import { type Actor, actorSites, siteAccess } from '../ops/access.ts';
 import { ACTIONS, type Action, WHO_CAN } from '../permissions.ts';
 
@@ -68,6 +69,15 @@ export interface AgentContext {
    * (src/lib/page-screenshots.ts).
    */
   shooter?: Shooter | null;
+  /**
+   * Tells the page's team what a held action did (src/lib/team-notices.ts),
+   * as the creator's session, once the agent has its answer. Left out,
+   * nobody is told.
+   */
+  tellTeam?: (
+    sessionId: string,
+    told: { workspaceId: string; by: string; notice: TeamNotice }
+  ) => void;
 }
 
 /** The permissions agents ask for, as set in the Buildbase console. */

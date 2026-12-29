@@ -208,7 +208,9 @@ export interface SellingAnswer {
  */
 export async function takeSellingEvent(
   env: SellingEnv,
-  parsed: unknown
+  parsed: unknown,
+  /** Told of each event kept for a page, once. Never stops the answer. */
+  onKept?: (siteId: string, event: SellingEvent) => Promise<unknown>
 ): Promise<SellingAnswer> {
   const selling = sellingDb(env);
   const event = readSellingEvent(parsed);
@@ -263,6 +265,12 @@ export async function takeSellingEvent(
       duplicate: !fresh,
     })
   );
+  if (fresh && siteId)
+    try {
+      await onKept?.(siteId, event);
+    } catch {
+      console.error('selling-event-hook-failed', event.name);
+    }
   return fresh
     ? { status: 200, body: { received: true, outcome } }
     : { status: 200, body: { received: true, duplicate: true } };

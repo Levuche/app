@@ -1343,6 +1343,40 @@ runs the page and links Levuche Privacy on the environment's website
 (`formPrivacyLink` in `src/lib/policy-pins.ts`, #662). Publishing is never
 stopped for it.
 
+## Events to other apps
+
+An owner or admin can have a page's events sent to another app, such as
+Zapier or Make, on Settings > Send events to other apps
+(`/sites/<id>/other-apps`, `src/lib/event-sends.ts`). Off unless
+`EVENT_SENDS` is on ([DEPLOY.md](DEPLOY.md)).
+
+- **What.** `EVENTS` is the one list. A form's or contact form's answer and a
+  sign-up come from the sites Worker, publishing, offline and online from
+  `src/lib/tell-team.ts` (an agent's step too), and sales and payouts from
+  Buildbase's webhook. A sign-up asked to confirm by email is sent once it's
+  confirmed. `src/lib/event-sources.ts` says which of our own happenings is
+  which event.
+- **Shape.** One JSON object: `id`, `event`, `sent_at`, `page` (its address),
+  `link` (the screen in Levuche) and `data`. Answers come by question under
+  `fields`, which Zapier and Make list, and in order under `answers`. A sale
+  has its order's id and never the buyer or an amount, as nothing of theirs
+  is read from Buildbase's event ([SELLING.md](SELLING.md)).
+- **Signed** the Standard Webhooks way: `webhook-id`, `webhook-timestamp` and
+  `webhook-signature` (`v1,` and the base64 HMAC-SHA256 of
+  `id.timestamp.body`, with the key after `whsec_` decoded from base64).
+- **Tried** at once, then again after 5 and 30 minutes and 2, 8 and 16 hours
+  (`RETRY_AFTER`), by the sites Worker's five-minute timer. `id` stays the
+  same, so the other app can drop a repeat. After that the owner can send it
+  again by hand. One that only fails for three days, or answers 410, is
+  stopped, and the owner and admins get one email.
+- **Kept.** `event_sends` holds ids and states. An answer is read from
+  `form_answers` when it's sent, so one deleted meanwhile is never sent on.
+- **Safe.** https on the open web only (`canFetchLink`), checked when it's
+  added and at each send, no redirect followed, 5 seconds each.
+
+A Form section's own "Where answers go" address is apart from this and works
+as before.
+
 ## Locked links
 
 A locked link (`locked-link`, #513) puts a link behind a code, an age check

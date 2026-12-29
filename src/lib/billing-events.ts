@@ -52,6 +52,7 @@ import { isMemberEvent } from './selling/member-notices.ts';
 import {
   isSellingEvent,
   readSellingEvent,
+  type SellingEvent,
   takeSellingEvent,
 } from './selling-events.ts';
 
@@ -169,6 +170,11 @@ export interface WebhookInput {
    * once). Best-effort: the daily job does what didn't go through.
    */
   onMemberEvent?: (parsed: unknown) => Promise<unknown>;
+  /**
+   * Called once for each sale, refund, dispute, delivery, payout or seller
+   * change kept for a page, with the page's id. Best-effort.
+   */
+  onSellingEvent?: (siteId: string, event: SellingEvent) => Promise<unknown>;
   /**
    * Called for each affiliate.joined whose fan waits for a page's owner to
    * say yes (app#1022, ./selling/fan-waiting.ts), repeats included: its
@@ -573,7 +579,11 @@ export async function handleBuildbaseWebhook(
   // A sale, refund, dispute, delivery, payout or seller change (#351): its
   // own log and replay check, after the same signature and body checks.
   if (isSellingEvent(event.name)) {
-    const taken = await takeSellingEvent(input.env, parsed);
+    const taken = await takeSellingEvent(
+      input.env,
+      parsed,
+      input.onSellingEvent
+    );
     const paid = event.name === 'order.paid' ? readSellingEvent(parsed) : null;
     if (paid?.orderId && taken.status === 200 && input.onOrderPaid)
       try {
