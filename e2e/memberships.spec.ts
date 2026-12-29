@@ -357,7 +357,7 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
     'Nothing has been paid yet'
   );
   await expect(page.locator('[data-order-sheet]')).toContainText(
-    '$5 each time'
+    '$5 the first time'
   );
   await expect(page.locator('[data-order-sheet-status]')).toHaveText('Joined');
   await expectNoA11yViolations(page, '#order-sheet');
