@@ -3,7 +3,9 @@
 // Twitch, a blog and a podcast, for the made-up names e2e/live-sections-use.spec.ts
 // pastes. Each starts with "e2e-", and how it ends says how its site
 // behaves: "-slow" takes two seconds, "-limited" has answered enough, and
-// "-down" fails. Every other address goes where it went before.
+// "-down" fails. An app that takes a page's events (e2e/other-apps.spec.ts)
+// answers the status its address ends in, as /e2e-app-401. Every other
+// address goes where it went before.
 import { jpeg } from '../src/test/live-sources.ts';
 
 const real = globalThis.fetch;
@@ -36,6 +38,8 @@ const rss = (items) =>
 /** What a made-up address answers, or null when it isn't one of ours. */
 function answer(url) {
   const { host, pathname, searchParams } = url;
+  const app = /\/e2e-app-(\d{3})$/.exec(pathname);
+  if (app) return new Response(null, { status: Number(app[1]) });
   if (url.href === COVER)
     return new Response(jpeg(480, 360), {
       headers: { 'content-type': 'image/jpeg' },

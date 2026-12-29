@@ -1376,6 +1376,16 @@ Zapier or Make, on Settings > Send events to other apps
 - **Signed** the Standard Webhooks way: `webhook-id`, `webhook-timestamp` and
   `webhook-signature` (`v1,` and the base64 HMAC-SHA256 of
   `id.timestamp.body`, with the key after `whsec_` decoded from base64).
+- **Checked** by the other app in one of two ways the owner picks
+  (`check_by`, `src/lib/event-checks.ts`). `secret`: the address's secret
+  goes along in a header, `x-make-apikey` for Make and `x-levuche-secret`
+  for the rest, so Make and n8n refuse anything without it with no code.
+  `signature`: it only signs, and is never sent. Changing the way always
+  makes a new secret, so one that was sent along never signs alone.
+- **The secret** is shown whole once, when it's made. After that the screen
+  has its last 4 characters and the day it was made, to compare with the
+  other app's. A new one stops the old one at once. The answers an address
+  gives are put in words with what to do (`answerWords`).
 - **Tried** at once, then again after 5 and 30 minutes and 2, 8 and 16 hours
   (`RETRY_AFTER`), by the sites Worker's five-minute timer. `id` stays the
   same, so the other app can drop a repeat. After that the owner can send it

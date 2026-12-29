@@ -2,6 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import {
+  answerWords,
+  type CheckBy,
+  hostOf,
+  isCheckBy,
+} from '@/lib/event-checks';
+import {
   cleanSendUrl,
   eventAddresses,
   eventSendsOn,
@@ -23,22 +29,44 @@ import { database, siteAction } from '@/lib/sites';
 export interface AppsState {
   /** What's in the box: what was typed when it failed. */
   url: string;
+  /** What was ticked when it failed, to keep it. */
+  events?: string[];
+  checkBy?: CheckBy;
   said?: string;
+  /** Why, or what's next: a second line. */
+  detail?: string;
   failed?: string;
-  /** The signing key, the one time it's shown. */
-  key?: string;
+  /** Which part of the form to fix, where it's one. */
+  fix?: 'url' | 'events';
+  /** A new secret, the one time it's shown. */
+  made?: { secret: string; url: string; checkBy: CheckBy; first: boolean };
 }
 
-const NOT_THERE = 'That address isn’t on this page any more. Reload to see.';
+const NOT_THERE =
+  'That address isn’t on this page any more. Reload to see what is.';
 const OFF = 'Sending events to other apps isn’t on yet.';
 
 const guard = {
   workspace: fromForm,
   refused: (failed: string, _: AppsState, form: FormData): AppsState => ({
-    url: String(form.get('url') ?? ''),
+    ...typedIn(form),
     failed,
   }),
 };
+
+const checkOf = (form: FormData): CheckBy => {
+  const value = form.get('check');
+  return isCheckBy(value) ? value : 'secret';
+};
+
+/** What the form had in it, so a refusal never makes someone start over. */
+function typedIn(form: FormData): AppsState {
+  return {
+    url: String(form.get('url') ?? '').slice(0, 2000),
+    events: pickedEvents(form.getAll('event')),
+    checkBy: checkOf(form),
+  };
+}
 
 type Site = { site: { id: string; workspaceId: string }; userId: string };
 
@@ -59,32 +87,49 @@ export const addApp = siteAction(
   'sendEvents',
   guard,
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
-    const typed = String(form.get('url') ?? '');
+    const typed = typedIn(form);
     const at = await addressesOf(access);
-    if (!at) return { url: typed, failed: OFF };
-    const url = cleanSendUrl(typed);
+    if (!at) return { ...typed, failed: OFF };
+    const url = cleanSendUrl(typed.url);
     if (!url)
       return {
-        url: typed,
+        ...typed,
+        fix: 'url',
         failed:
           'That address can’t be used. Copy the whole address from the other app: it starts with https://.',
       };
     const events = pickedEvents(form.getAll('event'));
     if (!events.length)
-      return { url: typed, failed: 'Choose at least one event to send.' };
-    const added = await at.addresses.add(url, events, access.userId);
+      return {
+        ...typed,
+        fix: 'events',
+        failed: 'Choose at least one event to send.',
+      };
+    const checkBy = checkOf(form);
+    const added = await at.addresses.add(
+      url,
+      events,
+      access.userId,
+      undefined,
+      checkBy
+    );
     if (added === 'there')
-      return { url: typed, failed: 'This page already sends events there.' };
+      return {
+        ...typed,
+        fix: 'url',
+        failed: 'This page already sends events there. Change it above.',
+      };
     if (added === 'too-many')
       return {
-        url: typed,
+        ...typed,
         failed: `A page can send to ${MAX_ADDRESSES} addresses. Remove one first.`,
       };
     redraw(access);
     return {
       url: '',
-      said: 'Added. Send a test to see it arrive.',
-      key: added.secret,
+      said: `${hostOf(url)} is added`,
+      detail: 'Send a test to see it arrive.',
+      made: { secret: added.secret, url, checkBy, first: true },
     };
   }
 );
@@ -100,12 +145,14 @@ export const changeAppEvents = siteAction(
     if (!events.length)
       return {
         url: '',
+        events,
+        fix: 'events',
         failed: 'Choose at least one event, or remove the address.',
       };
     if (!(await at.addresses.setEvents(idOf(form), events)))
       return { url: '', failed: NOT_THERE };
     redraw(access);
-    return { url: '', said: 'Saved.' };
+    return { url: '', said: 'Saved', detail: 'It counts from now on.' };
   }
 );
 
@@ -129,27 +176,44 @@ export const testApp = siteAction(
       };
     const run = await sendDue(at.db, { appUrl }, { ids: [send] });
     redraw(access);
+    const host = hostOf(there.url);
     return run.sent
-      ? { url: '', said: 'Sent. The other app took it.' }
+      ? {
+          url: '',
+          said: `It works: ${host} took the test.`,
+          // Taking it isn't checking it, which only a wrong secret shows.
+          detail: 'Look for an event named “test” there.',
+        }
       : {
           url: '',
-          failed:
-            'The other app didn’t take it. Check it’s switched on and that the address is right.',
+          failed: answerWords(await at.addresses.answerTo(send), {
+            ...there,
+            host,
+          }).fix,
         };
   }
 );
 
-/** Makes a new signing key; the one before stops at once. */
-export const newAppKey = siteAction(
+/**
+ * Makes a new secret, and how the other app checks it; the one before stops
+ * at once.
+ */
+export const newAppSecret = siteAction(
   'sendEvents',
   guard,
   async (access: Site, _: AppsState, form: FormData): Promise<AppsState> => {
     const at = await addressesOf(access);
     if (!at) return { url: '', failed: OFF };
-    const key = await at.addresses.newSecret(idOf(form));
-    return key
-      ? { url: '', said: 'Made a new key. The old one no longer works.', key }
-      : { url: '', failed: NOT_THERE };
+    const checkBy = checkOf(form);
+    const made = await at.addresses.newSecret(idOf(form), checkBy);
+    if (!made) return { url: '', failed: NOT_THERE };
+    redraw(access);
+    return {
+      url: '',
+      said: 'New secret made',
+      detail: 'The old one no longer works.',
+      made: { ...made, checkBy, first: false },
+    };
   }
 );
 
@@ -163,7 +227,11 @@ export const resumeApp = siteAction(
     if (!(await at.addresses.resume(idOf(form))))
       return { url: '', failed: NOT_THERE };
     redraw(access);
-    return { url: '', said: 'Started again. New events go there from now on.' };
+    return {
+      url: '',
+      said: 'Started again',
+      detail: 'New events go there from now on.',
+    };
   }
 );
 
@@ -176,9 +244,13 @@ export const removeApp = siteAction(
     // Removing one works even where this was switched off meanwhile.
     const addresses =
       at?.addresses ?? eventAddresses(await database(), access.site.id);
-    await addresses.remove(idOf(form));
+    const gone = await addresses.remove(idOf(form));
     redraw(access);
-    return { url: '', said: 'Removed.' };
+    return {
+      url: '',
+      said: 'Address removed',
+      detail: gone ? 'Nothing more is sent there.' : 'It was already gone.',
+    };
   }
 );
 
@@ -195,7 +267,7 @@ export const sendAgain = siteAction(
     const run = await sendDue(at.db, { appUrl }, { ids: [id] });
     redraw(access);
     return run.sent
-      ? { url: '', said: 'Sent.' }
+      ? { url: '', said: 'Sent' }
       : {
           url: '',
           failed: 'It didn’t go through. We’ll keep trying for a day.',

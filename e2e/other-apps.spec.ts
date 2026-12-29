@@ -13,47 +13,141 @@ test.skip(
 );
 
 const app = (page: Page) => page.locator('[data-app]');
+const toast = (page: Page) => page.locator('[data-toast]');
+const once = (page: Page) =>
+  page.getByRole('dialog', { name: 'Copy this secret now' });
 
-test('an owner adds an address, changes what it gets and removes it', async ({
+/** Adds an address, and gives the secret its dialog shows, still open. */
+async function add(page: Page, url: string) {
+  const form = page.locator('[data-add-app]');
+  await form.getByLabel('Address from the other app').fill(url);
+  await form.getByRole('button', { name: 'Add address' }).click();
+  await expect(once(page)).toBeVisible();
+  return (await once(page).getByLabel('Secret').innerText()).trim();
+}
+
+test('an owner adds an address, copies its secret once and tries it', async ({
   page,
   request,
+  context,
 }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const id = await teamPage(page, request, newCreator());
   await page.goto(`${APP}/sites/${id}/settings?open=apps`);
   await page.getByRole('link', { name: 'Choose apps and events' }).click();
   await expect(page).toHaveURL(`${APP}/sites/${id}/other-apps`);
 
-  const add = page.locator('[data-add-app]');
-  const address = add.getByLabel('Address from the other app');
+  // A refusal says what to fix, and keeps everything that was filled in.
+  const form = page.locator('[data-add-app]');
+  const address = form.getByLabel('Address from the other app');
   await address.fill('https://127.0.0.1/catch');
-  await add.getByRole('button', { name: 'Add address' }).click();
-  await expect(add.locator('[data-apps-said="failed"]')).toContainText(
-    'That address can’t be used.'
-  );
+  await form.getByText('Something is sold').click();
+  await form.getByRole('button', { name: 'Add address' }).click();
+  await expect(form.getByText('That address can’t be used.')).toBeVisible();
   await expect(address).toHaveValue('https://127.0.0.1/catch');
+  await expect(form.getByLabel('Something is sold')).toBeChecked();
 
-  await address.fill('https://hooks.example.com/catch/1');
-  await add.getByLabel('Something is sold').check();
-  await add.getByRole('button', { name: 'Add address' }).click();
-  await expect(app(page)).toHaveCount(1);
-  await expect(add.locator('[data-app-key]')).toContainText('whsec_');
-  await expect(app(page)).toContainText('Something is sold');
+  // The secret, the one time it's shown, with where it goes.
+  const secret = await add(page, 'https://maya.app.n8n.cloud/e2e-app-200');
+  expect(secret).toMatch(/^whsec_/);
+  await expect(once(page)).toContainText('x-levuche-secret');
+  await expect(once(page)).toContainText('Header Auth');
+  await expect(
+    once(page).getByRole('button', { name: 'Close without copying' })
+  ).toBeVisible();
   await expectNoA11yViolations(page);
   expect(await findLayoutProblems(page)).toEqual([]);
+  await once(page).getByRole('button', { name: 'Copy secret' }).click();
+  await expect(once(page).getByText('Copied')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    secret
+  );
+  await once(page).getByRole('button', { name: 'Done' }).click();
+  await expect(toast(page)).toContainText('maya.app.n8n.cloud is added');
 
-  // The key is shown that once.
-  await page.reload();
-  await expect(app(page)).toHaveCount(1);
+  // From now on only its end, to compare.
+  await expect(app(page)).toContainText('Something is sold');
+  await expect(app(page)).toContainText('Not tested yet');
+  await expect(app(page).locator('[data-app-secret]')).toContainText(
+    `••••••••${secret.slice(-4)}`
+  );
   await expect(page.getByText('whsec_')).toHaveCount(0);
+  await page.reload();
+  expect(await page.content()).not.toContain(secret);
+
+  await app(page).getByRole('button', { name: 'Send a test to' }).click();
+  await expect(app(page)).toContainText(
+    'It works: maya.app.n8n.cloud took the test.'
+  );
+  await expect(app(page).locator('[data-chip]')).toHaveText('Working');
+  await expectNoA11yViolations(page);
+  expect(await findLayoutProblems(page)).toEqual([]);
+});
+
+test('each step that can’t be undone asks first and says what it did', async ({
+  page,
+  request,
+}) => {
+  const id = await teamPage(page, request, newCreator());
+  await page.goto(`${APP}/sites/${id}/other-apps`);
+  const secret = await add(page, 'https://hook.eu1.make.com/e2e-app-401');
+  await expect(once(page)).toContainText('x-make-apikey');
+  await once(page)
+    .getByRole('button', { name: 'Close without copying' })
+    .click();
+  await expect(
+    toast(page).filter({ hasText: 'You didn’t copy the secret' })
+  ).toBeVisible();
+
+  // Refused: what to compare, and the way out.
+  await app(page).getByRole('button', { name: 'Send a test to' }).click();
+  await expect(app(page).locator('[data-apps-said="failed"]')).toContainText(
+    `hook.eu1.make.com refused it (401). Check that the secret there ends in ${secret.slice(-4)}.`
+  );
+  await expect(app(page).locator('[data-chip]')).toHaveText('Last one failed');
+
+  // A new secret: asked, shown once, and the end on the card changes.
+  await app(page)
+    .getByRole('button', { name: 'Make a new secret for' })
+    .click();
+  const ask = page.getByRole('dialog', { name: 'Make a new secret?' });
+  await expect(ask).toContainText(secret.slice(-4));
+  await expectNoA11yViolations(page);
+  await ask.getByRole('button', { name: 'Keep this one' }).click();
+  await expect(ask).toBeHidden();
+  await app(page)
+    .getByRole('button', { name: 'Make a new secret for' })
+    .click();
+  await ask.getByText('A signature on each event').click();
+  await ask.getByRole('button', { name: 'Make a new secret' }).click();
+  await expect(once(page)).toContainText('webhook-signature');
+  const next = (await once(page).getByLabel('Secret').innerText()).trim();
+  expect(next).not.toBe(secret);
+  await page.keyboard.press('Escape');
+  await expect(once(page)).toHaveCount(0);
+  await expect(app(page).locator('[data-app-secret]')).toContainText(
+    next.slice(-4)
+  );
+  await expect(app(page)).toContainText('never sent');
 
   await app(page).locator('summary').click();
-  await app(page).getByLabel('Something is sold').uncheck();
+  await app(page).getByText('Someone answers a form').last().click();
   await app(page).getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(app(page).getByText('Saved.')).toBeVisible();
-  await app(page)
-    .getByRole('button', { name: 'Stop sending to hooks.example.com' })
-    .click();
+  await expect(app(page)).toContainText('Choose at least one event');
+  await app(page).getByLabel('Something is sold').check({ force: true });
+  await app(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(toast(page).filter({ hasText: 'Saved' })).toBeVisible();
+
+  await app(page).getByRole('button', { name: 'Remove hook' }).click();
+  const gone = page.getByRole('dialog', {
+    name: 'Stop sending and remove it?',
+  });
+  await expect(gone).toBeVisible();
+  await gone.getByRole('button', { name: 'Stop and remove' }).click();
   await expect(app(page)).toHaveCount(0);
+  await expect(
+    toast(page).filter({ hasText: 'Address removed' })
+  ).toBeVisible();
 });
 
 test('an editor is told who can, and sees no address', async ({
