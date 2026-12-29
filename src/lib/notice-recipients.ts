@@ -37,7 +37,13 @@ const addressOf = (value: unknown) =>
 
 /** The person a workspace row names, as an object or a bare id. */
 type Person =
-  | { _id?: unknown; email?: unknown; role?: unknown; deleted?: unknown }
+  | {
+      _id?: unknown;
+      name?: unknown;
+      email?: unknown;
+      role?: unknown;
+      deleted?: unknown;
+    }
   | string;
 
 /**
@@ -52,6 +58,36 @@ export async function noticeRecipients(
   fetchFn: typeof fetch = fetch,
   label = 'notice-recipients'
 ): Promise<string[]> {
+  const people = await teamMembers(config, workspaceId, fetchFn, label);
+  return [
+    ...new Set(
+      (people ?? [])
+        .filter((one) => one.isOwner || one.role === ROLE.admin)
+        .flatMap((one) => one.email ?? [])
+    ),
+  ].slice(0, MAX_RECIPIENTS);
+}
+
+/** Someone on a page's team, as Buildbase lists them. */
+export interface TeamMember {
+  id: string;
+  name: string | null;
+  /** An address that may be written to, or null. */
+  email: string | null;
+  role: string | null;
+  isOwner: boolean;
+}
+
+/**
+ * Everyone on the page's team, the owner first, then in Buildbase's order,
+ * without repeats and without anyone removed. Null when it can't be read.
+ */
+export async function teamMembers(
+  config: RecipientsConfig,
+  workspaceId: string,
+  fetchFn: typeof fetch = fetch,
+  label = 'team-members'
+): Promise<TeamMember[] | null> {
   let body: { createdBy?: Person | null; users?: Person[] };
   try {
     const response = await fetchFn(
@@ -63,12 +99,12 @@ export async function noticeRecipients(
     );
     if (!response.ok) {
       console.error(label, 'lookup', response.status);
-      return [];
+      return null;
     }
     body = (await response.json()) as typeof body;
   } catch {
     console.error(label, 'lookup', 'network');
-    return [];
+    return null;
   }
   const users = (Array.isArray(body?.users) ? body.users : []).filter(
     (one): one is Exclude<Person, string> =>
@@ -76,18 +112,21 @@ export async function noticeRecipients(
   );
   const owner = body?.createdBy;
   const ownerId = typeof owner === 'string' ? owner : owner?._id;
+  // Their own row in the list fills what the owner's lacks.
+  const row = ownerId ? users.find((one) => one._id === ownerId) : undefined;
   const ownerRow =
     typeof owner === 'object' && owner
-      ? owner
-      : users.find((one) => one._id === ownerId);
-  const found = new Set<string>();
-  const fromOwner =
-    typeof ownerRow === 'object' && ownerRow ? addressOf(ownerRow.email) : null;
-  if (fromOwner) found.add(fromOwner);
-  for (const one of users)
-    if (one.role === ROLE.admin) {
-      const address = addressOf(one.email);
-      if (address) found.add(address);
-    }
-  return [...found].slice(0, MAX_RECIPIENTS);
+      ? { ...row, ...owner, email: addressOf(owner.email) ?? row?.email }
+      : row;
+  const member = (one: Exclude<Person, string>, isOwner: boolean) => ({
+    id: typeof one._id === 'string' ? one._id : '',
+    name: typeof one.name === 'string' && one.name.trim() ? one.name : null,
+    email: addressOf(one.email),
+    role: typeof one.role === 'string' ? one.role : null,
+    isOwner,
+  });
+  return [
+    ...(ownerRow ? [member(ownerRow, true)] : []),
+    ...users.filter((one) => one !== row).map((one) => member(one, false)),
+  ];
 }

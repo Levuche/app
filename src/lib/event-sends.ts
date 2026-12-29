@@ -33,6 +33,8 @@ export const EVENTS = {
   'page.published': 'The page is published',
   'page.offline': 'The page goes offline',
   'page.online': 'The page is back online',
+  'report.weekly': 'Your page’s week, on Mondays',
+  'report.monthly': 'Your page’s month, on the 1st',
 } as const;
 export type EventName = keyof typeof EVENTS;
 /** The one Send a test sends; never one to pick. */
@@ -449,6 +451,7 @@ async function bodyOf(
     link = `${app}/answers`;
   } else if (due.event.startsWith('order.')) link = `${app}/selling/orders`;
   else if (due.event.startsWith('payout.')) link = `${app}/selling/payouts`;
+  else if (due.event.startsWith('report.')) link = `${app}/stats`;
   else if (due.event === TEST_EVENT)
     data = { message: 'This is a test from Levuche. It works.' };
   return JSON.stringify({
