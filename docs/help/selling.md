@@ -343,9 +343,9 @@ month or year, a move to another tier included, and their membership then
 ends by itself. In a free trial nothing was paid, so
 there's nothing to refund.
 
-To give back an older month, or only the price of a move, choose **Refund**
+To give back an earlier month, or only the price of a move, choose **Refund**
 beside that payment in the order. It says whether their membership ends with
-it: an older month or a move doesn't end it, and the payment they joined with
+it: an earlier month or a move doesn't end it, and the payment they joined with
 does.
 
 Members get an email when a free trial starts and before it's charged, when

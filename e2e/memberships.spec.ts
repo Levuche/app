@@ -383,6 +383,31 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   await expectNoA11yViolations(page);
 });
 
+/**
+ * The stand-in lists no item types, so only this page offers memberships,
+ * and opens their form.
+ */
+async function offerMemberships(page: Page) {
+  const type = { key: 'membership', name: 'Membership' };
+  await page.route('**/api/v1/public/item-types', (route) =>
+    route.fulfill({
+      json: {
+        itemTypes: [
+          {
+            ...CALL_ITEM_TYPE,
+            ...type,
+            definition: { ...CALL_ITEM_TYPE.definition, ...type },
+          },
+        ],
+      },
+      headers: {
+        'access-control-allow-origin': APP,
+        'access-control-allow-credentials': 'true',
+      },
+    })
+  );
+}
+
 /** Someone joins at the first tier; their order's id. */
 async function joinAsFan(
   page: Page,
@@ -462,6 +487,7 @@ test('a creator gives one month back, then ends a membership with its members (#
   );
 
   // Off sale: asked first, since someone pays for it.
+  await offerMemberships(page);
   await page.goto(`${store}/products`);
   await page
     .getByRole('button', { name: /Test club/ })
@@ -511,6 +537,9 @@ test('the team takes a page down and ends its memberships at once (#386)', async
   await page.goto(`${APP}/staff?q=${sold.handle}`);
   const reported = page.locator(`[data-reported="${sold.handle}"]`);
   await reported.getByRole('button', { name: `Pause ${sold.handle}` }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'The site is paused. Its creator sees why.'
+  );
   // Paused without it, its members still pay: the team can end them after.
   await page.goto(`${APP}/staff?q=${sold.handle}`);
   const paused = page.locator(`[data-paused="${sold.handle}"]`);
@@ -558,25 +587,7 @@ test('a creator makes a membership, adds it to the page and picks who sees a sec
   test.setTimeout(120_000);
   page.setDefaultTimeout(20_000);
   const { id } = await selling(page, request, 'A new club');
-  // The stand-in lists no item types, so only this page offers memberships.
-  const type = { key: 'membership', name: 'Membership' };
-  await page.route('**/api/v1/public/item-types', (route) =>
-    route.fulfill({
-      json: {
-        itemTypes: [
-          {
-            ...CALL_ITEM_TYPE,
-            ...type,
-            definition: { ...CALL_ITEM_TYPE.definition, ...type },
-          },
-        ],
-      },
-      headers: {
-        'access-control-allow-origin': APP,
-        'access-control-allow-credentials': 'true',
-      },
-    })
-  );
+  await offerMemberships(page);
   await page.goto(`${APP}/sites/${id}/selling/products`);
   await page.locator('[data-products-new-membership]').click();
   const form = page.locator('[data-membership-form]');
