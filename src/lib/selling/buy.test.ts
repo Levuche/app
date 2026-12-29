@@ -115,7 +115,11 @@ test("Buildbase's refusals become the buyer's state", () => {
   ])
     assert.equal(checkoutRefusal(409, code), 'not-taking-orders', code);
   assert.equal(checkoutRefusal(429, 'GUEST_CHECKOUT_LIMITED'), 'busy');
-  assert.equal(checkoutRefusal(429, 'TOO_MANY_OPEN_CHECKOUTS'), 'busy');
+  for (const status of [409, 429])
+    assert.equal(
+      checkoutRefusal(status, 'TOO_MANY_OPEN_CHECKOUTS'),
+      'payments-open'
+    );
   assert.equal(checkoutRefusal(429, null), 'busy');
   const refused = (problems: { code?: string; path?: string }[]) =>
     checkoutRefusal(422, 'CHECKOUT_REFUSED', problems);
