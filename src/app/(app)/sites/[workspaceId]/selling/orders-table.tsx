@@ -602,7 +602,9 @@ function OrderDetail({
                     : WORDS.sheet.member.reading}
                 </p>
               ) : detail.payments.length ? (
-                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                <ul
+                  className={`m-0 flex list-none flex-col p-0 ${single.length ? 'divide-lv-line divide-y [&>li]:py-3' : 'gap-1'}`}
+                >
                   {detail.payments.toReversed().map((one) => {
                     const back = single.find(({ id }) => id === one.id);
                     const sum = back ? money(back.left, cur) : '';
