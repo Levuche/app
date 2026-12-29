@@ -2035,6 +2035,16 @@ test('add_section reads a section that shows another site’s details, so it can
   );
   assert.deepEqual(gone.section.still_needs, ['The posts from your blog']);
   assert.match(gone.not_read ?? '', /Call update_section with its link/);
+  // Publish's list says what an agent can do, not which button to press.
+  const { publishSite } = await import('./publish-tool.ts');
+  const { needs_fixing } = await call<{
+    needs_fixing: { section_id: string | null; problems: string[] }[];
+  }>(publishSite, { site_id: MINE });
+  const waiting = needs_fixing.find(
+    (one) => one.section_id === added.section.section_id
+  );
+  assert.match(waiting?.problems.join() ?? '', /Call update_section/);
+  assert.doesNotMatch(waiting?.problems.join() ?? '', /Choose Get/);
   web.answers['https://gone.example.com/feed.xml'] = blogFeed([
     { title: 'Back again', day: '2026-12-02' },
   ]);

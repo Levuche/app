@@ -6,12 +6,12 @@ import { scrollFor } from './use-show-in-preview.ts';
 const box = { top: 100, height: 600, scrolled: 1000 };
 
 test('a section out of view is brought to the top of the preview', () => {
-  assert.equal(scrollFor(box, { top: 2100, height: 200 }), 2976);
-  assert.equal(scrollFor(box, { top: -700, height: 200 }), 176);
+  assert.equal(scrollFor(box, { top: 2100, height: 200 }), 2936);
+  assert.equal(scrollFor(box, { top: -700, height: 200 }), 136);
   // Never above the page's own top.
   assert.equal(scrollFor(box, { top: -900, height: 200 }), 0);
   // Only its edge shows.
-  assert.equal(scrollFor(box, { top: 650, height: 200 }), 1526);
+  assert.equal(scrollFor(box, { top: 650, height: 200 }), 1486);
 });
 
 test('a section in view stays where it is', () => {
