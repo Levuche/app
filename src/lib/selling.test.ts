@@ -83,6 +83,8 @@ test('the seller in each state, as the checks read it', async () => {
           id: seller?.id,
           canSell: SELLING_STATES.includes(state),
           payoutsPaused: state === 'payouts_paused',
+          ...(state === 'paused' ? { stopped: 'team' } : {}),
+          ...(state === 'restricted' ? { stopped: 'account' } : {}),
         },
         state
       );

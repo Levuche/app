@@ -84,7 +84,16 @@ export interface SellerState {
   payoutsPaused: boolean;
   /** Buildbase's id of the seller, for `keepSellerRef`. */
   id?: string;
+  /**
+   * It sold before and can't now: the Levuche team paused it ('team'), or
+   * its account needs something or closed ('account'). Absent while it
+   * sells, and before it ever could.
+   */
+  stopped?: SellerStopped;
 }
+
+/** Why a seller who was set up can't sell now. */
+export type SellerStopped = 'team' | 'account';
 
 /** Where the context's outside facts come from: Buildbase, and two seams. */
 export interface SellingSources {
@@ -154,8 +163,16 @@ export function readSeller(body: unknown): SellerState | null {
       ? abilities.canSell
       : seller.status === 'active';
   const id = seller._id ?? seller.id;
+  const stopped: SellerStopped | null = canSell
+    ? null
+    : seller.status === 'paused' || isRecord(seller.pausedByOrg)
+      ? 'team'
+      : typeof seller.firstActiveAt === 'string' && seller.firstActiveAt
+        ? 'account'
+        : null;
   return {
     canSell,
+    ...(stopped ? { stopped } : {}),
     ...(typeof id === 'string' && id ? { id } : {}),
     // Only a warning while it can sell: before, seller-not-ready says it.
     payoutsPaused:

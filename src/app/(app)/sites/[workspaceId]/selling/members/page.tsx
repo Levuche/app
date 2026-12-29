@@ -44,7 +44,7 @@ export default async function SellingMembers({ params, searchParams }: Props) {
   );
   if (pending && start && !sold.tiers.length)
     return (
-      <SellingFrame tab="members">
+      <SellingFrame tab="members" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="members" start={start} />
       </SellingFrame>
     );
@@ -77,7 +77,7 @@ export default async function SellingMembers({ params, searchParams }: Props) {
     })),
   ];
   return (
-    <SellingFrame tab="members">
+    <SellingFrame tab="members" workspaceId={workspaceId} start={start}>
       <MembersTable
         workspaceId={workspaceId}
         canEnd={access.allows('sell')}

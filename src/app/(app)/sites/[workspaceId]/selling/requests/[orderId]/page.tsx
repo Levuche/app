@@ -39,7 +39,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function SellingRequest({ params }: Props) {
   const { workspaceId, orderId } = await params;
-  const { access } = await sellingScreen(workspaceId, { needsSale: false });
+  const { access, start } = await sellingScreen(workspaceId, {
+    needsSale: false,
+  });
   const store = serviceOrderStore(sellingDb(await databases()));
   const order = await store.read(access.site.id, orderId);
   const read = order
@@ -65,7 +67,7 @@ export default async function SellingRequest({ params }: Props) {
   );
   if (!order || !row || !('sale' in read))
     return (
-      <SellingFrame tab="requests">
+      <SellingFrame tab="requests" workspaceId={workspaceId} start={start}>
         {back}
         <p role="alert" className="m-0" data-request-missing>
           {'refused' in read && read.refused === 'unavailable'
@@ -141,7 +143,7 @@ export default async function SellingRequest({ params }: Props) {
   const head = 'text-app-body m-0 font-semibold';
 
   return (
-    <SellingFrame tab="requests">
+    <SellingFrame tab="requests" workspaceId={workspaceId} start={start}>
       {back}
       <div
         data-request-detail={orderId}

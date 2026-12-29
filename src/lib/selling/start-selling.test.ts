@@ -20,6 +20,7 @@ const { AgentRefused } = await import('./records.ts');
 const { agreeOnStartSelling } = await import('./start-agree.ts');
 const { buildbaseStartSelling, startSellingSteps, startStepWords } =
   await import('./start-selling.ts');
+const { readSeller } = await import('../selling.ts');
 
 const NOTHING: StartFacts = {
   paid: false,
@@ -89,6 +90,45 @@ test('the steps come in order, buying the page first', () => {
     'firstProduct'
   );
   assert.equal(startSellingSteps(ALL).current, null);
+});
+
+test('a seller who sold before and is stopped says why', () => {
+  const read = (seller: Record<string, unknown>) => readSeller({ seller });
+  const off = { canSell: false };
+  // Paused by the team, however Buildbase says it.
+  assert.equal(read({ status: 'paused', abilities: off })?.stopped, 'team');
+  assert.equal(
+    read({
+      status: 'restricted',
+      abilities: off,
+      pausedByOrg: { at: '2026-01-03T00:00:00.000Z' },
+    })?.stopped,
+    'team'
+  );
+  // Its account needs something, or closed, after it had sold.
+  const sold = { firstActiveAt: '2026-01-02T00:00:00.000Z' };
+  for (const status of ['restricted', 'closed'])
+    assert.equal(read({ status, abilities: off, ...sold })?.stopped, 'account');
+  // Never set up yet, or selling now: nothing stopped it.
+  assert.equal(
+    read({ status: 'onboarding', abilities: off, firstActiveAt: null })
+      ?.stopped,
+    undefined
+  );
+  assert.equal(
+    read({ status: 'active', abilities: { canSell: true }, ...sold })?.stopped,
+    undefined
+  );
+});
+
+test("the team's pause isn't a step for the creator", () => {
+  const paused = { ...ALL, canSell: false, stopped: 'team' as const };
+  assert.equal(startSellingSteps(paused).current, null);
+  // An account that needs something is: payments is where it's fixed.
+  assert.equal(
+    startSellingSteps({ ...paused, stopped: 'account' }).current,
+    'payments'
+  );
 });
 
 test('who sells comes before payments while Buildbase asks for it (#1554)', () => {

@@ -721,6 +721,12 @@ export function createSelling({
         descriptions: [],
       },
       disabledReason: null,
+      // Null until it could first sell, and kept from then on.
+      firstActiveAt: state === 'onboarding' ? null : '2026-01-02T00:00:00.000Z',
+      pausedByOrg:
+        state === 'paused'
+          ? { at: '2026-01-03T00:00:00.000Z', reason: 'Made up.' }
+          : null,
       createdAt: '2026-01-01T00:00:00.000Z',
       canSell: SELLING_STATES.includes(state),
       abilities: {

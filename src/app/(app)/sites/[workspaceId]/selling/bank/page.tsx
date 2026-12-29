@@ -23,12 +23,12 @@ export default async function SellingBank({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="bank">
+      <SellingFrame tab="bank" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="bank" start={start} />
       </SellingFrame>
     );
   return (
-    <SellingFrame tab="bank">
+    <SellingFrame tab="bank" workspaceId={workspaceId} start={start}>
       {access.allows('connectPayouts') ? (
         <SellerStripeScreen workspaceId={workspaceId} screen="bank" />
       ) : (

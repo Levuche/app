@@ -35,7 +35,7 @@ export default async function SellingBookings({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="bookings">
+      <SellingFrame tab="bookings" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="bookings" start={start} />
       </SellingFrame>
     );
@@ -47,7 +47,7 @@ export default async function SellingBookings({ params }: Props) {
     : null;
   const address = feed ? feedAddress(appUrl, feed.code) : null;
   return (
-    <SellingFrame tab="bookings">
+    <SellingFrame tab="bookings" workspaceId={workspaceId} start={start}>
       <SellerCalls workspaceId={workspaceId} canManage={canManage} />
       {canManage ? <CallSetupCards workspaceId={workspaceId} /> : null}
       {canManage ? (

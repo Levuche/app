@@ -444,6 +444,53 @@ test('a page not bought yet starts with buying it', async ({
   await expect(page.locator('[data-selling-pending]')).toBeVisible();
 });
 
+test('a page that sold keeps its screens when it is stopped, and says why', async ({
+  page,
+  request,
+}) => {
+  const { id } = await pilotPage(page, request, { paid: true });
+  const seller = async (state: string) =>
+    expect(
+      (
+        await request.post(`${MOCK}/e2e/seller`, {
+          data: { workspaceId: id, state },
+        })
+      ).ok()
+    ).toBe(true);
+  const stopped = page.locator('[data-selling-stopped]');
+
+  await seller('paused');
+  for (const tab of ['', '/products', '/orders', '/payouts']) {
+    await page.goto(`${APP}/sites/${id}/selling${tab}`);
+    await expect(stopped).toContainText(
+      'The Levuche team paused selling on your page'
+    );
+    await expect(page.locator('[data-selling-pending]')).toHaveCount(0);
+  }
+  await expectNoA11yViolations(page, '[data-selling-area]');
+  // Nothing of Stripe's is asked again: the pause isn't the creator's step.
+  await page.goto(`${APP}/sites/${id}/selling/setup`);
+  await expect(stopped).toHaveAttribute('data-selling-stopped', 'team');
+  await expect(step(page, 'payments')).toHaveAttribute(
+    'data-step-state',
+    'done'
+  );
+  await expect(page.locator('[data-ready]')).toHaveCount(0);
+
+  // An account Stripe needs something from: the way to it is one press.
+  await seller('restricted');
+  await page.goto(`${APP}/sites/${id}/selling/orders`);
+  await expect(stopped).toContainText('Your page can’t sell right now');
+  await stopped.getByRole('link', { name: 'See what’s needed' }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${id}/selling/setup$`));
+
+  // Back to selling: nothing to say.
+  await seller('ready');
+  await page.goto(`${APP}/sites/${id}/selling/orders`);
+  await expect(page.locator('[data-selling-screen="orders"]')).toBeVisible();
+  await expect(stopped).toHaveCount(0);
+});
+
 test('only the owner agrees: an admin is told to ask them', async ({
   page,
   request,

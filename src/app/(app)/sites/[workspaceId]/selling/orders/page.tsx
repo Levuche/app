@@ -68,7 +68,7 @@ export default async function SellingOrders({ params, searchParams }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="orders">
+      <SellingFrame tab="orders" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="orders" start={start} />
       </SellingFrame>
     );
@@ -92,7 +92,7 @@ export default async function SellingOrders({ params, searchParams }: Props) {
 
   if (!read)
     return (
-      <SellingFrame tab="orders">
+      <SellingFrame tab="orders" workspaceId={workspaceId} start={start}>
         <div className="border-lv-line rounded-app-lg border">
           <table className="w-full">
             <tbody>
@@ -227,7 +227,7 @@ export default async function SellingOrders({ params, searchParams }: Props) {
     );
 
   return (
-    <SellingFrame tab="orders">
+    <SellingFrame tab="orders" workspaceId={workspaceId} start={start}>
       <OrdersTable
         workspaceId={workspaceId}
         canRefund={access.allows('sell')}

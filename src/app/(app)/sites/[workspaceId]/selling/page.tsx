@@ -51,7 +51,7 @@ export default async function SellingOverview({ params }: Props) {
   const { start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="overview">
+      <SellingFrame tab="overview" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="overview" start={start} />
       </SellingFrame>
     );
@@ -71,7 +71,7 @@ export default async function SellingOverview({ params }: Props) {
   }
   const orders = sellingPaths(workspaceId).sellingOrders;
   return (
-    <SellingFrame tab="overview">
+    <SellingFrame tab="overview" workspaceId={workspaceId} start={start}>
       {!start ? <CantCheck /> : null}
       {left.length ? (
         <section
