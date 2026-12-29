@@ -17,6 +17,7 @@
  */
 import {
   latestPeriod,
+  paymentRefunds,
   readSaleDetail,
   refundSteps,
   type SaleDetail,
@@ -106,4 +107,48 @@ export async function refundWhatIsLeft<T>({
   }
   const left = last === null ? null : readSaleDetail(last)?.refundable;
   return { last, raced: null, done: last !== null && !left };
+}
+
+/**
+ * Refunds what is left of one payment of a membership (#386), as the sheet
+ * showed it. The order is read again first: when anything was refunded
+ * meanwhile, or that payment would now do something else to the membership,
+ * nothing is sent.
+ */
+export async function refundOnePayment<T>({
+  shown,
+  paymentId,
+  reason,
+  refund,
+  read,
+}: {
+  shown: SaleDetail;
+  paymentId: string;
+  reason?: string;
+  refund: (ask: RefundAsk) => Promise<T | null>;
+  read: () => Promise<T | null>;
+}): Promise<RefundRun<T>> {
+  const of = (sale: SaleDetail) =>
+    paymentRefunds(sale).find(({ id }) => id === paymentId);
+  const raw = await read();
+  const now = raw === null ? null : readSaleDetail(raw);
+  if (!now) return { last: null, raced: null, done: false };
+  const raced = raceOf(now, shown.refunded);
+  if (raced) return { last: raw, raced, done: false };
+  const [saw, is] = [of(shown), of(now)];
+  if (!saw || saw.left !== is?.left || saw.ends !== is.ends)
+    return { last: raw, raced: null, done: false };
+  const answer = await refund({
+    paymentId,
+    ...(reason ? { reason } : {}),
+    seenRefunded: now.refunded,
+  });
+  if (answer !== null) return { last: answer, raced: null, done: true };
+  const again = await read();
+  const after = again === null ? null : readSaleDetail(again);
+  return {
+    last: after ? again : raw,
+    raced: raceOf(after, now.refunded),
+    done: false,
+  };
 }

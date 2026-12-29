@@ -18,6 +18,7 @@ import {
   TableRow,
   TableSearch,
 } from '@/components/data-table';
+import { Checkbox } from '@/components/app-ui/choice';
 import { PressOnce } from '@/components/press-once';
 import {
   matchesSearch,
@@ -36,6 +37,7 @@ import {
   REPORT_REASONS,
   type ReportReason,
 } from '@/lib/moderation';
+import { pagesWithMembers, takenDownAt } from '@/lib/selling/member-stops';
 import {
   readKillSwitch,
   sellingBuilt,
@@ -49,6 +51,7 @@ import {
   allowSelling,
   close,
   closeCancelled,
+  endMemberships,
   pause,
   setSelling,
   testAlert,
@@ -158,6 +161,12 @@ export default async function StaffPage({ searchParams }: Props) {
     at('ppage'),
     10
   );
+  // The pages shown that ever sold a membership, and those the team ended.
+  const withMembers = await pagesWithMembers(
+    db,
+    [...reports.rows, ...pausedShown.rows].map((site) => site.siteId)
+  );
+  const endedAt = await takenDownAt({ DB: db }, [...withMembers]);
   const cancelledShown = pageOf(
     find(cancelled, (one) => one.handle),
     at('cpage'),
@@ -312,6 +321,14 @@ export default async function StaffPage({ searchParams }: Props) {
                     className={field}
                   />
                 </div>
+                {withMembers.has(site.siteId) ? (
+                  <Checkbox
+                    name="endMembers"
+                    value="yes"
+                    label={SELLING.members.withPause}
+                    hint={SELLING.members.about}
+                  />
+                ) : null}
                 <PressOnce
                   busy="Pausing…"
                   className={buttonClasses(
@@ -412,6 +429,43 @@ export default async function StaffPage({ searchParams }: Props) {
                   Unpause {site.handle}
                 </PressOnce>
               </form>
+              {!withMembers.has(site.siteId) ? null : endedAt.has(
+                  site.siteId
+                ) ? (
+                <p className="m-0" data-members-ended>
+                  <span className="font-semibold">
+                    {SELLING.members.title}:
+                  </span>{' '}
+                  {SELLING.members.ended(
+                    when(endedAt.get(site.siteId) ?? null)
+                  )}
+                </p>
+              ) : (
+                <form
+                  action={endMemberships}
+                  className="flex flex-col gap-3"
+                  data-end-members
+                >
+                  <input type="hidden" name="siteId" value={site.siteId} />
+                  <h4 className="text-app-body m-0 font-semibold">
+                    {SELLING.members.title}
+                  </h4>
+                  <p className="m-0">{SELLING.members.left}</p>
+                  <p className="text-lv-text-2 m-0">{SELLING.members.about}</p>
+                  <Checkbox
+                    name="sure"
+                    value="yes"
+                    required
+                    label={SELLING.members.sure}
+                  />
+                  <PressOnce
+                    busy={SELLING.members.ending}
+                    className={buttonClasses('danger-fill', 'self-start')}
+                  >
+                    {SELLING.members.end}
+                  </PressOnce>
+                </form>
+              )}
             </article>
           ))
         )}

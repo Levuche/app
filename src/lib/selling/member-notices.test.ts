@@ -13,6 +13,7 @@ import { groupedD1 } from '../../test/selling-groups.ts';
 import { siteStore } from '../db.ts';
 import type { SellingEnv } from './db.ts';
 import {
+  endTogether,
   isMemberEvent,
   MEMBER_EVENTS,
   memberEmail,
@@ -22,6 +23,13 @@ import {
   runMemberNight,
   takeMemberEvent,
 } from './member-notices.ts';
+import {
+  dropStop,
+  goingOn,
+  itemStop,
+  pagesWithMembers,
+  takenDownAt,
+} from './member-stops.ts';
 import type { MailSettings } from './service-mails.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-members-'));
@@ -107,7 +115,9 @@ const settings: MailSettings = {
     }
     if (what === 'subscriptions' && !id) {
       const docs = [...subs.values()].filter(
-        (one) => one.status === url.searchParams.get('status')
+        (one) =>
+          one.status === url.searchParams.get('status') &&
+          one.itemId === (url.searchParams.get('itemId') ?? one.itemId)
       );
       return json(200, { docs });
     }
@@ -667,4 +677,134 @@ test('someone being refunded isn’t told they keep it until the end of the mont
     mails.map(({ subject }) => subject),
     ['Your membership with Ana Draws won’t renew']
   );
+});
+
+test('a membership taken off sale ends for its members, each with their period', async () => {
+  const item = hex(501);
+  const mine = (n: number, more: Record<string, unknown> = {}) =>
+    subs.set(hex(n), sub(n, { itemId: item, createdAt: on(-3), ...more }));
+  mine(1);
+  mine(2, { status: 'trialing', trialEnd: on(3) });
+  mine(3, { status: 'past_due' });
+  mine(4, { cancelAtPeriodEnd: true, endsAt: on(25) });
+  mine(5, { status: 'ended' });
+  // Another membership, and another creator's with the same item's id.
+  subs.set(
+    hex(6),
+    sub(6, {
+      itemId: hex(502),
+      createdAt: on(-3),
+      buyer: { email: 'x@y.example' },
+    })
+  );
+  const other = {
+    id: 'seller2',
+    subject: { type: 'workspace', id: 'ws-other' },
+    displayName: 'Someone Else',
+  };
+  mine(7, { seller: other });
+  assert.equal(goingOn([...subs.values()], item), 4);
+  const press = () =>
+    endTogether(
+      env,
+      settings,
+      { workspaceId: 'ws-members', itemId: item, by: 'user1' },
+      NOW
+    );
+  assert.deepEqual(await press(), { ended: 3, left: false });
+  const byId = () => ends.toSorted((a, b) => a.id.localeCompare(b.id));
+  assert.deepEqual(byId(), [
+    { id: hex(1), mode: 'at_period_end' },
+    { id: hex(2), mode: 'at_period_end' },
+    // Nothing is paid for while the card is refused.
+    { id: hex(3), mode: 'now' },
+  ]);
+
+  // Someone who had the payment page open pays a little later: the daily
+  // job ends theirs, and nobody else's.
+  for (const n of [1, 2, 3, 4]) subs.delete(hex(n));
+  ends = [];
+  mine(8, { createdAt: on(0) });
+  const night = (days: number) =>
+    runMemberNight(env, settings, new Date(NOW.getTime() + days * DAY));
+  assert.equal((await night(1)).ended, 1);
+  assert.deepEqual(ends, [{ id: hex(8), mode: 'at_period_end' }]);
+  // Kept for as long as it's off sale.
+  ends = [];
+  assert.equal((await night(120)).ended, 1);
+  // On sale again: who joins then is left alone, and so is who's left once
+  // the creator put it back.
+  ends = [];
+  subs.delete(hex(8));
+  mine(9, { createdAt: on(2), buyer: { email: 'n@w.example' } });
+  await night(121);
+  assert.deepEqual(ends, []);
+  mine(8, { createdAt: on(0) });
+  await dropStop(env, 'item-gone', itemStop('ws-members', item));
+  await night(122);
+  assert.deepEqual(ends, []);
+});
+
+test('what a press can’t end, the daily job does', async () => {
+  const item = hex(501);
+  subs.set(hex(1), sub(1, { itemId: item, createdAt: on(-3) }));
+  const what = { workspaceId: 'ws-members', itemId: item, by: 'user1' };
+  endStatus = 503;
+  assert.deepEqual(await endTogether(env, settings, what, NOW), {
+    ended: 0,
+    left: true,
+  });
+  // No key here: said to be left, never to be done.
+  assert.deepEqual(
+    await endTogether(env, { ...settings, config: null }, what, NOW),
+    { ended: 0, left: true }
+  );
+  endStatus = 200;
+  assert.equal((await runMemberNight(env, settings, NOW)).ended, 1);
+  assert.deepEqual(ends, [{ id: hex(1), mode: 'at_period_end' }]);
+});
+
+test('a page taken down for abuse: its memberships end at once', async () => {
+  const set = (status: string) =>
+    env.DB.prepare('UPDATE sites SET status = ?2 WHERE id = ?1')
+      .bind(siteId, status)
+      .run();
+  const item = hex(501);
+  await env.DB.prepare(
+    `INSERT INTO sale_confirmations (id, site_id, block_id, item_id,
+       variant_id, price_id, amount, currency, type_key, fee_rule_hash,
+       terms_version, user_id, membership)
+     VALUES ('press1', ?1, 'b1', ?2, 'v1', 'p1', 800, 'usd', 'membership',
+       ?3, '1.4', 'user1', '{}')`
+  )
+    .bind(siteId, item, 'a'.repeat(64))
+    .run();
+  const pages = await pagesWithMembers(env.DB, [siteId, 'no-such-page']);
+  assert.deepEqual([...pages], [siteId]);
+  subs.set(hex(1), sub(1, { itemId: item }));
+  subs.set(
+    hex(2),
+    sub(2, { itemId: item, cancelAtPeriodEnd: true, endsAt: on(25) })
+  );
+  await set('paused');
+  const what = { workspaceId: 'ws-members', siteId, by: 'staff1' };
+  assert.deepEqual(await endTogether(env, settings, what, NOW), {
+    ended: 2,
+    left: false,
+  });
+  assert.ok(ends.every(({ mode }) => mode === 'now'));
+  const said = await takenDownAt(env, [siteId]);
+  assert.equal(said.get(siteId), NOW.toISOString());
+  // Who pays on a page still open is ended the next night.
+  ends = [];
+  subs.clear();
+  subs.set(hex(3), sub(3, { itemId: item }));
+  await runMemberNight(env, settings, new Date(NOW.getTime() + DAY));
+  assert.deepEqual(ends, [{ id: hex(3), mode: 'now' }]);
+  // Unpaused: it's over, and the row goes.
+  await set('live');
+  ends = [];
+  await runMemberNight(env, settings, new Date(NOW.getTime() + 2 * DAY));
+  assert.deepEqual(ends, []);
+  assert.equal((await takenDownAt(env, [siteId])).size, 0);
 });
