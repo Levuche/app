@@ -169,8 +169,10 @@ test('an event goes to each address that asked for it, signed', async () => {
 test('the same event twice is sent once', async () => {
   await add();
   const { got, fetchFn } = app(200);
-  await sendEvent(db, at(fetchFn, new Date()), site, 'order.paid', 'evt_1');
-  await sendEvent(db, at(fetchFn, new Date()), site, 'order.paid', 'evt_1');
+  // A clock behind the real one: the send is due by the clock it's sent by.
+  const past = at(fetchFn, new Date('2026-12-01T09:00:00.000Z'));
+  await sendEvent(db, past, site, 'order.paid', 'evt_1');
+  await sendEvent(db, past, site, 'order.paid', 'evt_1');
   assert.equal(got.length, 1);
 });
 

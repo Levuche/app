@@ -612,6 +612,37 @@ test('with JavaScript off, a product in a list still sells as a plain form', asy
   }
 });
 
+test('a visitor with too many payments open is told so, and buys later', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const creator = newCreator();
+  await signInAs(page, creator);
+  const { id, handle } = await livePage(page, request, 'Shop with holds');
+  const { blockId } = await onSale(request, id);
+  const open = (on: boolean) =>
+    request.post(`${MOCK}/e2e/open-payments`, {
+      data: { workspaceId: id, on },
+    });
+  await open(true);
+  await page.context().clearCookies();
+  await page.goto(`${SITES}/${handle}/buy/${blockId}`);
+  await press(page);
+  await expect(page.locator('main')).toContainText(
+    'Too many payments are open. Finish the one you’ve started, or try again in 30 minutes.'
+  );
+  await expectNoA11yViolations(page);
+  // Once a payment is done or has run out, the form is as they left it.
+  await open(false);
+  await page.getByRole('link', { name: 'Try again' }).click();
+  await expect(page.getByLabel('Your email')).toHaveValue('buyer@example.com');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Pay 12.00 USD' })
+  ).toBeVisible();
+});
+
 test('one form pressed again and again makes one order (#190)', async ({
   page,
   request,

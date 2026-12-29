@@ -245,4 +245,34 @@ test('a membership gives back the payment the sheet showed, or none', async () =
   });
   assert.deepEqual(later.asked, []);
   assert.deepEqual([none.done, none.raced], [false, null]);
+  // So is a move to another tier: it adds money the press didn't name.
+  const move = { ...month(24, '2'), kind: 'change', amount: 300 };
+  const moved = buildbase([after], [member(jan, feb, move)]);
+  await refundWhatIsLeft({ shown: shown(member(jan, feb)), ...moved });
+  assert.deepEqual(moved.asked, []);
+  // Shown with the move, both go back: the month, which ends it, last.
+  const both = buildbase(
+    [
+      sale({
+        subscriptionId: id(9),
+        refunded: 300,
+        payments: [jan, feb, { ...move, refunded: 300 }],
+      }),
+      sale({
+        subscriptionId: id(9),
+        refunded: 1500,
+        payments: [jan, month(22, '2', 1200), { ...move, refunded: 300 }],
+      }),
+    ],
+    [member(jan, feb, move)]
+  );
+  const all = await refundWhatIsLeft({
+    shown: shown(member(jan, feb, move)),
+    ...both,
+  });
+  assert.deepEqual(both.asked, [
+    { paymentId: id(24), seenRefunded: 0 },
+    { paymentId: id(22), seenRefunded: 300 },
+  ]);
+  assert.equal(all.done, true);
 });

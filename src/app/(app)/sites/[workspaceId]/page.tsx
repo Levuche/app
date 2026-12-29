@@ -237,7 +237,8 @@ export default async function SitePage({ params, searchParams }: Props) {
       ? previewSales(
           await sellingRecords(db, workspaceId)
             .pinnedSales(site.id, site.liveVersion)
-            .catch(() => [])
+            .catch(() => []),
+          `/sites/${workspaceId}`
         )
       : undefined;
   const agentToConfirm = toConfirm(agentAsks);

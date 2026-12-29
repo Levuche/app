@@ -115,7 +115,11 @@ test("Buildbase's refusals become the buyer's state", () => {
   ])
     assert.equal(checkoutRefusal(409, code), 'not-taking-orders', code);
   assert.equal(checkoutRefusal(429, 'GUEST_CHECKOUT_LIMITED'), 'busy');
-  assert.equal(checkoutRefusal(429, 'TOO_MANY_OPEN_CHECKOUTS'), 'busy');
+  for (const status of [409, 429])
+    assert.equal(
+      checkoutRefusal(status, 'TOO_MANY_OPEN_CHECKOUTS'),
+      'payments-open'
+    );
   assert.equal(checkoutRefusal(429, null), 'busy');
   const refused = (problems: { code?: string; path?: string }[]) =>
     checkoutRefusal(422, 'CHECKOUT_REFUSED', problems);
@@ -418,32 +422,35 @@ test('a page preview draws each pinned sale at its confirmed price, linking nowh
     typeKey: 'download',
   };
   assert.deepEqual(
-    previewSales([
-      { ...card, blockId: 'a', amount: 900 },
-      {
-        ...card,
-        blockId: 'b',
-        typeKey: 'tip',
-        amount: 300,
-        priceMode: 'pwyw',
-        minimum: 300,
-        suggested: 500,
-        maximum: null,
-      },
-    ]),
+    previewSales(
+      [
+        { ...card, blockId: 'a', amount: 900 },
+        {
+          ...card,
+          blockId: 'b',
+          typeKey: 'tip',
+          amount: 300,
+          priceMode: 'pwyw',
+          minimum: 300,
+          suggested: 500,
+          maximum: null,
+        },
+      ],
+      '/view/w/draft'
+    ),
     {
-      a: { amount: 900, currency: 'usd', buyHref: '#' },
+      a: { amount: 900, currency: 'usd', buyHref: '/view/w/draft#preview' },
       b: {
         amount: 300,
         currency: 'usd',
-        buyHref: '#',
+        buyHref: '/view/w/draft#preview',
         priceMode: 'pwyw',
         minimum: 300,
         maximum: null,
       },
     }
   );
-  assert.deepEqual(previewSales([]), {});
+  assert.deepEqual(previewSales([], '/view/w/draft'), {});
 });
 
 test('a draft’s membership shows the tiers its last press confirmed (#346)', () => {

@@ -705,6 +705,38 @@ test('a press that meets a busy Buildbase keeps the form for Try again', async (
   }
 });
 
+test('too many unpaid checkouts says so, and keeps the form', async () => {
+  const { blockId } = await serviceSite('service-open');
+  const bb = standIn();
+  try {
+    const at = `https://service-open.levuche.page/buy/${blockId}`;
+    const working = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/checkout')
+        ? Response.json(
+            { code: 'TOO_MANY_OPEN_CHECKOUTS', message: 'made up' },
+            { status: 429 }
+          )
+        : working(input, init)) as typeof fetch;
+    const answer = await press(at, FORM);
+    globalThis.fetch = working;
+    assert.equal(answer.status, 429);
+    const view = await drawn(answer);
+    assert.equal(view.state, 'payments-open');
+    assert.equal(view.retry, `/buy/${blockId}?back=1`);
+    const again = await drawn(
+      await visit(`${at}?back=1`, { headers: { Cookie: cookiesOf(answer) } })
+    );
+    assert.equal(again.state, 'open');
+    assert.deepEqual(again.values, {
+      ...BUYER,
+      service: { variant: 'large', answers: { brief: FORM['q.brief'] } },
+    });
+  } finally {
+    bb.restore();
+  }
+});
+
 test('a page only visited keeps nothing in the browser', async () => {
   const { blockId } = await serviceSite('service-visit');
   const bb = standIn();
