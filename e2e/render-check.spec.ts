@@ -43,6 +43,17 @@ const drawing = (html: string, handle: string, name: string) =>
     // The sharing picture's name is read from its handle too.
     .replace(/\/share-[0-9a-f]{16}\.png/g, '/share-picture.png')
     .replace(/<style[^>]*>[\s\S]*?<\/style>/, '<style>/* site.css */</style>')
+    // A clock is drawn for the moment it's read (sites/src/page-clock.ts):
+    // its numbers and its date are left out, how it's drawn is held.
+    .replace(/data-clock-number="\w+" style="[^"]*"/g, (clock) =>
+      clock
+        .replace(/--tick-from:\d+;--tick-to:0;/, '--tick-from:N;--tick-to:0;')
+        .replace(/animation-duration:\d+s/, 'animation-duration:Ns')
+        .replace(/steps\(\d+/, 'steps(N')
+        .replace(/iteration-count:\d+/, 'iteration-count:N')
+    )
+    .replace(/(var\(--page-age, 0\) \* -1s - )[\d.]+s/g, '$1Ns')
+    .replace(/<span>\w{3}, \w{3} \d{1,2}<\/span>/g, '<span>Day, Mon 1</span>')
     .replaceAll('><', '>\n<')
     .concat('\n');
 

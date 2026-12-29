@@ -540,9 +540,10 @@ doesn't send: press send there and it says forms send only on your live
 page. Try them on your live page. Write a Privacy policy that says
 what you do with what visitors send ([Policies](policies.md)).
 
-**Local time** in **Profile** shows where you are. On your live page it
-names the place, and the time there shows once a visitor's browser runs
-the page's script.
+**Local time** in **Profile** shows the time where you are, and
+**Countdown** counts down to a day you pick. Both keep moving while your live
+page is open. A very old browser shows the place's name, or the day itself,
+in their place.
 
 ## Add a picture
 
