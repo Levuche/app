@@ -5,7 +5,9 @@
  *
  * Signed as the open Standard Webhooks way does it, so ready-made code can
  * check it: `webhook-id`, `webhook-timestamp` and `webhook-signature`
- * (`v1,` and the base64 HMAC-SHA256 of "id.timestamp.body").
+ * (`v1,` and the base64 HMAC-SHA256 of "id.timestamp.body"). An app that
+ * can't check a signature without code gets the address's secret along with
+ * each event instead, in a header (`checkBy`, event-checks.ts).
  *
  * A send is written down first (event_sends), tried at once, then again by
  * the sites Worker's five-minute timer for about a day (RETRY_AFTER). What's
@@ -17,6 +19,7 @@
  */
 import type { D1Database } from '@cloudflare/workers-types';
 import type { FormAnswer } from '@levuche/ui';
+import { type CheckBy, secretHeader } from './event-checks.ts';
 import { siteAddress } from './handle.ts';
 import { canFetchLink } from './link-details.ts';
 
@@ -68,11 +71,17 @@ const LEASE = 5 * MINUTE;
 const AT_ONCE = 8;
 const SECRET_START = 'whsec_';
 
-/** One address as the screen shows it: never with its secret. */
+/** One address as the screen shows it: never with its whole secret. */
 export interface EventAddress {
   id: string;
   url: string;
   events: EventName[];
+  checkBy: CheckBy;
+  /** The end of its secret, to compare with the one the other app has. */
+  secretEnd: string;
+  secretAt: string;
+  /** Its newest event that went or didn't, if any; never one on its way. */
+  last: { state: 'sent' | 'failed'; answer: number | null; at: string } | null;
   madeAt: string;
   failingSince: string | null;
   pausedAt: string | null;
@@ -132,7 +141,10 @@ export async function signature(
   return `v1,${base64(new Uint8Array(signed))}`;
 }
 
-type AddressRow = Omit<EventAddress, 'events'> & { events: string };
+type AddressRow = Omit<EventAddress, 'events' | 'last'> & {
+  events: string;
+  last: string | null;
+};
 
 /** A page's addresses. Only with a site getSite() answered. */
 export function eventAddresses(db: D1Database, siteId: string) {
@@ -140,15 +152,27 @@ export function eventAddresses(db: D1Database, siteId: string) {
     async list(): Promise<EventAddress[]> {
       const { results } = await db
         .prepare(
-          `SELECT id, url, events, made_at AS madeAt,
-             failing_since AS failingSince, paused_at AS pausedAt
-           FROM event_addresses WHERE site_id = ?1 ORDER BY made_at, id`
+          `SELECT a.id, a.url, a.events, a.check_by AS checkBy,
+             substr(a.secret, -4) AS secretEnd,
+             COALESCE(a.secret_at, a.made_at) AS secretAt,
+             a.made_at AS madeAt, a.failing_since AS failingSince,
+             a.paused_at AS pausedAt,
+             (SELECT json_object('state', s.state, 'answer', s.answer,
+                'at', s.done_at)
+              FROM event_sends s WHERE s.site_id = a.site_id
+                AND s.address_id = a.id AND s.state IN ('sent', 'failed')
+              ORDER BY s.done_at DESC, s.id LIMIT 1) AS last
+           FROM event_addresses a WHERE a.site_id = ?1
+           ORDER BY a.made_at, a.id`
         )
         .bind(siteId)
         .all<AddressRow>();
       return results.map((row) => ({
         ...row,
         events: pickedEvents(JSON.parse(row.events) as unknown[]),
+        last: row.last
+          ? (JSON.parse(row.last) as NonNullable<EventAddress['last']>)
+          : null,
       }));
     },
 
@@ -157,7 +181,8 @@ export function eventAddresses(db: D1Database, siteId: string) {
       url: string,
       events: readonly EventName[],
       by: string,
-      now = new Date()
+      now = new Date(),
+      checkBy: CheckBy = 'signature'
     ): Promise<{ id: string; secret: string } | 'too-many' | 'there'> {
       const id = crypto.randomUUID();
       const secret = makeSecret();
@@ -165,8 +190,9 @@ export function eventAddresses(db: D1Database, siteId: string) {
       const { meta } = await db
         .prepare(
           `INSERT INTO event_addresses
-             (id, site_id, url, secret, events, made_by, made_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+             (id, site_id, url, secret, events, made_by, made_at, secret_at,
+              check_by)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?9
            WHERE (SELECT COUNT(*) FROM event_addresses WHERE site_id = ?2) < ?8
            ON CONFLICT (site_id, url) DO NOTHING`
         )
@@ -178,7 +204,8 @@ export function eventAddresses(db: D1Database, siteId: string) {
           JSON.stringify(events),
           by,
           now.toISOString(),
-          MAX_ADDRESSES
+          MAX_ADDRESSES,
+          checkBy
         )
         .run();
       if (meta.changes > 0) return { id, secret };
@@ -201,16 +228,24 @@ export function eventAddresses(db: D1Database, siteId: string) {
       return meta.changes > 0;
     },
 
-    /** Makes a new secret; the old one stops signing at once. */
-    async newSecret(id: string): Promise<string | null> {
+    /**
+     * Makes a new secret, and says how the other app checks it; the old one
+     * stops at once. Gives it, and its address: the only time it's shown.
+     */
+    async newSecret(
+      id: string,
+      checkBy: CheckBy,
+      now = new Date()
+    ): Promise<{ secret: string; url: string } | null> {
       const secret = makeSecret();
-      const { meta } = await db
+      const there = await db
         .prepare(
-          'UPDATE event_addresses SET secret = ?3 WHERE id = ?1 AND site_id = ?2'
+          `UPDATE event_addresses SET secret = ?3, secret_at = ?4, check_by = ?5
+           WHERE id = ?1 AND site_id = ?2 RETURNING url`
         )
-        .bind(id, siteId, secret)
-        .run();
-      return meta.changes > 0 ? secret : null;
+        .bind(id, siteId, secret, now.toISOString(), checkBy)
+        .first<{ url: string }>();
+      return there && { secret, url: there.url };
     },
 
     /** Starts a stopped address again; events from meanwhile aren't sent. */
@@ -253,6 +288,17 @@ export function eventAddresses(db: D1Database, siteId: string) {
         .bind(siteId, limit)
         .all<EventSend>();
       return results;
+    },
+
+    /** What the other app answered to one send; 0 when it didn't. */
+    async answerTo(id: string): Promise<number> {
+      const send = await db
+        .prepare(
+          'SELECT answer FROM event_sends WHERE id = ?1 AND site_id = ?2'
+        )
+        .bind(id, siteId)
+        .first<{ answer: number | null }>();
+      return send?.answer ?? 0;
     },
 
     /** Puts one that was given up on back in line, with all its tries. */
@@ -505,7 +551,8 @@ async function sendOne(
 ): Promise<Outcome> {
   const row = await db
     .prepare(
-      `SELECT a.url, a.secret, a.failing_since AS failingSince,
+      `SELECT a.url, a.secret, a.check_by AS checkBy,
+         a.failing_since AS failingSince,
          s.workspace_id AS workspaceId, s.status,
          (SELECT h.handle FROM handles h WHERE h.site_id = s.id
           AND h.kind = 'site') AS handle
@@ -516,6 +563,7 @@ async function sendOne(
     .first<{
       url: string;
       secret: string;
+      checkBy: CheckBy;
       failingSince: string | null;
       workspaceId: string;
       status: string;
@@ -597,7 +645,7 @@ async function sendOne(
 
 /** Posts it, and gives the status answered; 0 for no answer. Never throws. */
 async function post(
-  to: { url: string; secret: string },
+  to: { url: string; secret: string; checkBy: CheckBy },
   id: string,
   body: string,
   now: Date,
@@ -617,6 +665,9 @@ async function post(
         'webhook-id': id,
         'webhook-timestamp': String(timestamp),
         'webhook-signature': await signature(to.secret, id, timestamp, body),
+        ...(to.checkBy === 'secret'
+          ? { [secretHeader(to.url)]: to.secret }
+          : {}),
       },
       body,
       signal: AbortSignal.timeout(SEND_MS),
