@@ -22,7 +22,7 @@ function steps(url: string, checkBy: CheckBy): ReactNode {
     );
   switch (knownApp(url)) {
     case 'make':
-      // words-ok: API key, webhook. They’re the names of the settings in Make.
+      // words-ok: API, API key, webhook. They’re the names of the settings in Make.
       return 'In Make, open this webhook’s settings, add an API key and paste the secret. Make then refuses anything sent without it.';
     case 'n8n':
       // words-ok: webhook, Authentication. They’re the names on n8n’s screen.

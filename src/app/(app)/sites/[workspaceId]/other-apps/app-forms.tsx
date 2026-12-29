@@ -262,11 +262,15 @@ export const SendAgain = ({
   </PressForm>
 );
 
+/** Whether anything went there with the secret it has now. */
+const tested = (app: AppView) =>
+  app.last !== null && app.last.at >= app.secretAt;
+
 /** How the address is doing, in a word or two. */
 function Standing({ app }: { app: AppView }) {
   if (app.pausedAt) return <StatusChip tone="fix">Stopped</StatusChip>;
-  if (!app.last) return <StatusChip tone="info">Not tested yet</StatusChip>;
-  return app.last.state === 'sent' ? (
+  if (!tested(app)) return <StatusChip tone="info">Not tested yet</StatusChip>;
+  return app.last?.state === 'sent' ? (
     <StatusChip tone="ok">Working</StatusChip>
   ) : (
     <StatusChip tone="fix">Last one failed</StatusChip>
@@ -331,13 +335,15 @@ function Secret({ workspaceId, app }: { workspaceId: string; app: AppView }) {
         busy={pending}
         onConfirm={() => form.current?.requestSubmit()}
       >
-        <p className="m-0 wrap-anywhere">
-          The one ending in{' '}
-          <strong className="text-lv-text font-mono">{app.secretEnd}</strong>{' '}
-          stops working at once. Until you paste the new one there, {host} may
-          refuse events. We try those again for about a day.
-        </p>
-        <Checks key={app.checkBy} picked={app.checkBy} form={`new-${id}`} />
+        <div className="flex flex-col gap-4">
+          <p className="m-0 wrap-anywhere">
+            The one ending in{' '}
+            <strong className="text-lv-text font-mono">{app.secretEnd}</strong>{' '}
+            stops working at once. Until you paste the new one there, {host} may
+            refuse events. We try those again for about a day.
+          </p>
+          <Checks key={app.checkBy} picked={app.checkBy} form={`new-${id}`} />
+        </div>
       </ConfirmDialog>
       {state.made && seen !== state ? (
         <SecretOnce
@@ -358,12 +364,12 @@ function sayDone(
   state: AppsState,
   copied: boolean
 ) {
-  if (state.said) toast.show(state.said, { detail: state.detail });
-  if (!copied)
-    toast.show('You didn’t copy the secret', {
-      tone: 'info',
-      detail: 'If the other app needs it, make a new one.',
-    });
+  if (!state.said) return;
+  toast.show(state.said, {
+    detail: copied
+      ? state.detail
+      : 'You didn’t copy the secret. If the other app needs it, make a new one.',
+  });
 }
 
 const summary = buttonClasses(
@@ -463,6 +469,55 @@ function RemoveApp({
 }
 
 /**
+ * What can be done with an address, in one row, and under it what came of the
+ * test: beside its button, the answer would push the others apart.
+ */
+function Actions({
+  workspaceId,
+  app,
+  choices,
+  remove,
+  removing,
+}: {
+  workspaceId: string;
+  app: AppView;
+  choices: readonly EventChoice[];
+  remove: (form: FormData) => void;
+  removing: boolean;
+}) {
+  const [state, action, pending] = useActionState(testApp, EMPTY);
+  return (
+    <div className="border-lv-line flex flex-col gap-3 border-t pt-4">
+      <div className="flex flex-wrap items-start gap-2">
+        {app.pausedAt ? null : (
+          <form action={action}>
+            <input type="hidden" name="workspaceId" value={workspaceId} />
+            <input type="hidden" name="id" value={app.id} />
+            <Button
+              type="submit"
+              look={tested(app) ? 'secondary' : 'primary'}
+              loading={pending}
+              disabled={pending}
+              aria-label={`Send a test to ${hostOf(app.url)}`}
+            >
+              Send a test
+            </Button>
+          </form>
+        )}
+        <ChangeEvents workspaceId={workspaceId} app={app} choices={choices} />
+        <RemoveApp
+          workspaceId={workspaceId}
+          app={app}
+          action={remove}
+          pending={removing}
+        />
+      </div>
+      {pending || app.pausedAt ? null : <Said state={state} />}
+    </div>
+  );
+}
+
+/**
  * The addresses, each on its card, and the box for another. What's said once
  * a card has gone (removed) or the box has (the last one that fits) is held
  * here, so it's never lost with them.
@@ -521,7 +576,7 @@ export function Apps({
                 <Standing app={app} />
               </div>
               <p className="text-lv-text-2 m-0 break-all">{app.url}</p>
-              {app.last && !app.pausedAt ? (
+              {app.last && tested(app) && !app.pausedAt ? (
                 <p className="text-lv-text-2 text-app-small m-0 wrap-anywhere">
                   Last one <LocalTime iso={app.last.at} />:{' '}
                   {app.last.state === 'sent'
@@ -542,9 +597,15 @@ export function Apps({
             <Secret workspaceId={workspaceId} app={app} />
             {app.pausedAt ? (
               <div className="border-lv-line flex flex-col gap-2 border-t pt-4">
-                <p className="text-lv-danger m-0">
-                  We stopped, because this address no longer took what we sent.
-                  Check that the other app is switched on, then start again.
+                <p className="text-lv-danger m-0 flex items-start gap-1.5">
+                  <span className="mt-0.5 flex">
+                    <ErrorIcon />
+                  </span>
+                  <span className="min-w-0">
+                    We stopped, because this address no longer took what we
+                    sent. Check that the other app is switched on, then start
+                    again.
+                  </span>
                 </p>
                 <PressForm
                   {...one}
@@ -557,29 +618,15 @@ export function Apps({
                 </PressForm>
               </div>
             ) : null}
-            <div className="border-lv-line flex flex-wrap items-start gap-2 border-t pt-4">
-              {app.pausedAt ? null : (
-                <PressForm
-                  {...one}
-                  press={testApp}
-                  look={app.last ? 'secondary' : 'primary'}
-                  name={`Send a test to ${host}`}
-                >
-                  Send a test
-                </PressForm>
-              )}
-              <ChangeEvents
-                workspaceId={workspaceId}
-                app={app}
-                choices={choices}
-              />
-              <RemoveApp
-                workspaceId={workspaceId}
-                app={app}
-                action={remove}
-                pending={removing}
-              />
-            </div>
+            <Actions
+              // A new secret clears what the last test said.
+              key={app.secretAt}
+              workspaceId={workspaceId}
+              app={app}
+              choices={choices}
+              remove={remove}
+              removing={removing}
+            />
           </div>
         );
       })}

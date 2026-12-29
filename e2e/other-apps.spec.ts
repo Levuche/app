@@ -95,9 +95,8 @@ test('each step that can’t be undone asks first and says what it did', async (
   await once(page)
     .getByRole('button', { name: 'Close without copying' })
     .click();
-  await expect(
-    toast(page).filter({ hasText: 'You didn’t copy the secret' })
-  ).toBeVisible();
+  await expect(toast(page)).toHaveCount(1);
+  await expect(toast(page)).toContainText('You didn’t copy the secret.');
 
   // Refused: what to compare, and the way out.
   await app(page).getByRole('button', { name: 'Send a test to' }).click();
@@ -129,6 +128,9 @@ test('each step that can’t be undone asks first and says what it did', async (
     next.slice(-4)
   );
   await expect(app(page)).toContainText('never sent');
+  // What the old secret's test said is about the old secret.
+  await expect(app(page).locator('[data-chip]')).toHaveText('Not tested yet');
+  await expect(app(page).locator('[data-apps-said="failed"]')).toHaveCount(0);
 
   await app(page).locator('summary').click();
   await app(page).getByText('Someone answers a form').last().click();
