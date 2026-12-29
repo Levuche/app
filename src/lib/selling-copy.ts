@@ -710,6 +710,21 @@ export const CREATOR_SELLING_WORDS = {
       next: (step: string) => `Next: ${step}.`,
       button: 'Continue setup',
     },
+    /**
+     * A page that was selling and can't now, over each of its screens. Not
+     * on a board.
+     */
+    stopped: {
+      team: {
+        title: 'The Levuche team paused selling on your page',
+        body: 'Buyers can’t order for now. You can still see your orders and pay buyers back.',
+      },
+      account: {
+        title: 'Your page can’t sell right now',
+        body: 'Your payments account needs a look before buyers can order again. You can still see your orders and pay buyers back.',
+        button: 'See what’s needed',
+      },
+    },
     /** Selling > Payouts' account line, over the balance and payouts. */
     account: {
       label: 'Payments account',
@@ -3107,6 +3122,10 @@ export const STAFF_SELLING_WORDS = {
   done: {
     'seller-not-paused':
       'The site is paused, but Buildbase didn’t pause its seller. Press Pause again to retry.',
+    'unpaused-seller-paused':
+      'The site is back, but its seller is still paused in Buildbase, so it can’t take orders. In Buildbase, open Sellers, find this page’s seller and press Resume.',
+    'unpaused-seller-unknown':
+      'The site is back, but Buildbase didn’t say if its seller is still paused. In Buildbase, open Sellers and press Resume if it is.',
     'selling-on':
       'Selling is on: every page that finished Start selling takes orders again.',
     'selling-off': 'Selling is off: no page takes orders until it’s turned on.',

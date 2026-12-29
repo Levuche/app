@@ -25,12 +25,17 @@ export default async function SellingShipping({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="shipping">
+      <SellingFrame tab="shipping" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="shipping" start={start} />
       </SellingFrame>
     );
   return (
-    <SellingFrame tab="shipping" wide={false}>
+    <SellingFrame
+      tab="shipping"
+      workspaceId={workspaceId}
+      start={start}
+      wide={false}
+    >
       <ShippingRates
         workspaceId={workspaceId}
         // A guest gives an email first, as on Products (#1275).

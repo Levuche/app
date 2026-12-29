@@ -48,7 +48,7 @@ export default async function SellingEmails({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="emails">
+      <SellingFrame tab="emails" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="emails" start={start} />
       </SellingFrame>
     );
@@ -60,7 +60,12 @@ export default async function SellingEmails({ params }: Props) {
   const live = access.site.status === 'live';
 
   return (
-    <SellingFrame tab="emails" wide={false}>
+    <SellingFrame
+      tab="emails"
+      workspaceId={workspaceId}
+      start={start}
+      wide={false}
+    >
       {!audience ? (
         <p role="alert" className="m-0" data-emails-cant-load>
           {WORDS.cantLoad}

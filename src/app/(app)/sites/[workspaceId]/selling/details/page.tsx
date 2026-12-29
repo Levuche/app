@@ -50,7 +50,12 @@ export default async function SellerDetails({ params }: Props) {
     await siteStore(await database(), { workspaceId }).legal(access.site.id)
   );
   return (
-    <SellingFrame tab="details" wide={false}>
+    <SellingFrame
+      tab="details"
+      workspaceId={workspaceId}
+      start={start}
+      wide={false}
+    >
       <section
         aria-labelledby="seller-contact-title"
         className="flex flex-col gap-3"

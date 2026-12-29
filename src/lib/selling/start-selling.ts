@@ -31,6 +31,7 @@
  */
 import {
   type SellerState,
+  type SellerStopped,
   readSeller,
   sellingPolicies,
   sellingPolicyDrafts,
@@ -100,6 +101,12 @@ export interface StartFacts {
   termsAgreed: boolean;
   /** The page's seller can sell. */
   canSell: boolean;
+  /**
+   * It was set up and can't sell now, and why (SellerState). Its orders,
+   * products and payouts still show; a pause by the team isn't a step the
+   * creator can do, so payments stays ticked then.
+   */
+  stopped?: SellerStopped;
   /** An email buyers can write to is saved. */
   contact: boolean;
   /**
@@ -128,7 +135,7 @@ export function startSellingSteps(facts: StartFacts): StartSteps {
   const done: Record<StartStep, boolean> = {
     buyPage: facts.paid,
     sellerTerms: facts.termsAgreed,
-    payments: facts.canSell,
+    payments: facts.canSell || facts.stopped === 'team',
     // While Buildbase asks who sells, the email alone isn't the step.
     contact: facts.contact && (!facts.needsDetails || Boolean(facts.whoSells)),
     policies:
@@ -330,6 +337,7 @@ export async function loadStartSelling(
       paid: load.paid,
       termsAgreed,
       canSell,
+      ...(seller?.stopped ? { stopped: seller.stopped } : {}),
       contact: contact !== null,
       needsDetails,
       whoSells: Boolean(contact?.legalName),
@@ -340,7 +348,10 @@ export async function loadStartSelling(
         ? { terms: false, refund: false, privacy: false }
         : sellingPolicyDrafts(load.legal, load.written),
       // Products are made in the seller's own screen, once it can sell.
-      products: open && canSell ? await sources.products(workspaceId) : 0,
+      products:
+        open && (canSell || seller?.stopped)
+          ? await sources.products(workspaceId)
+          : 0,
     };
     const steps = startSellingSteps(facts);
     const wantTerms = open && !termsAgreed;

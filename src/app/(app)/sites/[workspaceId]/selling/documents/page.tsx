@@ -23,12 +23,12 @@ export default async function SellingDocuments({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="documents">
+      <SellingFrame tab="documents" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="documents" start={start} />
       </SellingFrame>
     );
   return (
-    <SellingFrame tab="documents">
+    <SellingFrame tab="documents" workspaceId={workspaceId} start={start}>
       {access.allows('connectPayouts') ? (
         <SellerStripeScreen workspaceId={workspaceId} screen="documents" />
       ) : (
