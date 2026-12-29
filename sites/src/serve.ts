@@ -72,6 +72,13 @@ import { previewAt, previewHeaders, type PreviewAt } from './preview.ts';
 import { carriedAdTags, carryAdTags, levucheHosts } from './ad-tags.ts';
 import { withPictureSizes } from './pictures.ts';
 import {
+  clockHeaders,
+  keptClock,
+  pageClock,
+  type PageClock,
+  withPageAge,
+} from './page-clock.ts';
+import {
   clickMissed,
   countryOf,
   isCounted,
@@ -337,6 +344,8 @@ export interface Renderer {
     preview?: PreviewBadge;
     /** "Made with Levuche" in the footer (#659): off with the badge. On when left out. */
     madeWith?: boolean;
+    /** When it's drawn (ms), on a page with a clock (page-clock.ts). */
+    drawnAt?: number;
   }): string | Promise<string>;
   /** One of the site's policies on a page of its own, at `/{slug}` (#10). */
   policy(input: {
@@ -1537,7 +1546,7 @@ export async function serve(
     if (!last) throw error;
     const robots = last.headers.get('X-Robots-Tag');
     return answer(
-      await last.text(),
+      withPageAge(await last.text(), keptClock(last), Date.now()),
       200,
       headers(env, 'text/html; charset=utf-8', {
         ...NO_CACHE,
@@ -2076,6 +2085,7 @@ export async function serve(
           site,
           page,
           snapshot,
+          drawnAt: pageClock(page.blocks, Date.now())?.drawnAt,
           inApp,
           url: url.href,
           app,
@@ -2432,13 +2442,27 @@ export async function serve(
   const key = new Request(
     `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${searchConsoleCode ? `&g=${searchConsoleCode}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
-  const kept = fresh ? undefined : await cache?.match(key);
+  const held = fresh ? undefined : await cache?.match(key);
+  // A page with a clock is kept only until the clock needs it drawn again
+  // (page-clock.ts), and each visitor's says how old it is. So a browser
+  // never keeps one: its copy would be that much behind.
+  const timed = held ? keptClock(held) : null;
+  const kept = timed && timed.until <= Date.now() ? undefined : held;
+  const neverKept = () => {
+    pageHeaders.delete('ETag');
+    pageHeaders.set('Cache-Control', 'private, no-store');
+  };
   if (kept) {
+    if (timed) neverKept();
     const robots = kept.headers.get('X-Robots-Tag');
     if (robots && !noindex) pageHeaders.set('X-Robots-Tag', robots);
     pageHeaders.set('X-Levuche-Cache', 'hit');
     if (counted) record(env.PAGE_STATS, 'view', request, visit);
-    return answer(carry(await kept.text()), kept.status, pageHeaders);
+    return answer(
+      carry(withPageAge(await kept.text(), timed, Date.now())),
+      kept.status,
+      pageHeaders
+    );
   }
 
   const drawn = await draw(env, render, site, live.siteId, version, {
@@ -2488,8 +2512,10 @@ export async function serve(
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'public, max-age=86400',
         ...(unlisted ? { 'X-Robots-Tag': 'noindex' } : {}),
+        ...clockHeaders(drawn.clock),
       },
     });
+  if (drawn.clock) neverKept();
   if (cache)
     later(
       Promise.all([
@@ -2555,7 +2581,13 @@ async function draw(
     liveReadAt?: string | null;
   }
 ): Promise<
-  | { html: string; unlisted: boolean; page: boolean; links: LinkTable }
+  | {
+      html: string;
+      unlisted: boolean;
+      page: boolean;
+      links: LinkTable;
+      clock: PageClock | null;
+    }
   | { moved: string }
   | null
 > {
@@ -2614,10 +2646,12 @@ async function draw(
         : null,
   };
   const sentForm = how.sentForm ?? null;
+  const clock = page ? pageClock(page.blocks, Date.now()) : null;
   const drawn = page
     ? await render.page({
         ...common,
         page,
+        drawnAt: clock?.drawnAt,
         url: how.url,
         searchConsoleCode: how.searchConsoleCode ?? null,
         noindex: unlisted || sentForm !== null,
@@ -2645,7 +2679,7 @@ async function draw(
     blockTypes,
     pings: how.pings,
   });
-  return { html, unlisted, page: Boolean(page), links };
+  return { html, unlisted, page: Boolean(page), links, clock };
 }
 
 /**
@@ -2747,7 +2781,14 @@ async function drawPreview(
   };
   const html = page
     ? await withPictureSizes(
-        await render.page({ ...common, page, url, states, sales: {} }),
+        await render.page({
+          ...common,
+          page,
+          url,
+          states,
+          sales: {},
+          drawnAt: pageClock(page.blocks, Date.now())?.drawnAt,
+        }),
         how.app,
         env.DB
       )
@@ -2789,6 +2830,7 @@ async function drawExample(
     site,
     page,
     snapshot,
+    drawnAt: pageClock(page.blocks, Date.now())?.drawnAt,
     inApp: how.inApp,
     url: how.url,
     app: how.app,

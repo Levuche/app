@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-/** The space left over a section brought into view, in pixels. */
-const ABOVE = 24;
+/** The space left over a section brought into view, for its toolbar, in pixels. */
+const ABOVE = 64;
 /** How long to wait for a section just added to be drawn, in frames. */
 const WAIT = 30;
 

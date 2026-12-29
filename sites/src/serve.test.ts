@@ -6,7 +6,7 @@ import { eventAddresses } from '../../src/lib/event-sends.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, before, test } from 'node:test';
+import { after, before, mock, test } from 'node:test';
 // Registers the hooks that let a form send load @levuche/ui (C7).
 import '../../src/test/load-ui.ts';
 import type { D1Database } from '@cloudflare/workers-types';
@@ -71,6 +71,7 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     inApp,
     noindex,
     sharePicture,
+    drawnAt,
     policies,
     look,
     form,
@@ -89,7 +90,7 @@ const renderer: Renderer & { drawn: number; pictures: number } = {
     const sent = form
       ? ` form=${form.blockId}:${form.status}${form.problems ? ` problems=${JSON.stringify(form.problems)}` : ''}${form.values ? ` values=${JSON.stringify(form.values)}` : ''}${form.confirm ? ' confirm' : ''}`
       : '';
-    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${example ? ' example' : ''}${searchConsoleCode ? ` google=${searchConsoleCode}` : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
+    return `page ${site.handle}/${page.path} blocks=${page.blocks.length} noindex=${noindex} picture=${sharePicture} bar=${look?.barColor ?? 'none'} icon=${look?.icon ?? 'none'} inApp=${inApp} policies=${policies.map((one) => `${one.slug}@${one.number}`).join(',')}${sent}${refresh ? ` refresh=${refresh}` : ''}${states?.length ? ` states=${states.join('.')}` : ''}${sales && Object.keys(sales).length ? ` sales=${JSON.stringify(sales)}` : ''}${affiliate ? ` ref=${affiliate}` : ''}${program ? ` program=${program}` : ''}${badge === false ? ' nobadge' : ''}${madeWith === false ? ' nocredit' : ''}${example ? ' example' : ''}${searchConsoleCode ? ` google=${searchConsoleCode}` : ''}${drawnAt ? ' --page-age:0' : ''}${preview ? ` preview-of=${preview.address} ends=${preview.endsAt}${preview.startOver ? ` start-over=${preview.startOver}` : ''}` : ''}`;
   },
   buy({ site, view, madeWith }) {
     renderer.drawn += 1;
@@ -5790,4 +5791,45 @@ test('a page beside Home has a sharing picture of its own', async () => {
   const drawn = await get(shop, {}, cache);
   assert.equal(drawn.status, 200);
   assert.equal(await drawn.text(), 'picture of Shop');
+});
+
+test('a page with a clock says how old it is, and is drawn again in time', async () => {
+  const workspaceId = 'ws-clock';
+  const store = siteStore(env.DB, { workspaceId });
+  const site = await store.create('clock-page', starterBlocks('clock-page'));
+  assert.ok(site);
+  const [home] = await store.pages(site.id);
+  assert.ok(await store.addBlock(home.id, 'local-time', { city: 'mumbai' }));
+  assert.equal(await store.publish(site.id, 'sam', null), 1);
+  const at = 'https://clock-page.levuche.page/';
+  const cache = memoryCache();
+  const start = Date.UTC(2026, 11, 28, 15, 31);
+  mock.timers.enable({ apis: ['Date'], now: start });
+  try {
+    const first = await get(at, {}, cache);
+    assert.equal(first.headers.get('X-Levuche-Cache'), 'miss');
+    // A browser's own copy would be behind, so it keeps none.
+    assert.equal(first.headers.get('ETag'), null);
+    assert.equal(first.headers.get('Cache-Control'), 'private, no-store');
+    assert.match(await first.text(), /--page-age:0/);
+    mock.timers.setTime(start + 90_500);
+    const later = await get(at, {}, cache);
+    assert.equal(later.headers.get('X-Levuche-Cache'), 'hit');
+    assert.equal(later.headers.get('ETag'), null);
+    assert.match(await later.text(), /--page-age:90\.5/);
+    // Past the quarter hour the date or "Open now" may have changed.
+    mock.timers.setTime(Date.UTC(2026, 11, 28, 15, 45));
+    const next = await get(at, {}, cache);
+    assert.equal(next.headers.get('X-Levuche-Cache'), 'miss');
+    const again = await get(at, {}, cache);
+    assert.equal(again.headers.get('X-Levuche-Cache'), 'hit');
+  } finally {
+    mock.timers.reset();
+  }
+  // A page with none is kept as before.
+  const plain = await get('https://share-me.levuche.page/', {}, cache);
+  assert.equal(
+    plain.headers.get('Cache-Control') === 'private, no-store',
+    false
+  );
 });
