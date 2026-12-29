@@ -227,6 +227,36 @@ test('the team pauses a reported site, the creator appeals, the team unpauses', 
   await expect(page.locator('[data-status]')).toHaveText('Live');
 });
 
+test('unpausing a page that sells says its seller is still paused', async ({
+  page,
+  request,
+}) => {
+  await signInAs(page, newCreator());
+  const { id, handle } = await liveSite(page, request, 'Paused seller');
+  expect(
+    (
+      await request.post(`${MOCK}/e2e/seller`, {
+        data: { workspaceId: id, state: 'ready' },
+      })
+    ).ok()
+  ).toBe(true);
+  await page.context().clearCookies();
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': newVisitor() });
+  await report(page, handle, 'Something else');
+
+  await signInAs(page, STAFF);
+  await page.goto('/staff');
+  await page.getByRole('button', { name: `Pause ${handle}` }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'The site is paused. Its creator sees why.'
+  );
+  await page.getByRole('button', { name: `Unpause ${handle}` }).click();
+  // Only Buildbase's console lifts a seller's pause.
+  await expect(page.getByRole('status').first()).toContainText(
+    'its seller is still paused in Buildbase'
+  );
+});
+
 test('the team sends a test alert', async ({ page }) => {
   // Nobody else sees the button or its answer.
   await signInAs(page, newCreator());

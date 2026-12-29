@@ -25,12 +25,12 @@ export default async function SellingProducts({ params }: Props) {
   const { access, start, pending } = await sellingScreen(workspaceId);
   if (pending && start)
     return (
-      <SellingFrame tab="products">
+      <SellingFrame tab="products" workspaceId={workspaceId} start={start}>
         <SetupPending workspaceId={workspaceId} tab="products" start={start} />
       </SellingFrame>
     );
   return (
-    <SellingFrame tab="products">
+    <SellingFrame tab="products" workspaceId={workspaceId} start={start}>
       <ProductsTable
         workspaceId={workspaceId}
         // A guest gives an email first (#1275). Their page can't sell yet, so

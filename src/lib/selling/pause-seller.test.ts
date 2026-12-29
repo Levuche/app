@@ -106,6 +106,7 @@ test("a workspace's seller is found by subject with the org key (#771)", async (
 
   assert.deepEqual(await findSeller(config, 'ws-onboarding', fetchFn), {
     id: selling.sellerId('ws-onboarding'),
+    paused: false,
   });
   assert.equal(await findSeller(config, 'ws-none', fetchFn), 'none');
   assert.equal(await findSeller(null, 'ws-onboarding', fetchFn), 'off');
@@ -125,6 +126,11 @@ test("a workspace's seller is found by subject with the org key (#771)", async (
     await pauseSeller(config, found.id, pauseReason('site-1'), fetchFn),
     'paused'
   );
+  // And reads as paused, so unpausing the page can say the seller isn't back.
+  assert.deepEqual(await findSeller(config, 'ws-onboarding', fetchFn), {
+    id: found.id,
+    paused: true,
+  });
 });
 
 test("another workspace's seller is never taken", async () => {
@@ -138,6 +144,7 @@ test("another workspace's seller is never taken", async () => {
 
   assert.deepEqual(await findSeller(config, 'ws-9', answer([other, wanted])), {
     id: 'seller-9',
+    paused: false,
   });
   assert.equal(await findSeller(config, 'ws-9', answer([other])), 'none');
   assert.equal(

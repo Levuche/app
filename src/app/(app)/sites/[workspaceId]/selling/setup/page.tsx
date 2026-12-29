@@ -35,6 +35,7 @@ import { BuyForm } from '../../buy-form';
 import { agreeOnStart } from '../actions';
 import { productsOnPage, startSellingFor } from '../load';
 import { ProductsTable } from '../products-table';
+import { SellingStopped } from '../screen';
 import { SellerContactForm } from '../seller-contact';
 import { SellerPayments } from '../seller-screens';
 
@@ -476,7 +477,15 @@ export default async function StartSellingPage({
         />
       </div>
 
-      {start.current === null ? (
+      <div className="max-w-180 empty:hidden">
+        <SellingStopped
+          workspaceId={workspaceId}
+          start={start}
+          linkSetup={false}
+        />
+      </div>
+
+      {start.current === null && !start.facts.stopped ? (
         <div
           data-ready={shown ? 'selling' : 'add-section'}
           className="border-lv-success bg-lv-surface rounded-app-lg p-card flex max-w-180 flex-col gap-3 border"

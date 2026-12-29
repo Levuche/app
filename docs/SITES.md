@@ -2034,6 +2034,13 @@ on the site's Home, and an admin or editor can ask the team to look again,
 once per pause. Unpausing gives back the status the site had (live,
 offline or not live yet).
 
+Pausing a page that sells also pauses its seller in Buildbase, so it takes
+no orders anywhere. Unpausing doesn't lift that: Buildbase lets the app's
+key pause a seller and only its console resume one. `/staff` says so after
+**Unpause**: in Buildbase, open **Sellers**, find the page's seller and
+press **Resume**. Meanwhile the creator's Selling screens stay open, to see
+orders and pay buyers back, and say the team paused selling.
+
 ## Roles and checks
 
 Four roles: the owner (who made the page, fixed), admin, editor and

@@ -77,14 +77,29 @@ export async function pause(form: FormData) {
   done(paused ? 'paused' : 'not-changed');
 }
 
+/**
+ * Unpauses the site. Its seller stays paused: Buildbase lets the app's key
+ * pause a seller and never lift it, so the team is told to press Resume
+ * there, or the page would come back and refuse every order.
+ */
 export async function unpause(form: FormData) {
   const user = await requireStaff();
-  const unpaused = await unpauseSite(await database(), {
-    siteId: siteId(form),
+  const db = await database();
+  const id = siteId(form);
+  const unpaused = await unpauseSite(db, {
+    siteId: id,
     note: note(form),
     actor: user.id,
   });
-  done(unpaused ? 'unpaused' : 'not-changed');
+  if (!unpaused) done('not-changed');
+  const site = await siteSeller(db, id);
+  if (site && (site.sellerRef || site.sellingAllowed === 1)) {
+    const seller = await findSeller(pauseSellerConfig(), site.workspaceId);
+    if (seller === 'failed') done('unpaused-seller-unknown');
+    if (typeof seller === 'object' && seller.paused)
+      done('unpaused-seller-paused');
+  }
+  done('unpaused');
 }
 
 export async function close(form: FormData) {
