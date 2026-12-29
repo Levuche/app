@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
+import { d1 } from './database';
 import { findLayoutProblems } from './layout';
 import { APP, newCreator, signInAs, teamPage } from './live-page';
 
@@ -132,13 +133,28 @@ test('each step that can’t be undone asks first and says what it did', async (
   await expect(app(page).locator('[data-chip]')).toHaveText('Not tested yet');
   await expect(app(page).locator('[data-apps-said="failed"]')).toHaveCount(0);
 
-  await app(page).locator('summary').click();
+  const change = app(page).getByRole('button', { name: 'Change what hook' });
+  await change.click();
   await app(page).getByText('Someone answers a form').last().click();
   await app(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(app(page)).toContainText('Choose at least one event');
   await app(page).getByLabel('Something is sold').check({ force: true });
   await app(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(toast(page).filter({ hasText: 'Saved' })).toBeVisible();
+  await expect(change).toHaveAttribute('aria-expanded', 'false');
+  await expect(change).toBeFocused();
+  await expect(app(page).locator('ul')).toHaveText('Something is sold');
+
+  // Stopped after too many failures: starting again says so, though its
+  // button goes.
+  d1(
+    `UPDATE event_addresses SET paused_at = '2026-12-29T06:00:00.000Z' WHERE site_id IN (SELECT id FROM sites WHERE workspace_id = '${id}')`
+  );
+  await page.reload();
+  await expect(app(page).locator('[data-chip]')).toHaveText('Stopped');
+  await app(page).getByRole('button', { name: 'Start again with' }).click();
+  await expect(toast(page)).toContainText('Started again');
+  await expect(app(page).locator('[data-chip]')).toHaveText('Not tested yet');
 
   await app(page).getByRole('button', { name: 'Remove hook' }).click();
   const gone = page.getByRole('dialog', {

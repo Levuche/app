@@ -267,7 +267,7 @@ export const sendAgain = siteAction(
     const run = await sendDue(at.db, { appUrl }, { ids: [id] });
     redraw(access);
     return run.sent
-      ? { url: '', said: 'Sent' }
+      ? { url: '', said: 'Sent', detail: 'The other app took it this time.' }
       : {
           url: '',
           failed: 'It didn’t go through. We’ll keep trying for a day.',
