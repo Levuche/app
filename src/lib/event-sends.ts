@@ -638,7 +638,9 @@ export async function sendEvent(
   data?: Record<string, string | number | null>
 ) {
   try {
-    const ids = await queueEvent(db, siteId, event, subject, data);
+    // One clock for both, or a send written a moment after `now` isn't due yet.
+    const now = settings.now?.();
+    const ids = await queueEvent(db, siteId, event, subject, data, now);
     if (ids.length) await sendDue(db, settings, { ids });
   } catch (error) {
     console.error(
