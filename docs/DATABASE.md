@@ -138,7 +138,7 @@ kept when the page is removed for good, as a payment's record.
 `0107_memberships.sql` adds what a Membership's sale card showed, and
 `0108_member_notices.sql` is for `member_notices`, what a membership's
 events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385)).
-`0110_buyer_erasures.sql` is for `buyer_erasures`, which buyers' orders
+`0111_buyer_erasures.sql` is for `buyer_erasures`, which buyers' orders
 were forgotten after Buildbase erased the buyer
 ([SELLING.md](SELLING.md#buyers-buildbase-erased-1572)).
 `0106_discount_codes.sql` is for `sites.codes_until`, until when the page

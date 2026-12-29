@@ -191,7 +191,7 @@ Buildbase says which orders were theirs, by id only, and
 - **Told by the webhook.** `buyer.erased` comes in parts of up to 500 orders.
   The work is done before the answer, and any failure answers 500, so
   Buildbase sends it again. A part done before changes nothing
-  (`buyer_erasures`, 0110).
+  (`buyer_erasures`, 0111).
 - **And looked for each night.** The sites Worker reads Buildbase's own list
   (`GET /api/v1/server/commerce/erasures`, kept for 400 days) and does every
   part that has no row (`sites/src/erased-buyers.ts`). That covers an event
