@@ -1930,6 +1930,8 @@ export const CREATOR_SELLING_WORDS = {
       messageLead:
         'Only you and your admins see it. It never shows on your page.',
       refundsMade: 'Refunds made',
+      /** Under a refund the buyer's bank or Stripe sent back. */
+      refundFailed: 'It didn’t go through. The buyer is still owed this.',
       refund: 'Refund',
       refundAll: (amount: string) => `Refund ${amount}`,
       refundLead: (amount: string) =>

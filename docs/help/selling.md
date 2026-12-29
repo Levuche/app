@@ -220,6 +220,11 @@ To refund, open the order and choose **Refund**. It sends the money back
 to the buyer's card, their downloads from that order stop working, and
 it can't be undone. Only the owner and admins can refund.
 
+Sometimes a bank sends a refund back, days later. The order then says under
+**Refunds made** that it didn't go through, and the buyer is still owed the
+money. Choose **Refund** to try again, or ask the buyer how they'd like to
+be paid.
+
 If someone else on your team refunded the order while you had it open,
 nothing more goes back: the order says how much has been refunded and
 what's left, so you can choose again.
