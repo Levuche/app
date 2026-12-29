@@ -447,6 +447,23 @@ test('pictures of Stats, Answers, Team and the account menu, for their guides', 
   await picture(page, 'team-invite');
   await unmark(page);
 
+  // Notices (notifications.md): the summary emails someone gets.
+  await page.goto(`/sites/${id}/settings?open=emails`);
+  await expect(page.locator('[data-summary-emails]')).toBeVisible();
+  await toTop(page, '[data-setting-row="emails"]');
+  await mark(page, '[data-summary-emails] fieldset', 3);
+  await picture(page, 'notifications-emails');
+  await unmark(page);
+
+  // Other apps (other-apps.md, "Add an app"): the box for an address.
+  await page.goto(`/sites/${id}/other-apps`);
+  const address = page.getByLabel('Address from the other app');
+  await address.fill('https://hooks.example.com/catch/1');
+  await page.getByLabel('Someone signs up to your newsletter').check();
+  await mark(page, '[data-add-app]', 3);
+  await picture(page, 'other-apps-add');
+  await unmark(page);
+
   // Signing in (signing-in.md): the account menu at the foot of the side
   // menu, open.
   await page.goto(`/sites/${id}`);

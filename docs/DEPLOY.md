@@ -604,9 +604,11 @@ Custom, with these exact names: `page_published`, `page_version_live`,
 `page_deleted`, `page_restored`. Then set it to `on`, dev first. Off unless
 set; then nobody is told, as before. The log line `Team notice` says what
 came of each one; `NOTIFICATION_EVENT_NOT_SET_UP` there means the console
-lacks that name. Once it's on in production, say so in
-`docs/help/signing-in.md`, under Your notifications: until then the help would
-promise what nobody gets.
+lacks that name. Once this, `EVENT_SENDS` and `TEAM_SUMMARIES` are on in
+production, set the repository variable `PRODUCTION_NOTICES` to `on` and
+deploy: it shows the help guides `notifications` and `other-apps`, in the app
+and on levuche.com (`noticesOn` in `src/lib/buildbase-config.ts`). Until then
+the help would promise what nobody gets. The dev app always shows them.
 
 `EVENT_SENDS` (a plain variable) lets an owner or admin have their page's
 events sent to other apps ([SITES.md](SITES.md), Events to other apps). Set it

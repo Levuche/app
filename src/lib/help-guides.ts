@@ -17,6 +17,8 @@ import google from '../../docs/help/google.md';
 import guest from '../../docs/help/guest.md';
 import morePages from '../../docs/help/more-pages.md';
 import moving from '../../docs/help/moving.md';
+import notifications from '../../docs/help/notifications.md';
+import otherApps from '../../docs/help/other-apps.md';
 import ownDomain from '../../docs/help/own-domain.md';
 import policies from '../../docs/help/policies.md';
 import previewLink from '../../docs/help/preview-link.md';
@@ -30,7 +32,8 @@ import sites from '../../docs/help/sites.md';
 import stats from '../../docs/help/stats.md';
 import team from '../../docs/help/team.md';
 import versions from '../../docs/help/versions.md';
-import { agentsOn } from './buildbase-config';
+import { agentsOn, noticesOn } from './buildbase-config';
+import { guideShown } from './help-docs';
 import {
   readGuide,
   type Guide,
@@ -46,6 +49,8 @@ const SOURCES = {
   sites,
   'more-pages': morePages,
   team,
+  // This one and other-apps only where a page's team hears (noticesOn).
+  notifications,
   editing,
   brand,
   publishing,
@@ -59,6 +64,7 @@ const SOURCES = {
   google,
   stats,
   answers,
+  'other-apps': otherApps,
   'preview-link': previewLink,
   versions,
   // Only where creators can connect agents (agentsOn).
@@ -68,7 +74,7 @@ const SOURCES = {
 export type GuideSlug = keyof typeof SOURCES;
 
 export const GUIDES: readonly Guide[] = Object.entries(SOURCES)
-  .filter(([slug]) => agentsOn || slug !== 'ai-agents')
+  .filter(([slug]) => guideShown(slug, { agentsOn, noticesOn }))
   .map(([slug, source]) => readGuide(slug, source));
 
 /**

@@ -17,6 +17,8 @@ const GUIDES = [
   'Your pages',
   'Several pages on one site',
   'Working as a team',
+  // This one and Send events to other apps: built with NEXT_PUBLIC_NOTICES=on.
+  'Know what happens on your page',
   'Editing your page',
   'Your brand',
   'Publishing your page',
@@ -30,6 +32,7 @@ const GUIDES = [
   'Get your page on Google',
   'Stats',
   'Answers',
+  'Send events to other apps',
   'Sharing a preview link',
   'Versions of your page',
   // Built with NEXT_PUBLIC_AGENTS=on, as e2e.env and the previews are.

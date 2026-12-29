@@ -49,6 +49,11 @@
       "why": "The names of a menu in some AI apps and of a list on the screen where they're disconnected."
     },
     {
+      "path": "docs/help/other-apps.md",
+      "words": ["webhook", "webhooks"],
+      "why": "What Zapier, Make and n8n call it on their own screens, so people can find it there."
+    },
+    {
       "path": "docs/help/brand.md",
       "words": ["CSS"],
       "why": "Someone who writes it has to know which code it is."
