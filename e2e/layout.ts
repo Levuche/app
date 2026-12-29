@@ -59,8 +59,9 @@ export async function settle(page: Page) {
   await page.evaluate(async () => {
     const style = document.createElement('style');
     style.setAttribute('data-layout-check', '');
+    // A clock's numbers keep their animation: it is what tells the time.
     style.textContent =
-      '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}';
+      '*:not([data-css-clock] *),*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}';
     document.head.append(style);
     await document.fonts.ready;
     // Pictures change heights as they load; wait for those in the page.

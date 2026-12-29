@@ -2263,8 +2263,9 @@ test('a section picks its own hovers and tap, and the preview shows each at once
     .selectOption({ label: 'Glow' });
   await expect(frame).toHaveAttribute('data-hover-preview', 'hover');
   await text
-    .getByLabel('On tap and click')
-    .selectOption({ label: 'Press down' });
+    .getByRole('radiogroup', { name: 'On tap and click' })
+    .getByRole('radio', { name: 'Press down' })
+    .click();
   await expect(frame).toHaveAttribute('data-hover-preview', 'press');
   await saved(page);
   await expectNoA11yViolations(page);
@@ -2287,8 +2288,11 @@ test('a section picks its own hovers and tap, and the preview shows each at once
       .locator('option:checked')
   ).toHaveText('Glow');
   await expect(
-    texts.first().getByLabel('On tap and click').locator('option:checked')
-  ).toHaveText('Press down');
+    texts
+      .first()
+      .getByRole('radiogroup', { name: 'On tap and click' })
+      .getByRole('radio', { name: 'Press down' })
+  ).toBeChecked();
 });
 
 test('Catch the eye stays on one section, and the editor says when it moves (#785)', async ({

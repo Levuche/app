@@ -30,8 +30,10 @@ html {
   background: var(--lv-surface);
   color: var(--lv-text);
 }
+/* All but a clock's numbers: they aren't motion, they change in place, and
+   with their animation off they'd tell the wrong time (ui ticking-number). */
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *:not([data-css-clock] *) {
     transition: none !important;
     animation: none !important;
   }
@@ -48,6 +50,21 @@ html {
 :focus-visible {
   outline: 2px solid var(--site-text, var(--lv-primary));
   outline-offset: 2px;
+}
+
+/*
+ * A video in a tile taller than its card fills the tile, as ui's own rule
+ * for lv-tile-grow says. Since ui 0.32.9 a player that opens in place has a
+ * box around it, for the link under it, so that box has to grow too, or an
+ * empty band shows under the video.
+ */
+[data-site-grid][data-rows='even']
+  [data-grid-block]
+  .lv-tile-fill
+  > :has(> .lv-tile-grow) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
 }
 
 /*

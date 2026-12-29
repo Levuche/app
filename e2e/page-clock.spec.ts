@@ -87,4 +87,13 @@ test('both clocks run on a live page, and are right again when it is opened late
   await page.waitForTimeout(4000);
   await page.reload();
   await right();
+
+  // Right for a visitor who asks for less motion too: the numbers change in
+  // place, and only one half of the day shows.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await right();
+  const halves = page.locator('[data-block="local-time"]').getByText(/^[AP]M$/);
+  await expect(halves).toHaveCount(2);
+  await expect(halves.filter({ visible: true })).toHaveCount(1);
 });
