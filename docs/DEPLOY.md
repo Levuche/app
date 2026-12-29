@@ -332,7 +332,9 @@ API roles are per environment, so give the dev key's role the same.
 - **Selling**: create `marketplace_orders` (guest checkout, #350) and read
   them (a creator's bookings in their own calendar, #372; emails to buyers,
   #279), update them and read `marketplace_affiliate_programs` (a buyer's
-  account, #381), admin
+  account, #381), read and update `marketplace_order_links` (the order
+  page, so each visitor is counted by themselves; without it the page works
+  as before), admin
   rights on marketplace sellers (the staff pause), `docs:read` (Seller
   terms), and a session from `token.exchange`.
 - **Help guides** (#469): create, read and update `docs`, `docs_folders`,

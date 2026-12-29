@@ -42,6 +42,12 @@
 //   PDF. The first download issues it and keeps `invoice` ({ number,
 //   issuedAt }) on the order, as Buildbase does. An unpaid order, a wrong
 //   token or another org's order is 404 { success: false, message }.
+// - POST /api/v1/guest/:orgId/orders/:id/invoice/send with x-order-token
+//   (storefront.orders.invoice.send.create): emails it to the order's own
+//   address, as { sentTo }; a second time too soon is 429 RECEIPT_LIMITED.
+// - /api/v1/server/commerce/guest/orders/:id and all of the above under it:
+//   the same, asked by the app's server with the org API key (401 without
+//   it), x-order-token and the visitor's address in x-buyer-ip.
 // - POST /api/v1/guest/:orgId/orders/:id/parts/:index/pay with
 //   x-order-token (#395): the checkout page of a deposit order's second
 //   part, only once its card was refused. A price with a deposit opens its
@@ -192,6 +198,9 @@
 // - POST /e2e/calendar-sync { workspaceId, available?, status? }: which
 //   accounts can be connected (none, until a test says), and the state its
 //   connections are in now.
+// - POST /e2e/order-link { orderId, masked }: whether the order's link shows
+//   only part of its email and gives the invoice by email, as Buildbase can a
+//   while after paying.
 // - POST /e2e/booking-soon { orderId, minutes }: the order's booking now
 //   starts that many minutes from now, so its rules' windows close (#371).
 // - POST /e2e/stop-unsold { workspaceId, answer }: what the route below
@@ -445,6 +454,10 @@ const refusal = (status, code, message, problems) => ({
  * The invoice a paid order downloads: a made-up one-page PDF, the same
  * bytes every time. MADE UP: no seller, buyer or amount is in it.
  */
+/** An address as an order's link shows it later: `b•••@example.com`. */
+const maskedEmail = (email) =>
+  email ? email.replace(/^(.)[^@]*/, '$1•••') : null;
+
 export const MADE_UP_INVOICE_PDF = [
   '%PDF-1.4',
   '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
@@ -1652,6 +1665,17 @@ export function createSelling({
     const read = async () => (body ? await body() : {});
     const params = query ?? new URLSearchParams();
 
+    // A guest's order asked for by the app's server: the same routes, by the
+    // org API key, the order's token and the visitor's own address.
+    const asServer = '/api/v1/server/commerce/guest/orders/';
+    if (path.startsWith(asServer)) {
+      if (headers.authorization !== `Bearer ${apiToken}`)
+        return { status: 401, body: 'Unauthorized' };
+      if (!headers['x-buyer-ip'])
+        return invalid('x-buyer-ip', 'must be the visitor’s address');
+      path = `/api/v1/guest/${orgId}/orders/${path.slice(asServer.length)}`;
+    }
+
     const coded = await coupons.route(method, path, {
       headers,
       query: params,
@@ -1741,6 +1765,13 @@ export function createSelling({
       const run = booking && slotRun(booking, slotStart);
       if (!run) return { status: 400, body: { message: 'id and slotStart' } };
       takePlaces(id, run, booking.seatsPerSlot ?? 1);
+      return { status: 200, body: { success: true } };
+    }
+    if (method === 'POST' && path === '/e2e/order-link') {
+      const { orderId, masked } = await read();
+      const kept = orders.get(orderId);
+      if (!kept) return { status: 400, body: { message: 'orderId' } };
+      kept.masked = masked === true;
       return { status: 200, body: { success: true } };
     }
     if (method === 'POST' && path === '/e2e/booking-soon') {
@@ -2049,7 +2080,16 @@ export function createSelling({
         status: 200,
         // The order, with its holdings beside it, as Buildbase answers.
         body: {
-          order: kept.order,
+          order: kept.masked
+            ? {
+                ...kept.order,
+                buyer: {
+                  ...kept.order.buyer,
+                  name: null,
+                  email: maskedEmail(kept.order.buyer.email),
+                },
+              }
+            : kept.order,
           holdings: paid ? holdingsOf(kept) : [],
           subscription: memberships.of(kept.order._id),
         },
@@ -2142,6 +2182,7 @@ export function createSelling({
           status: 404,
           body: { success: false, message: 'No such order' },
         };
+      if (kept.masked) return refusal(403, 'INVOICE_BY_EMAIL', 'Sent by email');
       // Issued on the first download and kept on the order.
       kept.order.invoice ??= {
         number: `INV-${kept.order._id.slice(-6).toUpperCase()}`,
@@ -2151,6 +2192,28 @@ export function createSelling({
         status: 200,
         type: 'application/pdf',
         body: MADE_UP_INVOICE_PDF,
+      };
+    }
+    const [, sendOrg, sendOrder] =
+      path.match(
+        /^\/api\/v1\/guest\/([^/]+)\/orders\/([^/]+)\/invoice\/send$/
+      ) ?? [];
+    if (sendOrder && method === 'POST') {
+      if (!isHex24(sendOrder)) return invalid('id', 'Not a valid id');
+      const kept = orders.get(sendOrder);
+      if (
+        sendOrg !== orgId ||
+        !kept ||
+        headers['x-order-token'] !== kept.token ||
+        kept.order.paymentStatus !== 'paid'
+      )
+        return refusal(404, 'ORDER_NOT_FOUND', 'No such order');
+      if (kept.invoiceSent)
+        return refusal(429, 'RECEIPT_LIMITED', 'Sent a moment ago');
+      kept.invoiceSent = true;
+      return {
+        status: 200,
+        body: { sentTo: maskedEmail(kept.order.buyer.email) },
       };
     }
     if (method === 'GET' && path === `/api/v1/downloads/${orgId}`)

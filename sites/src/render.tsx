@@ -1106,7 +1106,7 @@ export const render: Renderer = {
           order={order}
           link={link}
           orderPath={new URL(url).pathname.replace(
-            /\/(file|invoice|work|pay)$/,
+            /\/(file|invoice|invoice-email|work|pay)$/,
             ''
           )}
           consent={consent}

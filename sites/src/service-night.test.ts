@@ -32,6 +32,10 @@ const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
 let orders: Map<string, Record<string, unknown>>;
 let emails: { to: string; subject: string; key: string }[];
 let mailStatus = 200;
+/** Whether an order's link shows only part of its email. */
+let masked = false;
+/** What the org key's read of an order answers. */
+let wholeStatus = 200;
 let made = 0;
 
 before(async () => {
@@ -72,9 +76,18 @@ before(async () => {
       return json(mailStatus, {});
     }
     const order = orders.get(pathname.split('/').pop() ?? '');
-    return order
-      ? json(200, { order, holdings: [], subscription: null })
-      : json(404, {});
+    if (!order) return json(404, {});
+    // Read by the org key, an order has its whole email; by its link, a
+    // while after paying, only part of it.
+    if (pathname.startsWith('/api/v1/server/commerce/orders/'))
+      return wholeStatus === 200 ? json(200, order) : json(wholeStatus, {});
+    return json(200, {
+      order: masked
+        ? { ...order, buyer: { email: 'a•••@example.com', name: null } }
+        : order,
+      holdings: [],
+      subscription: null,
+    });
   }) as typeof fetch;
 });
 after(async () => {
@@ -86,6 +99,8 @@ beforeEach(async () => {
   orders = new Map();
   emails = [];
   mailStatus = 200;
+  masked = false;
+  wholeStatus = 200;
   await env.DB.batch([
     env.DB.prepare('DELETE FROM service_mails'),
     env.DB.prepare('DELETE FROM order_answers'),
@@ -257,6 +272,25 @@ test('an email that didn’t go is sent the next night, with the same key', asyn
       key: `service-${id}-ready`,
     },
   ]);
+});
+
+test('a buyer is told at their whole address, never at one shown in part', async () => {
+  const id = await make('Portrait', {
+    set: `paid_at = '${ago(5 * DAY)}', due_at = '${ago(DAY)}', delivered_at = '${ago(HOUR)}'`,
+  });
+  const other = () => emails.filter((one) => one.to !== 'owner@example.com');
+  masked = true;
+  // The key can't read it tonight: nothing goes, and it's tried again.
+  wholeStatus = 503;
+  await runServiceNight(env, NOW);
+  assert.deepEqual(other(), []);
+  assert.equal(await store().mailed(id, 'ready'), false);
+  wholeStatus = 200;
+  await runServiceNight(env, NOW);
+  assert.deepEqual(
+    other().map((one) => one.to),
+    ['asha@example.com']
+  );
 });
 
 test('answers go 180 days after it’s over, and the work stays', async () => {

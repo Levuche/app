@@ -18,6 +18,7 @@ import {
   type FileNote,
   type OrderLink,
   hasInvoice,
+  isMaskedEmail,
   type OrderView as Order,
   orderFilePath,
   orderInvoicePath,
@@ -576,7 +577,9 @@ export function OrderView({
       <div className="flex flex-col gap-5">
         {fileNote ? (
           <SiteText role="alert" data-order-file-note={fileNote}>
-            {WORDS.file[fileNote]}
+            {fileNote === 'invoice-sent' && order.email
+              ? WORDS.invoiceSentTo(order.email)
+              : WORDS.file[fileNote]}
           </SiteText>
         ) : null}
         {aside ? (
@@ -738,7 +741,21 @@ export function OrderView({
             ))}
           </ul>
         ) : null}
-        {hasInvoice(order) ? (
+        {hasInvoice(order) && isMaskedEmail(order.email) ? (
+          // Opened by a link a while after paying: the invoice, with the
+          // whole address on it, goes to the order's own email instead.
+          <form method="post" action={`${orderPath}/invoice-email`}>
+            <input type="hidden" name="order" value={link.orderId} />
+            <input type="hidden" name="token" value={link.token} />
+            <button
+              type="submit"
+              className="text-site-link cursor-pointer text-sm font-semibold underline underline-offset-2"
+              data-order-invoice-email
+            >
+              {WORDS.invoiceEmail}
+            </button>
+          </form>
+        ) : hasInvoice(order) ? (
           <a
             href={orderInvoicePath(orderPath, link)}
             className="text-site-link self-start text-sm font-semibold underline underline-offset-2"

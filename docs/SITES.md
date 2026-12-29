@@ -1198,13 +1198,21 @@ After paying, Buildbase sends the buyer to `/order` on the page's
 levuche.page address (see "Own domains") with the order and
 a token that opens it (#191), and its receipt links to
 `levuche.page/order`, which sends the buyer on to the page that sold it.
+Everything it asks about an order goes as the app's server
+(`sites/src/guest-order.ts`), with the org key, the order's token and the
+visitor's address, so Buildbase counts each visitor by themselves; until
+the key's role has `marketplace_order_links` it asks the browser's way.
 The page reads the order fresh from Buildbase each time: what was bought,
 from whom, and a Download for each file the order gives now, through a
 five-minute link from Buildbase. Under it is the product's summary, as the
 seller has it now (#1038): the public item, kept a minute as `/buy` keeps
 it, and left out when it can't be read. A paid order that isn't refunded in full
 links its invoice, `<page>/order/invoice`, a PDF Buildbase issues on the
-first download and the page passes on to save. Downloads and the invoice
+first download and the page passes on to save. Buildbase can show only part
+of an order's email a while after paying (`s•••@example.com`): the invoice
+then goes to the order's own address, with **Email me the invoice**
+(`POST <page>/order/invoice-email`), and the emails about custom work read
+the whole address by the org key. Downloads and the invoice
 come only from the order page or a receipt link, at most 20 a minute per
 visitor. A refund, a dispute or a payment that never finished is said in
 words. It is served even while the page is paused, and

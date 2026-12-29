@@ -878,6 +878,7 @@ const ORDER_PATHS: ReadonlySet<string> = new Set([
   'order/invoice',
   'order/work',
   'order/pay',
+  'order/invoice-email',
   'order/move',
   'order/cancel',
 ]);
@@ -1287,11 +1288,12 @@ export async function serve(
   const buyPost =
     request.method === 'POST' && !post && /\/buy\/[^/]+$/.test(url.pathname);
   // A booking's move or cancel (#371), at /order/move and /order/cancel, and
-  // paying the rest of a deposit (#395), at /order/pay.
+  // paying the rest of a deposit (#395), at /order/pay, and asking for the
+  // invoice by email, at /order/invoice-email.
   const orderPost =
     request.method === 'POST' &&
     !post &&
-    /\/order\/(move|cancel|pay)$/.test(url.pathname);
+    /\/order\/(move|cancel|pay|invoice-email)$/.test(url.pathname);
   // Signing in and out as a buyer (#381), at /access and /account/sign-out.
   const accountPost =
     request.method === 'POST' &&
@@ -1541,8 +1543,8 @@ export async function serve(
         }),
       });
     let open = lapsedTarget(base, url);
-    if (path === 'order/pay') {
-      // The one press whose link is in the form, not the address.
+    if (path === 'order/pay' || path === 'order/invoice-email') {
+      // Presses whose link is in the form, not the address.
       const { postedLink } = await import('./order.ts');
       const link = await postedLink(request);
       open = `${base}/order${link ? `?${new URLSearchParams({ order: link.orderId, token: link.token })}` : ''}`;
@@ -1727,6 +1729,7 @@ export async function serve(
       invoice: site.path === 'order/invoice',
       work: site.path === 'order/work',
       pay: site.path === 'order/pay',
+      invoiceEmail: site.path === 'order/invoice-email',
       later,
       change:
         site.path === 'order/move'
