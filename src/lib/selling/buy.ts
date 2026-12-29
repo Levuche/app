@@ -63,10 +63,13 @@ export const buyPath = (base: string, blockId: string) =>
  * A version's pinned Put on sale presses as a page preview draws them
  * (#1280): each section's confirmed price, as the live page shows it
  * (the sites Worker's forSale), with a link that goes nowhere, since a
- * preview is only a picture. By section id.
+ * preview is only a picture: to the page it's on (`here`, a path). ui takes
+ * a buy link only as a path, and draws "Not on sale right now" for any other.
+ * By section id.
  */
 export function previewSales(
-  pinned: readonly (SaleCard & { blockId: string })[]
+  pinned: readonly (SaleCard & { blockId: string })[],
+  here: string
 ): Record<
   string,
   {
@@ -88,7 +91,7 @@ export function previewSales(
       {
         amount: sale.amount,
         currency: sale.currency,
-        buyHref: '#',
+        buyHref: `${here}#preview`,
         ...(sale.priceMode === 'pwyw'
           ? {
               priceMode: 'pwyw' as const,
