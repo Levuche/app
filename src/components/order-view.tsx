@@ -63,6 +63,12 @@ function standingWords(order: Order): { title?: string; line?: string } {
     };
   switch (order.standing) {
     case 'refunded':
+      // Paid for, but from a country it isn't sold in.
+      if (order.notSoldThere)
+        return {
+          title: WORDS.notSoldThere.title,
+          line: WORDS.notSoldThere.body(order.seller, refunded),
+        };
       return {
         title: WORDS.refunded.title,
         line: WORDS.refunded.body(refunded),
@@ -342,13 +348,14 @@ function serviceParts(
 
 /** A membership (#382): when it's paid next, and where members go. */
 function MembershipPart({
-  order: { membership, id },
+  order: { membership, id, notSoldThere },
   accountHref,
 }: {
   order: Order;
   accountHref?: string;
 }) {
-  if (!membership) return null;
+  // One refused for the buyer's country never began.
+  if (!membership || notSoldThere) return null;
   const { price, period, freeUntil, nextOn, endsOn, over } = membership;
   const words = BUYER_SELLING_WORDS.membership;
   const each = words.every[period](formatPrice(price));
@@ -663,7 +670,11 @@ export function OrderView({
                   : order.shipped
                     ? WORDS.shipped.title
                     : WORDS.paid.title),
-            refunded: call ? WORDS.call.cancelled.title : WORDS.refunded.title,
+            refunded: order.notSoldThere
+              ? WORDS.notSoldThere.title
+              : call
+                ? WORDS.call.cancelled.title
+                : WORDS.refunded.title,
             refundedHint: said.line ?? '',
             cancelled: WORDS.call.cancelled.title,
             cancelledHint: WORDS.call.cancelled.body(order.seller),

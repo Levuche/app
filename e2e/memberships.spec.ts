@@ -503,4 +503,20 @@ test('a creator makes a membership, adds it to the page and picks who sees a sec
   await expect(page.locator('[data-save]')).toHaveText('Saved');
   await page.waitForLoadState('networkidle');
   await shoot(page, info, 'section');
+  // See what buyers see (#189): the plans, how they renew, and what each
+  // payment leaves, under the section's own name.
+  await page
+    .getByLabel('Product', { exact: true })
+    .selectOption({ label: 'Test club · From $5 a month' });
+  await expect(page.locator('[data-save]')).toHaveText('Saved');
+  await page.getByRole('link', { name: 'See what buyers see' }).click();
+  const preview = page.locator('[data-buyer-preview]');
+  await expect(preview).toContainText('Your Membership section');
+  const checkout = preview.locator('[data-preview-step="checkout"]');
+  await expect(checkout).toContainText('until I cancel');
+  await expect(checkout).toContainText('Friend');
+  await expect(checkout).not.toContainText('used only for this order');
+  await expect(preview.locator('[data-plan-split]')).toHaveCount(3);
+  await expectNoA11yViolations(page);
+  await shoot(page, info, 'buyers');
 });
