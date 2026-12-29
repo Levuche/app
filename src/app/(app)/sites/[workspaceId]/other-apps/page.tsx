@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { LocalTime } from '@/components/local-time';
 import { Allowed } from '@/components/role-notice';
 import {
+  type EventAddress,
   type EventSend,
   EVENTS,
   eventAddresses,
@@ -13,15 +14,9 @@ import {
   KEEP_SENDS_DAYS,
   MAX_ADDRESSES,
 } from '@/lib/event-sends';
+import { answerWords, hostOf } from '@/lib/event-checks';
 import { database, getSite } from '@/lib/sites';
-import {
-  AddApp,
-  ChangeApp,
-  type EventChoice,
-  ResumeApp,
-  SendAgain,
-  TestApp,
-} from './app-forms';
+import { Apps, type EventChoice, SendAgain } from './app-forms';
 
 type Props = { params: Promise<{ workspaceId: string }> };
 
@@ -35,17 +30,15 @@ const CHOICES: EventChoice[] = Object.entries(EVENTS).map(([name, words]) => ({
   words,
 }));
 
-const hostOf = (url: string) => new URL(url).hostname;
-
 /** How one send stands, in words. */
-function standing({ state, answer }: EventSend) {
+function standing({ state, answer }: EventSend, to?: EventAddress) {
   if (state === 'sent') return 'Sent';
   if (state === 'gone') return 'Not sent, because what it was about is deleted';
-  const why = answer
-    ? `the other app answered ${answer}`
-    : 'the other app didn’t answer';
-  if (state === 'failed') return `Not sent: ${why}`;
-  return answer === null ? 'On its way' : `Trying again: ${why}`;
+  if (state === 'waiting' && answer === null) return 'On its way';
+  const why = to
+    ? answerWords(answer ?? 0, { ...to, host: hostOf(to.url) }).short
+    : 'it didn’t go through';
+  return state === 'failed' ? `Not sent: ${why}` : `Trying again: ${why}`;
 }
 
 /**
@@ -64,7 +57,7 @@ export default async function OtherAppsPage({ params }: Props) {
   const [addresses, sends] = may
     ? await Promise.all([store.list(), store.sends()])
     : [[], []];
-  const hosts = new Map(addresses.map(({ id, url }) => [id, hostOf(url)]));
+  const byId = new Map(addresses.map((one) => [one.id, one]));
 
   return (
     <main className="font-app max-w-app-content mx-auto flex w-full flex-1 flex-col gap-6 p-4 md:p-6">
@@ -80,82 +73,19 @@ export default async function OtherAppsPage({ params }: Props) {
         </h1>
         <p className="m-0">
           When something happens on your page, Levuche can tell another app,
-          such as Zapier, Make or one of your own.
+          such as Zapier, Make, n8n or one of your own.
           {/* words-ok: webhook. It’s what Zapier and Make call it on their own screens. */}{' '}
           In that app, choose to start with a webhook. It gives you an address
           to paste here.
         </p>
       </div>
       <Allowed access={access} action="sendEvents">
-        <section
-          data-apps
-          aria-labelledby="apps-heading"
-          className="flex max-w-180 flex-col gap-4"
-        >
-          <h2
-            id="apps-heading"
-            className="text-app-title text-lv-text m-0 font-semibold"
-          >
-            Where events go
-          </h2>
-          {addresses.map((one) => (
-            <div
-              key={one.id}
-              data-app={one.pausedAt ? 'stopped' : 'on'}
-              className="bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-3 border p-5"
-            >
-              <h3 className="text-app-body m-0 font-semibold break-all">
-                {hostOf(one.url)}
-              </h3>
-              <p className="text-lv-text-2 m-0 break-all">{one.url}</p>
-              <p className="m-0">
-                {one.events.map((name) => EVENTS[name]).join('. ')}.
-              </p>
-              {one.pausedAt ? (
-                <>
-                  <p className="text-lv-danger m-0 font-semibold">
-                    Stopped, because this address no longer took what we sent.
-                    Check the other app is switched on, then start again.
-                  </p>
-                  <ResumeApp
-                    workspaceId={workspaceId}
-                    id={one.id}
-                    host={hostOf(one.url)}
-                  />
-                </>
-              ) : (
-                <TestApp
-                  workspaceId={workspaceId}
-                  id={one.id}
-                  host={hostOf(one.url)}
-                />
-              )}
-              <ChangeApp
-                workspaceId={workspaceId}
-                id={one.id}
-                host={hostOf(one.url)}
-                choices={CHOICES}
-                picked={one.events}
-              />
-            </div>
-          ))}
-          <div className="bg-lv-surface border-lv-line rounded-app-lg flex flex-col gap-4 border p-5">
-            {addresses.length < MAX_ADDRESSES ? (
-              <>
-                <p className="text-lv-text-2 m-0">
-                  Form answers and sign-ups carry what people typed, so only add
-                  an app you trust. Events about sales never name the buyer.
-                </p>
-                <AddApp workspaceId={workspaceId} choices={CHOICES} />
-              </>
-            ) : (
-              <p className="m-0">
-                A page can send to {MAX_ADDRESSES} addresses. Remove one to add
-                another.
-              </p>
-            )}
-          </div>
-        </section>
+        <Apps
+          workspaceId={workspaceId}
+          apps={addresses}
+          choices={CHOICES}
+          most={MAX_ADDRESSES}
+        />
 
         {sends.length ? (
           <section
@@ -172,31 +102,40 @@ export default async function OtherAppsPage({ params }: Props) {
               data-sends
               className="bg-lv-surface border-lv-line rounded-app-lg m-0 flex list-none flex-col border p-0"
             >
-              {sends.map((send) => (
-                <li
-                  key={send.id}
-                  data-send={send.state}
-                  className="border-lv-line flex flex-col gap-1 border-t p-4 first:border-t-0"
-                >
-                  <span className="font-semibold">
-                    {isEventName(send.event)
-                      ? EVENTS[send.event as EventName]
-                      : 'A test'}
-                  </span>
-                  <span className="text-lv-text-2 text-app-small">
-                    <LocalTime iso={send.madeAt} />, to{' '}
-                    {hosts.get(send.addressId)}
-                  </span>
-                  <span>{standing(send)}</span>
-                  {send.state === 'failed' && isEventName(send.event) ? (
-                    <SendAgain
-                      workspaceId={workspaceId}
-                      id={send.id}
-                      host={hosts.get(send.addressId) ?? 'the other app'}
-                    />
-                  ) : null}
-                </li>
-              ))}
+              {sends.map((send) => {
+                const to = byId.get(send.addressId);
+                const host = to ? hostOf(to.url) : 'the other app';
+                return (
+                  <li
+                    key={send.id}
+                    data-send={send.state}
+                    className="border-lv-line flex flex-col gap-1 border-t p-4 first:border-t-0"
+                  >
+                    <span
+                      id={`send-${send.id}`}
+                      tabIndex={-1}
+                      className="font-semibold outline-none"
+                    >
+                      {isEventName(send.event)
+                        ? EVENTS[send.event as EventName]
+                        : 'A test'}
+                    </span>
+                    <span className="text-lv-text-2 text-app-small">
+                      <LocalTime iso={send.madeAt} />, to {host}
+                    </span>
+                    <span>{standing(send, to)}</span>
+                    {isEventName(send.event) ? (
+                      <SendAgain
+                        workspaceId={workspaceId}
+                        id={send.id}
+                        host={host}
+                        show={send.state === 'failed'}
+                        about={`send-${send.id}`}
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
             <p className="text-lv-text-2 text-app-small m-0">
               The last 20, kept for {KEEP_SENDS_DAYS} days.

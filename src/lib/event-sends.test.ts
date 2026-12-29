@@ -371,7 +371,8 @@ test('a page keeps a few addresses, each once, and only its own', async () => {
   const theirs = eventAddresses(db, other);
   assert.deepEqual(await theirs.list(), []);
   assert.equal(await theirs.remove(first.id), false);
-  assert.equal(await theirs.newSecret(first.id), null);
+  assert.equal(await theirs.newSecret(first.id, 'secret'), null);
+  assert.equal(await theirs.answerTo(first.id), 0);
   assert.equal(await theirs.setEvents(first.id, ['order.paid']), false);
   assert.equal(await theirs.resume(first.id), false);
   assert.equal(await theirs.test(first.id), null);
@@ -381,9 +382,74 @@ test('a page keeps a few addresses, each once, and only its own', async () => {
     (await store.list()).find(({ id }) => id === first.id)?.events,
     ['order.paid']
   );
-  assert.notEqual(await store.newSecret(first.id), first.secret);
   assert.equal(await store.remove(first.id), true);
   assert.equal((await store.list()).length, MAX_ADDRESSES - 1);
+});
+
+test('a secret goes along only where it was asked to, and only the current one', async () => {
+  const store = eventAddresses(db, site);
+  const send = async () => {
+    const { got, fetchFn } = app(200);
+    await queueEvent(db, site, 'page.offline', crypto.randomUUID(), {}, T0);
+    await sendDue(db, at(fetchFn));
+    return Object.fromEntries(
+      got.map(({ url, init }) => [url, init.headers as Record<string, string>])
+    );
+  };
+  // One that checks signatures never gets the secret itself.
+  const signs = await add(['page.offline']);
+  const make = 'https://hook.eu1.make.com/abc';
+  const added = await store.add(make, ['page.offline'], 'u1', T0, 'secret');
+  assert.ok(typeof added === 'object');
+  let sent = await send();
+  assert.doesNotMatch(JSON.stringify(sent[HOOK]), /whsec_/);
+  assert.equal(sent[make]['x-make-apikey'], added.secret);
+  assert.match(sent[make]['webhook-signature'], /^v1,/);
+
+  // A new one replaces it at once, with how it's checked.
+  const next = await store.newSecret(signs.id, 'secret', later(5));
+  assert.ok(next);
+  assert.equal(next.url, HOOK);
+  assert.notEqual(next.secret, signs.secret);
+  sent = await send();
+  assert.equal(sent[HOOK]['x-levuche-secret'], next.secret);
+  const back = await store.newSecret(signs.id, 'signature', later(6));
+  sent = await send();
+  assert.doesNotMatch(JSON.stringify(sent[HOOK]), /whsec_/);
+
+  // The screen gets its end and when it was made, never the rest.
+  const shown = (await store.list()).find(({ id }) => id === signs.id)!;
+  assert.equal(shown.secretEnd, back!.secret.slice(-4));
+  assert.equal(shown.secretAt, later(6).toISOString());
+  assert.equal(shown.checkBy, 'signature');
+  assert.doesNotMatch(JSON.stringify(shown), /whsec_/);
+});
+
+test('each address says how its newest event went', async () => {
+  const store = eventAddresses(db, site);
+  const { id } = await add(['page.offline']);
+  const last = async () => (await store.list())[0].last;
+  assert.equal(await last(), null);
+  const press = async (status: number, when: Date) => {
+    const test = (await store.test(id, when))!;
+    // On its way isn't an answer yet.
+    await sendDue(db, at(app(status).fetchFn, when), { ids: [test] });
+    return store.answerTo(test);
+  };
+  assert.equal(await press(401, T0), 401);
+  assert.deepEqual(await last(), {
+    state: 'failed',
+    answer: 401,
+    at: T0.toISOString(),
+  });
+  assert.equal(await press(200, later(1)), 200);
+  assert.equal((await last())?.state, 'sent');
+  assert.equal(await press(0, later(2)), 0);
+  assert.deepEqual(await last(), {
+    state: 'failed',
+    answer: 0,
+    at: later(2).toISOString(),
+  });
 });
 
 test('a test is sent once, isn’t tried again, and has a limit', async () => {
