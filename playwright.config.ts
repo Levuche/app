@@ -44,7 +44,8 @@ const DESIGN_GROUPS_OPEN = designGroupsOpen(
 );
 
 export default defineConfig({
-  testDir: './e2e',
+  // This branch only takes pictures, and is never merged.
+  testDir: './e2e/pictures',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
