@@ -464,7 +464,8 @@ test('pictures of Stats, Answers, Team and the account menu, for their guides', 
     .locator('[data-add-app]')
     .getByText('Someone signs up to your newsletter')
     .click();
-  await mark(page, '[data-add-app] input[name="url"]', 3);
+  // The box with its label, so the ring doesn't cover the label.
+  await mark(page, '[data-add-app] > div:has(> input[name="url"])', 3);
   await picture(page, 'other-apps-add');
   await unmark(page);
 
