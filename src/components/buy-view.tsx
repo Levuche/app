@@ -45,6 +45,7 @@ type BuyViewState =
   | 'not-on-sale'
   | 'not-taking-orders'
   | 'busy'
+  | 'payments-open'
   | 'no-times';
 
 const isNote = (state: string): state is BuyViewNote =>
@@ -203,6 +204,7 @@ export function BuyView({
     );
   const note = isNote(given) ? given : null;
   const state: BuyViewState = note ? 'not-on-sale' : (given as BuyViewState);
+  const open = BUYER_SELLING_WORDS.buyState['payments-open'];
   const message = BUYER_SELLING_WORDS.checkout.message;
   const ship = state === 'open' ? shipping : undefined;
   const rules = call
@@ -260,7 +262,8 @@ export function BuyView({
               refundHref={refundHref}
               privacyHref={privacyHref}
               refundText={refundText || undefined}
-              state={state}
+              // ui's busy state, in our words: a line and Try again.
+              state={state === 'payments-open' ? 'busy' : state}
               booking={
                 call?.booking
                   ? {
@@ -483,6 +486,9 @@ export function BuyView({
               labels={{
                 ...(note
                   ? { notOnSale: BUYER_SELLING_WORDS.buyNote[note] }
+                  : {}),
+                ...(state === 'payments-open'
+                  ? { busy: `${open.title} ${open.body()}` }
                   : {}),
                 ...(tip
                   ? {

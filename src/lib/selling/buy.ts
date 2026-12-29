@@ -402,6 +402,7 @@ export function checkoutRefusal(
   if (code === 'BUY_OWN_ITEM') return 'own-product';
   if (code === 'ITEM_NOT_FOUND') return 'not-on-sale';
   if (code && NOT_TAKING.has(code)) return 'not-taking-orders';
+  if (code === 'TOO_MANY_OPEN_CHECKOUTS') return 'payments-open';
   if (status === 429) return 'busy';
   if (
     claim &&

@@ -121,6 +121,8 @@ export const BUY_STATES = [
   'not-on-sale',
   'not-taking-orders',
   'busy',
+  // This buyer, or their network, has unpaid checkouts open here already.
+  'payments-open',
   // A call with no free time on any date (#370).
   'no-times',
 ] as const;
@@ -2499,6 +2501,12 @@ export const BUYER_SELLING_WORDS = {
     busy: {
       title: 'Lots of people are buying right now.',
       body: () => 'Try again in a minute.',
+      button: 'Try again',
+    },
+    /** Not on a board. Never "you": the others may be on the same Wi-Fi. */
+    'payments-open': {
+      title: 'Too many payments are open.',
+      body: () => 'Finish the one you’ve started, or try again in 30 minutes.',
       button: 'Try again',
     },
     /** A call with nothing free (#370). Not on a board. */

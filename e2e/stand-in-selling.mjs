@@ -217,6 +217,9 @@
 // - POST /e2e/rate-limit { on, workspaceId?, buyerIp? }: guest checkouts
 //   answer 429 GUEST_CHECKOUT_LIMITED, scoped the same way, or only those
 //   from that buyer address, as Buildbase counts each address on its own.
+// - POST /e2e/open-payments { workspaceId, on }: guest checkouts there answer
+//   429 TOO_MANY_OPEN_CHECKOUTS, as Buildbase does for a visitor whose unpaid
+//   checkouts already hold stock or a time at that seller.
 // - GET /e2e/calls?workspaceId=: every checkout and pause call, oldest first,
 //   with what was asked and how it was answered. Buyers' names and emails are
 //   never kept in the log.
@@ -590,6 +593,8 @@ export function createSelling({
   const limited = { all: false, workspaces: new Set() };
   /** Buyer addresses whose guest checkouts answer 429, as Buildbase's. */
   const limitedAddresses = new Set();
+  /** Workspaces where this visitor has too many payments open. */
+  const paymentsOpen = new Set();
   /**
    * Free claims made, counted by item, variant and a hash of the email,
    * never the email.
@@ -1324,6 +1329,12 @@ export function createSelling({
         'GUEST_CHECKOUT_LIMITED',
         'Too many guest checkouts, try again later'
       );
+    if (paymentsOpen.has(workspaceId))
+      return refusal(
+        429,
+        'TOO_MANY_OPEN_CHECKOUTS',
+        'Finish one of your open checkouts, or wait a few minutes, before starting another.'
+      );
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email))
       return refusal(422, 'CHECKOUT_REFUSED', 'That email is not valid', [
         { path: 'email', code: 'invalid', message: 'Not a valid email' },
@@ -1854,6 +1865,14 @@ export function createSelling({
       } else if (!workspaceId) limited.all = Boolean(on);
       else if (on) limited.workspaces.add(workspaceId);
       else limited.workspaces.delete(workspaceId);
+      return { status: 200, body: { success: true } };
+    }
+    if (method === 'POST' && path === '/e2e/open-payments') {
+      const { workspaceId, on = true } = await read();
+      if (!workspaceId)
+        return { status: 400, body: { message: 'workspaceId' } };
+      if (on) paymentsOpen.add(workspaceId);
+      else paymentsOpen.delete(workspaceId);
       return { status: 200, body: { success: true } };
     }
     if (method === 'POST' && path === '/e2e/old-platform') {

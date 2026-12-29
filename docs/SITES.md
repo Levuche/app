@@ -606,7 +606,9 @@ key and the buyer's own address (`buyerIp`, from `CF-Connecting-IP`, and
 `buyerIpCountry`): each buyer then counts on their own. A press with no
 buyer address starts nothing. Our own `BUY_LIMITER` (10 a minute per page
 and address) runs first; Buildbase's 429 `GUEST_CHECKOUT_LIMITED` shows the
-buyer the busy state with Try again.
+buyer the busy state with Try again. `TOO_MANY_OPEN_CHECKOUTS` (unpaid
+checkouts that hold stock or a time, by this buyer or from their network)
+says so in its own words, with Try again too.
 
 The buy page and the order page show the seller's name
 and the contact details the creator set in Settings > Selling: the email

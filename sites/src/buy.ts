@@ -833,7 +833,8 @@ export async function serveBuy(ask: BuyAsk): Promise<BuyAnswer> {
     const nonce = mark?.round === 0 ? mark.nonce : await newNonce(token);
     return { ...answer, view: { ...answer.view, nonce } };
   }
-  if (answer.view.state !== 'busy') return answer;
+  if (answer.view.state !== 'busy' && answer.view.state !== 'payments-open')
+    return answer;
   // Busy: Try again brings back what was typed. What's kept already stays
   // kept for a visit on the way back; a press keeps what it sent, its mark
   // and a call's time included.
