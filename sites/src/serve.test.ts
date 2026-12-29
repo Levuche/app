@@ -5647,3 +5647,36 @@ test('a preview link works on the dev host the same way', async () => {
     'missing not-live'
   );
 });
+
+test('a page beside Home has a sharing picture of its own', async () => {
+  const workspaceId = 'ws-page-pictures';
+  const store = siteStore(env.DB, { workspaceId });
+  const site = await store.create(
+    'page-pictures',
+    starterBlocks('page-pictures')
+  );
+  assert.ok(site);
+  await pageStore(env.DB, { workspaceId }).add(
+    site.id,
+    { title: 'Shop', path: 'shop' },
+    [{ type: 'section-heading', props: { title: 'Shop' } }]
+  );
+  assert.equal(await store.publish(site.id, 'sam', null), 1);
+  const at = 'https://page-pictures.levuche.page';
+  const cache = memoryCache();
+  const pictureOf = async (path: string) =>
+    /picture=(\S+share-[0-9a-f]{16}\.png)/.exec(
+      await (await get(`${at}${path}`, {}, cache)).text()
+    )?.[1] ?? '';
+  const home = await pictureOf('/');
+  const shop = await pictureOf('/shop');
+  assert.ok(home && shop);
+  assert.notEqual(home, shop);
+  assert.equal(
+    await (await get(home, {}, cache)).text(),
+    'picture of page-pictures'
+  );
+  const drawn = await get(shop, {}, cache);
+  assert.equal(drawn.status, 200);
+  assert.equal(await drawn.text(), 'picture of Shop');
+});

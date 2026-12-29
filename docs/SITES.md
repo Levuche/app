@@ -1383,7 +1383,8 @@ A locked link (`locked-link`, #513) puts a link behind a code, an age check
 or a warning. An age check and a warning open in the page (`<details>`),
 with the link in it. A code is checked here: `readyProps` leaves the `code`
 and the `href` behind it out of every page, preview and copy, and the live
-page posts what the visitor typed to `?unlock=<block id>`
+page posts what the visitor typed to `?unlock=<block id>#s-<id>`, which
+brings them back to the section and not the top of the page
 (`src/lib/locked-link.ts`, `sites/src/unlock.ts`).
 
 - **Checks.** The same as a form's send: from this site, a form, to a
@@ -1575,8 +1576,8 @@ editors (viewers see it with nothing to change). The rules are in
   Up to 70 and 200 characters, one line each. They're part of the home
   page's draft (`pages.share_title`, `pages.share_description`), so they
   go live with the next publish. Every other page has its own, in its page
-  settings in the editor; left empty, its title is "Page | Site name" and it
-  has no description.
+  settings in the editor; left empty, its title is "Page | Site name" and its
+  description comes from the page itself (below).
 - **Sharing picture.** Every live site has one, 1200 × 630, drawn by the
   sites Worker from the home page's profile (photo or initials, name,
   tagline), the site's address and the theme's colours
@@ -1590,6 +1591,9 @@ editors (viewers see it with nothing to change). The rules are in
   WebP, which it can't read, so the Worker asks Cloudflare Images for a
   JPEG; where that's off, the picture shows initials
   ([DEPLOY.md](DEPLOY.md)). The default font covers Latin scripts.
+  A page beside Home with no profile of its own has its own picture
+  (`pageShareCard`): the same card with the page's name on it, the owner's
+  under it and the page's address.
 - **Your own sharing picture** (optional). A creator can upload a picture
   (or give an https address) to show in place of the drawn one. The
   Worker serves it at `<site>/share-<hash>.jpg`, cut to 1200 × 630 as a
@@ -1640,8 +1644,12 @@ editors (viewers see it with nothing to change). The rules are in
   the handle). It is not the title, which can be a whole line. Google picks
   it up when it next reads Home, which can take weeks.
 - **A page with no description** of its own and no tagline is described by
-  its first Text section, or the line under its first Heading, cut at a
-  word (`shareText`).
+  its first Text section, or the line under its first Heading, or else by
+  what's on it: the first section that describes itself, or the names of
+  the questions, products and links there (`shareText`). Sections for
+  members, or behind a code, are never read for it. A page with no words at
+  all, such as a gallery, says its name and the owner's tagline
+  (`describedByHome`). All cut at a word.
 - **Icons** carry no `noindex`: Google shows a site's icon only when it may
   read it.
 - **Google Search Console** (#1620). A creator on any address can prove the
@@ -1665,7 +1673,9 @@ editors (viewers see it with nothing to change). The rules are in
   (#1000): name, address, pin, and the opening hours that read one way only
   (`sites/src/opening-hours.ts`; "9–5" or "By appointment" is left out,
   never guessed). It is a `LocalBusiness` with an address and such hours,
-  else a `Place`. A page kept to its link and a site hidden from search (the pages
+  else a `Place`. The questions and answers on a page are one `FAQPage`
+  (`pageQuestions`), and each event with a day and a place, or online with
+  a page of its own, is an `Event` (`pageEvents`). A page kept to its link and a site hidden from search (the pages
   that say `noindex`) carry none, nor do policy pages, the preview link or
   any page that isn't live. Every `<`, `>` and `&` in it is written as a
   `\u` escape, so a creator's words can't end the element. Products and

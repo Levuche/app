@@ -11,7 +11,7 @@ import {
 } from '@levuche/ui';
 import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/back-to-top';
-import { SiteMenu, SiteMenuSheet } from '@/components/site-menu';
+import { SiteMenu, SiteMenuSheet, SkipLink } from '@/components/site-menu';
 import type { SiteMenuContent, SiteMenuStyle } from '@/lib/site-menu';
 import {
   besideLayouts,
@@ -24,7 +24,11 @@ import {
  * A section as the page draws it: the grid's block, with the section's own
  * custom style (C19) when it has one that ui draws as written.
  */
-export type PageBlock = SiteGridBlock & { customCss?: string };
+export type PageBlock = SiteGridBlock & {
+  customCss?: string;
+  /** Its heading is the page's name, drawn as the page's one h1. */
+  namesPage?: boolean;
+};
 
 /** The id of a creator page's <main>, where "Back to top" takes the visitor. */
 export const PAGE_TOP_ID = 'top';
@@ -91,11 +95,14 @@ export function CreatorPage({
   menu?: SiteMenuContent | null;
   /**
    * The page's name, as its one h1 for screen readers and search engines,
-   * where it has no profile to be it (#287): a page beside Home.
+   * where it has no profile to be it (#287): a page beside Home. Left out
+   * when a section says the same name as the h1 already (`namesPage`), so
+   * nobody hears it twice.
    */
   title?: string | null;
 }) {
   const look = theme?.menu ?? 'shelf';
+  const name = blocks.some((block) => block.namesPage) ? null : title;
   const toTop = preview ? null : <BackToTop targetId={PAGE_TOP_ID} />;
   // The menu and name go in beside these without a place of their own, so a
   // page with neither keeps the ids React numbers by place, and its HTML.
@@ -128,8 +135,9 @@ export function CreatorPage({
     >
       {menu || title ? (
         <>
+          {menu && !preview ? <SkipLink to={PAGE_TOP_ID} /> : null}
           {menu ? <SiteMenu {...menu} look={look} /> : null}
-          {title ? <h1 className="sr-only">{title}</h1> : null}
+          {name ? <h1 className="sr-only">{name}</h1> : null}
           {sections}
         </>
       ) : (

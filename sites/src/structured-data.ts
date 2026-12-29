@@ -3,10 +3,21 @@
 // own social accounts, and on the home page the site itself. Products and
 // offers come with selling (#183). No React here, so it's tested on its own
 // (sites/src/structured-data.test.ts).
-import { isSocialPlatform, socialProfileHref } from '@levuche/ui';
+import {
+  eventSpan,
+  isSocialPlatform,
+  isTimeZone,
+  socialProfileHref,
+  type EventTime,
+} from '@levuche/ui';
 import { readyProps } from '../../src/lib/blocks.ts';
 import type { PageSnapshot } from '../../src/lib/db.ts';
-import { isPaidLink, profile, searchName } from '../../src/lib/sharing.ts';
+import {
+  isPaidLink,
+  profile,
+  searchName,
+  withoutMarks,
+} from '../../src/lib/sharing.ts';
 import type { Located } from './locate.ts';
 import { openingHours } from './opening-hours.ts';
 
@@ -104,6 +115,134 @@ export function mapPlaces(
 }
 
 /**
+ * The questions a page answers, from all its Questions and answers sections
+ * as the live page draws them: one FAQPage, since a page is one. Null when
+ * it answers none.
+ */
+export function pageQuestions(
+  blocks: PageSnapshot['blocks'],
+  url: string
+): Record<string, unknown> | null {
+  const asked = blocks.flatMap((block) => {
+    if (block.type !== 'faq-list' || block.props.showWhen) return [];
+    const { props, missing } = readyProps(block.type, block.props);
+    if (missing.length || !Array.isArray(props.items)) return [];
+    return props.items.flatMap((item) => {
+      const question = isRecord(item) ? words(item.question) : '';
+      const answer = isRecord(item) ? words(item.answer) : '';
+      return question && answer
+        ? [
+            {
+              '@type': 'Question',
+              name: withoutMarks(question),
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: withoutMarks(answer),
+              },
+            },
+          ]
+        : [];
+    });
+  });
+  return asked.length
+    ? { '@type': 'FAQPage', '@id': `${url}#questions`, mainEntity: asked }
+    : null;
+}
+
+/**
+ * When an event starts or ends, as schema.org takes it: a day alone for an
+ * all-day one, the moment itself when its zone is known, else the time on
+ * the clock there.
+ */
+function eventDate({ wall: at, utc }: EventTime, allDay: boolean): string {
+  const wall = new Date(
+    Date.UTC(at.year, at.month - 1, at.day, at.hour, at.minute, at.second)
+  ).toISOString();
+  if (allDay) return wall.slice(0, 10);
+  return utc === null
+    ? wall.slice(0, 19)
+    : new Date(utc).toISOString().replace('.000Z', 'Z');
+}
+
+/** One event, or null without a name, a day, or a place (or online). */
+function eventOf(
+  event: Record<string, unknown>,
+  creator: Record<string, unknown>
+): Record<string, unknown> | null {
+  const name = withoutMarks(words(event.title));
+  const zone = event.timeZone;
+  const span = eventSpan({
+    start: words(event.start ?? event.dateTime),
+    end: words(event.end) || undefined,
+    timeZone: isTimeZone(zone) ? zone : undefined,
+    allDay: event.allDay === true,
+  });
+  if (!name || !span) return null;
+  const online = event.online === true;
+  const venue = words(event.venue);
+  const city = words(event.city);
+  const page = httpsAddress(event.href)?.href;
+  if (!venue && !city && !(online && page)) return null;
+  const image = httpsAddress(event.image)?.href;
+  const about = words(event.description);
+  return {
+    '@type': 'Event',
+    name,
+    startDate: eventDate(span.start, span.allDay),
+    ...(words(event.end)
+      ? {
+          // An all-day event's end is the day after its last, for calendars.
+          endDate: span.allDay
+            ? words(event.end).slice(0, 10)
+            : eventDate(span.end, false),
+        }
+      : {}),
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: `https://schema.org/${online ? 'Online' : 'Offline'}EventAttendanceMode`,
+    location: online
+      ? { '@type': 'VirtualLocation', url: page }
+      : {
+          '@type': 'Place',
+          name: venue || city,
+          address: [venue, city].filter(Boolean).join(', '),
+        },
+    ...(about ? { description: withoutMarks(about) } : {}),
+    ...(image ? { image } : {}),
+    ...(page ? { url: page } : {}),
+    organizer: creator,
+  };
+}
+
+/**
+ * The events a page lists, from its Event cards and Events sections as the
+ * live page draws them. One with no place, or online with no page of its
+ * own, is left out: search engines take neither.
+ */
+export function pageEvents(
+  blocks: PageSnapshot['blocks'],
+  creator: Record<string, unknown>
+): Record<string, unknown>[] {
+  return blocks.flatMap((block) => {
+    const listed = block.type === 'event-list';
+    if ((!listed && block.type !== 'event-card') || block.props.showWhen)
+      return [];
+    const { props, missing } = readyProps(block.type, block.props);
+    if (missing.length) return [];
+    const events: unknown[] = listed
+      ? Array.isArray(props.data)
+        ? props.data
+        : []
+      : [props];
+    return events
+      .filter(isRecord)
+      .flatMap((event): Record<string, unknown>[] => {
+        const one = eventOf(event, creator);
+        return one ? [one] : [];
+      });
+  });
+}
+
+/**
  * JSON-LD as a script element, escaped so no words in it (a name with
  * `</script>` in it, say) can end the element or start another: every `<`,
  * `>` and `&` is written as a \u escape, which JSON reads back the same.
@@ -163,7 +302,8 @@ export const isProfilePage = (page: PageSnapshot) =>
  * part of their site. Home names the site too (WebSite, with its short name,
  * `searchName`, and its address as the other name), the others the way to
  * them from Home (`breadcrumbs`). The places its Map cards name
- * (`mapPlaces`) follow, which the page mentions. Nothing on a
+ * (`mapPlaces`) follow, which the page mentions, then the events it lists
+ * (`pageEvents`) and the questions it answers (`pageQuestions`). Nothing on a
  * page that asks not to be listed (`noindex`: a page kept to its link, or a
  * site hidden from search), so it's empty there.
  *
@@ -234,5 +374,18 @@ export function creatorJsonLd({
       alternateName: site.base.replace(/^https?:\/\//, ''),
     });
   graph.push(...places);
+  graph.push(
+    ...pageEvents(page.blocks, {
+      '@type': 'Person',
+      '@id': creator['@id'],
+      name: creator.name,
+      url: homeUrl,
+    })
+  );
+  const questions = pageQuestions(
+    page.blocks,
+    page.path ? `${site.base}/${page.path}` : homeUrl
+  );
+  if (questions) graph.push(questions);
   return jsonLdScript({ '@context': 'https://schema.org', '@graph': graph });
 }

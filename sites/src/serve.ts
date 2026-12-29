@@ -26,6 +26,7 @@ import {
 } from '../../src/lib/policy-pins.ts';
 import {
   facePage,
+  pageShareCard,
   iconHash,
   readSharingLook,
   SHARE_PICTURE,
@@ -725,7 +726,7 @@ export async function findSiteNearby(
 
 /**
  * What a site's sharing picture is drawn from: its home page's profile and
- * its theme (#7), so every page of a site shares one picture.
+ * its theme (#7). A page beside it has its own (pagePicture).
  */
 export async function sitePicture(
   snapshot: SiteSnapshot,
@@ -741,6 +742,34 @@ export async function sitePicture(
     readSharingLook(snapshot.settings).picture
   );
   return { card, hash: await shareHash(card) };
+}
+
+/**
+ * A page's own sharing picture (pageShareCard): the site's, with the page's
+ * name on it where the page isn't Home and has no profile.
+ */
+export async function pagePicture(
+  snapshot: SiteSnapshot,
+  site: Located,
+  page?: PageSnapshot
+) {
+  const whole = await sitePicture(snapshot, site, page);
+  if (!whole || !page) return whole;
+  const card = pageShareCard(whole.card, page);
+  return card === whole.card ? whole : { card, hash: await shareHash(card) };
+}
+
+/** The picture a hash names, of the site or one of its pages, or null. */
+async function pictureNamed(
+  snapshot: SiteSnapshot,
+  site: Located,
+  hash: string
+) {
+  for (const page of snapshot.pages) {
+    const picture = await pagePicture(snapshot, site, page);
+    if (picture?.hash === hash) return picture;
+  }
+  return null;
 }
 
 /**
@@ -2037,7 +2066,7 @@ export async function serve(
         ),
       });
     const page = snapshot.pages.find((one) => one.path === site.path)!;
-    const picture = await sitePicture(snapshot, site, page);
+    const picture = await pagePicture(snapshot, site, page);
     return answer(
       await withPictureSizes(
         await render.page({
@@ -2049,7 +2078,7 @@ export async function serve(
           app,
           website,
           noindex: true,
-          sharePicture: `${site.base}/${sharePicturePath(picture!.hash)}`,
+          sharePicture: `${site.base}/${sharePicturePath(picture!.hash, picture!.card)}`,
           policies,
           form: outcome.state,
           refresh: outcome.kind === 'next' ? outcome.next : undefined,
@@ -2174,7 +2203,10 @@ export async function serve(
   const pictureHash = sharePictureHash(site.path);
   if (pictureHash !== null) {
     const snapshot = await versionSnapshot(env.DB, live.siteId, version);
-    const picture = snapshot && (await sitePicture(snapshot, site));
+    const picture =
+      snapshot &&
+      ((await pictureNamed(snapshot, site, pictureHash)) ??
+        (await sitePicture(snapshot, site)));
     if (!picture) return missing('no-page');
     const path = sharePicturePath(picture.hash, picture.card);
     const at = `${site.base}/${path}`;
@@ -2554,7 +2586,7 @@ async function draw(
   }
 
   const [picture, look] = await Promise.all([
-    sitePicture(snapshot, site, page),
+    pagePicture(snapshot, site, page),
     pageLook(snapshot, site),
   ]);
   const unlisted = (page?.hidden ?? false) || how.hidden;
@@ -2747,7 +2779,7 @@ async function drawExample(
   const page = snapshot.pages.find((one) => one.path === site.path);
   if (!page) return null;
   const [picture, look] = await Promise.all([
-    sitePicture(snapshot, site, page),
+    pagePicture(snapshot, site, page),
     pageLook(snapshot, site),
   ]);
   const drawn = await render.page({
