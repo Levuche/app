@@ -3020,6 +3020,12 @@ form while `publishing.byAgents` (docs/AGENTS.md).
   workspace): the confirm button waits for `useSaaSAuth().user?.id`. Found
   by `receipt-and-refund.spec.ts` on CI (26 Dec 2026), where a press in
   the page's first moment sent nothing.
+- A refund that fails later (tried on dev with Stripe's card for it, 28 Dec
+  2026): Buildbase keeps it in `refunds` as `failed` or `canceled`, puts the
+  order back to paid and `refunded` back down, so Refund shows again. The
+  sheet lists it with `sheet.refundFailed` (`data-order-refund-failed`),
+  from `failed` on `SaleDetail.refunds`. #1814 adds "I paid them another
+  way".
 - Send the receipt again (#1553): `order-receipt.tsx` under the buyer in
   the order sheet, on `SalesApi.resendReceipt` (not `useResendReceipt`,
   whose `errorCode` can't tell today's live server, a bare 404 with no

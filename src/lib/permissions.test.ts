@@ -50,6 +50,7 @@ const EXPECTED: Record<Action, string[]> = {
   seeSales: ['owner', 'admin'],
   seeAudience: ['owner', 'admin'],
   manageAudience: ['owner', 'admin'],
+  sendEvents: ['owner', 'admin'],
   seeTeam: ['owner', 'admin', 'editor', 'viewer'],
   seeInvitations: ['owner', 'admin'],
   invite: ['owner', 'admin'],

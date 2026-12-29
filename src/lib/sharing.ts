@@ -174,29 +174,115 @@ export function cleanShareText(value: unknown, max: number): string | null {
   return line ? line.slice(0, max) : null;
 }
 
+/** Words as one plain line: no marks, no line breaks. */
+const oneLine = (value: string) =>
+  withoutMarks(value).replace(/\s+/g, ' ').trim();
+
 /** Search engines show about this much of a description. */
 const SHOWN_DESCRIPTION = 160;
 
+/** Cut to what search engines show, at a word. */
+function shownDescription(words: string): string {
+  if (words.length <= SHOWN_DESCRIPTION) return words;
+  const cut = words.slice(0, SHOWN_DESCRIPTION);
+  const at = cut.lastIndexOf(' ');
+  return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s,;:–—-]+$/, '')}…`;
+}
+
+/**
+ * Sections whose words don't say what a page is about, or that a visitor
+ * has to do something to see: never a page's description.
+ */
+const NOT_ABOUT_THE_PAGE = new Set([
+  'creator-header',
+  // Its line is read before these, and its title is mostly the page's name.
+  'section-heading',
+  'social-icons',
+  'locked-link',
+  'message-card',
+  'form-section',
+  'contact-form',
+  'newsletter-band',
+]);
+
+/** The setting a section says what it's about in, best first. */
+const ABOUT = ['description', 'body', 'intro', 'message', 'text', 'detail'];
+/** What one thing in a list is called. */
+const CALLED = ['question', 'title', 'name', 'label'];
+
+/**
+ * What's on a page with no Text section or Heading line: the first section
+ * that describes itself, or else the names of what's there ("Do you
+ * deliver? Can I order for tomorrow?", "Sourdough, Cinnamon rolls"). Only
+ * from sections everyone sees. Null when nothing on it has words.
+ */
+function whatsThere(page: Pick<SharedPage, 'blocks'>): string | null {
+  const shown = page.blocks.filter(
+    (block) =>
+      isRecord(block.props) &&
+      !NOT_ABOUT_THE_PAGE.has(block.type) &&
+      !block.props.showWhen &&
+      !block.props.membersOnly
+  );
+  for (const { props } of shown)
+    for (const name of ABOUT) {
+      const words = text(props[name]);
+      // Words with JSON in them are a document, not a line to read.
+      if (words && !words.startsWith('{')) return oneLine(words);
+    }
+  const names = new Set<string>();
+  const called = (props: Record<string, unknown>) => {
+    const own = CALLED.map((name) => text(props[name])).find(Boolean);
+    if (own) names.add(oneLine(own));
+  };
+  for (const { props } of shown) {
+    const lists = Object.values(props)
+      .filter(Array.isArray)
+      .map((list) => list.filter(isRecord))
+      .filter((list) => list.length);
+    if (lists.length) for (const item of lists.flat()) called(item);
+    else called(props);
+  }
+  let said = '';
+  for (const name of names)
+    said += said ? `${/[.?!…]$/.test(said) ? ' ' : ', '}${name}` : name;
+  return said || null;
+}
+
 /**
  * The first words a visitor reads on a page: its first Text section, or
- * else the line under its first Heading. One line, without marks, cut at a
- * word. Null when it has neither.
+ * else the line under its first Heading, or else what's there
+ * (`whatsThere`). One line, without marks, cut at a word. Null when nothing
+ * on it has words.
  */
 function firstWords(page: Pick<SharedPage, 'blocks'>): string | null {
   const first = (type: string, name: string) => {
     for (const block of page.blocks) {
       if (block.type !== type || !isRecord(block.props)) continue;
       const words = text(block.props[name]);
-      if (words) return withoutMarks(words).replace(/\s+/g, ' ').trim();
+      if (words) return oneLine(words);
     }
     return null;
   };
   const words =
-    first('text-block', 'text') ?? first('section-heading', 'detail');
-  if (!words || words.length <= SHOWN_DESCRIPTION) return words;
-  const cut = words.slice(0, SHOWN_DESCRIPTION);
-  const at = cut.lastIndexOf(' ');
-  return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s,;:–—-]+$/, '')}…`;
+    first('text-block', 'text') ??
+    first('section-heading', 'detail') ??
+    whatsThere(page);
+  return words && shownDescription(words);
+}
+
+/**
+ * A page beside Home with no words of its own, such as one of pictures: its
+ * name and what its owner does ("Gallery: Small-batch bread in Portland"),
+ * so a search result says something true of it. Null with no tagline.
+ */
+export function describedByHome(
+  page: { path: string; title: string },
+  pages: readonly (SharedPage & { path: string })[]
+): string | null {
+  const face = facePage(pages);
+  const line = page.path && face ? profile(face).tagline : null;
+  return line && shownDescription(oneLine(`${page.title}: ${line}`));
 }
 
 /**
@@ -375,6 +461,25 @@ export function shareCard(
     address: base.replace(/^https?:\/\//, ''),
     theme: isRecord(theme) ? theme : {},
     ...(own ? { picture: own } : {}),
+  };
+}
+
+/**
+ * The sharing picture of a page beside Home that has no profile of its own:
+ * the site's card with the page's name on it, the owner's under it and the
+ * page's own address, so a link to the shop doesn't look like a link to
+ * Home. The creator's own sharing picture (C17) is every page's, as is.
+ */
+export function pageShareCard(
+  site: ShareCard,
+  page: SharedPage & { path: string; title: string }
+): ShareCard {
+  if (!page.path || site.picture || profile(page).name) return site;
+  return {
+    ...site,
+    name: text(page.shareTitle) ?? page.title,
+    tagline: site.name,
+    address: `${site.address}/${page.path}`,
   };
 }
 

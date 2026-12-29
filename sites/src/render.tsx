@@ -60,6 +60,7 @@ import {
   SHARE_PICTURE,
   searchTitle,
   shareText,
+  describedByHome,
   facePage,
   searchName,
   siteName,
@@ -677,7 +678,7 @@ export const render: Renderer = {
       // The home page's title says what the creator does too (#682).
       title: page.path ? shared : searchTitle(page, pageName),
       shareTitle: shared,
-      description,
+      description: description ?? describedByHome(page, snapshot.pages),
       url: page.path ? `${site.base}/${page.path}` : `${site.base}/`,
       image: sharePicture,
       imageAlt: pageName,
@@ -707,6 +708,7 @@ export const render: Renderer = {
             states,
             sales,
             privacy,
+            title: untitled(page),
           })}
           overlays={pageOverlaySheets(blocks, {
             forVisitors: true,
@@ -1106,7 +1108,7 @@ export const render: Renderer = {
           order={order}
           link={link}
           orderPath={new URL(url).pathname.replace(
-            /\/(file|invoice|work|pay)$/,
+            /\/(file|invoice|invoice-email|work|pay)$/,
             ''
           )}
           consent={consent}

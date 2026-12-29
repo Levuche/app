@@ -17,6 +17,7 @@ import type { FileBucket } from '../files.ts';
 import { type Actor, siteAccess } from '../ops/access.ts';
 import { ACTIONS } from '../permissions.ts';
 import { appUrl } from '../site.ts';
+import { noticeOfAction } from '../team-notices.ts';
 import {
   type AgentGroup,
   agentRequests,
@@ -281,6 +282,13 @@ export function heldTool(
       try {
         const outcome = await action.run(actor, env, prepared.args);
         await store.finish(request.id, 'done', outcome);
+        const notice = noticeOfAction(action.tool, prepared.args, outcome);
+        if (notice && prepared.workspaceId && ctx.auth.sessionId)
+          ctx.custom.tellTeam?.(ctx.auth.sessionId, {
+            workspaceId: prepared.workspaceId,
+            by: actor.userId,
+            notice,
+          });
         return {
           request_id: request.id,
           status: 'done',

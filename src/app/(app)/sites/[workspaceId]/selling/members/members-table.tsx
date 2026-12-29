@@ -33,25 +33,28 @@ const priceOf = (row: MemberRow) =>
     formatPrice({ amount: row.amount, currency: row.currency })
   );
 
-/** The date a member's row says, by how they stand. */
+/**
+ * The date a member's row says, by how they stand. One element, since on a
+ * phone a cell spreads its parts apart.
+ */
 function When({ row }: { row: MemberRow }) {
   if (row.next)
     return (
-      <>
+      <span>
         <LocalTime iso={row.next} />
         {row.movesTo ? (
           <span className="text-lv-text-2 text-app-small block">
             {WORDS.movesTo(row.movesTo)}
           </span>
         ) : null}
-      </>
+      </span>
     );
   if (!row.ends) return <span className="text-lv-text-3">{WORDS.noDate}</span>;
   return (
-    <>
+    <span>
       {row.group === 'ended' ? WORDS.ended : WORDS.ends}{' '}
       <LocalTime iso={row.ends} />
-    </>
+    </span>
   );
 }
 
@@ -141,10 +144,14 @@ export function MembersTable({
                     ) : null}
                   </TableCell>
                   <TableCell label={WORDS.columns.tier}>
-                    <span className="[overflow-wrap:anywhere]">
-                      {row.tier ?? row.title}
+                    <span>
+                      <span className="[overflow-wrap:anywhere]">
+                        {row.tier ?? row.title}
+                      </span>
+                      <span className="text-lv-text-2 block">
+                        {priceOf(row)}
+                      </span>
                     </span>
-                    <span className="text-lv-text-2 block">{priceOf(row)}</span>
                   </TableCell>
                   <TableCell label={WORDS.columns.next}>
                     <When row={row} />
@@ -265,6 +272,7 @@ function EndSheet({
             >
               {WORDS.end.order}
             </Link>
+            .
           </p>
           {failed ? (
             <p role="alert" className="m-0" data-member-end-failed>

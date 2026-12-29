@@ -463,7 +463,11 @@ export async function ShowcaseView({
     });
     return (
       <CreatorPage
-        blocks={pageBlocks(linked, undefined, { forVisitors: true, pictures })}
+        blocks={pageBlocks(linked, undefined, {
+          forVisitors: true,
+          pictures,
+          title: untitled(shown),
+        })}
         overlays={pageOverlaySheets(linked, { forVisitors: true, pictures })}
         frame={shown.frame}
         // Where each section sits on each screen, as on the live page.

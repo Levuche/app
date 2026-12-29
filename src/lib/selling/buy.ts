@@ -25,10 +25,13 @@ import {
 import {
   itemSellOf,
   pickRefusal,
+  PRODUCT_CURRENCY_SHOWN,
+  PRODUCT_MEMBERSHIP_SHOWN,
   SECTION_ITEM_TYPES,
   SECTION_PRICE_MODES,
 } from './products.ts';
 import {
+  MEMBERSHIP_TABLE,
   MEMBERSHIP_TYPE,
   membershipOf,
   type MembershipTerms,
@@ -115,6 +118,34 @@ export function pinnedMembership(sale: SaleCard): {
 } {
   const membership = membershipOf(sale);
   return membership ? { membership } : {};
+}
+
+/**
+ * A draft's sections, each membership with the tiers and prices its latest
+ * press confirmed (`presses`, oldest first), so the preview shows one that
+ * isn't live yet. One never pressed is left as it is.
+ */
+export function withConfirmedTiers<
+  B extends { id: string; type: string; props: object },
+>(
+  blocks: readonly B[],
+  presses: readonly (SaleCard & { blockId: string })[]
+): B[] {
+  return blocks.map((block) => {
+    if (block.type !== MEMBERSHIP_TABLE) return block;
+    const press = presses.findLast((one) => one.blockId === block.id);
+    const terms = press && membershipOf(press);
+    return terms
+      ? {
+          ...block,
+          props: {
+            ...block.props,
+            [PRODUCT_MEMBERSHIP_SHOWN]: terms,
+            [PRODUCT_CURRENCY_SHOWN]: press.currency.toUpperCase(),
+          },
+        }
+      : block;
+  });
 }
 
 /** A section of a published page, as the version's snapshot keeps it. */

@@ -233,6 +233,35 @@ test('an editor’s agent publishes the page, but can’t take it offline (#441)
   }
 });
 
+test('the team hears of a step that ran, once, and of none that waits', async () => {
+  const store = mod.requests.agentRequests(db);
+  const told: unknown[][] = [];
+  const heard = {
+    ...(ctx() as object),
+    custom: { db, tellTeam: (...args: unknown[]) => told.push(args) },
+  } as never;
+  const offline = (value: boolean, key: string) =>
+    toolOf('set_offline').execute(
+      { site_id: PAID, offline: value, request_key: key } as never,
+      heard
+    );
+  await offline(true, 'told-ask');
+  assert.equal(told.length, 0);
+  await store.setMode('u1', 'live', 'allow');
+  try {
+    await offline(true, 'told-off');
+    // The same key again: nothing runs, so nobody hears it twice.
+    await offline(true, 'told-off');
+    await offline(false, 'told-on');
+    assert.deepEqual(told, [
+      ['s1', { workspaceId: PAID, by: 'u1', notice: { kind: 'offline' } }],
+      ['s1', { workspaceId: PAID, by: 'u1', notice: { kind: 'online' } }],
+    ]);
+  } finally {
+    await store.setMode('u1', 'live', 'ask');
+  }
+});
+
 test('with "allow" it happens at once, once, and is kept as the record', async () => {
   const store = mod.requests.agentRequests(db);
   await store.setMode('u1', 'live', 'allow');

@@ -400,7 +400,16 @@ player's link the same way (`fillFromLink`, `src/lib/agent/link-fill.ts`),
 as a pasted link in the editor is read: a card's title, line, picture and
 icon, a player's title and cover, only where the agent sent none, and its
 answer says so in `read_from_link`. A link that can't be read, or reads
-used up, still adds the section as sent. `list_versions` and `list_short_links` read what
+used up, still adds the section as sent.
+
+A section that shows something from another site (`READ_BLOCKS`: a GitHub
+profile, repository, repositories or contributions, an npm package, a Twitch
+channel, the newest videos, posts or episodes) is read as it's added, as the
+editor's button does (`readForAgent`, over `src/lib/section-details.ts`), so
+it has something to show and Publish doesn't wait. `update_section` reads it
+again when its link changed or nothing was kept yet, and not otherwise. The
+answer has `read_now`, or `not_read` with the reason and what to do; either
+way the section is saved. Both count on `LINK_LIMITER`. `list_versions` and `list_short_links` read what
 the Publish screen and Settings show: the versions with the live one
 marked, and each short link with its clicks. They name no user.
 `list_form_answers` reads what visitors typed into a form section (C7),
@@ -756,7 +765,10 @@ are in `agent_settings`. The tools arrive group by group: the live page
 group (`src/lib/agent/live-actions.ts`), then the pages and deleting groups
 (`src/lib/agent/manage-actions.ts`). Nothing an agent can do deletes for
 good: `delete_site` is the dashboard's delete, which can be undone for
-`RESTORE_DAYS`, and needs the page's address as `confirm_address`. A page
+`RESTORE_DAYS`, and needs the page's address as `confirm_address`. The
+page's team hears of a publish, an earlier version put back, offline or
+back, a new address and a delete as if the creator had pressed the button
+(`noticeOfAction`, [ROLES.md](ROLES.md)). A page
 that sold can't be deleted where `WIND_DOWN` is on: the agent gets the words
 the owner reads in Settings (`src/lib/selling/sold.ts`).
 `set_preview_link` never gives the agent the link: anyone with it can open

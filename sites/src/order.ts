@@ -17,6 +17,9 @@
 // /order/invoice is the order's invoice, a PDF Buildbase issues on its
 // first download, passed on as it is. It is guarded and counted as a
 // download is, and only a paid order that isn't refunded in full has one.
+// Where Buildbase shows only part of an order's email a while after paying,
+// it gives the invoice by email instead: /order/invoice-email is that press,
+// and an old download link goes to the order page.
 //
 // Custom work (#395, service-order.ts): /order/work is the file its creator
 // delivered, kept by Levuche and given only with the order's token, guarded
@@ -72,6 +75,7 @@ import {
   readTimes,
 } from './buy.ts';
 import type { RateLimit } from './forms.ts';
+import { askOrder } from './guest-order.ts';
 import { withoutQueries } from './log.ts';
 import {
   deliveredFile,
@@ -153,18 +157,7 @@ export async function readOrder(
   if (!key) return 'busy';
   let answer: Response;
   try {
-    answer = await fetch(
-      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/orders/${link.orderId}`,
-      {
-        headers: {
-          accept: 'application/json',
-          // In a header, never the query string (storefront.orders.get).
-          'x-order-token': link.token,
-          ...(ip ? { 'X-Forwarded-For': ip } : {}),
-        },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
+    answer = await askOrder(key, link, ip, { timeoutMs: TIMEOUT_MS });
   } catch (error) {
     console.error('An order could not be read', withoutQueries(String(error)));
     return 'busy';
@@ -188,20 +181,11 @@ async function askBooking(
   const key = orgOf(env);
   if (!key) return null;
   try {
-    return await fetch(
-      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/orders/${link.orderId}/booking${change ? `/${change.path}` : ''}`,
-      {
-        method: change ? 'POST' : 'GET',
-        headers: {
-          accept: 'application/json',
-          'x-order-token': link.token,
-          ...(change ? { 'Content-Type': 'application/json' } : {}),
-          ...(ip ? { 'X-Forwarded-For': ip } : {}),
-        },
-        ...(change ? { body: JSON.stringify(change.body) } : {}),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
+    return await askOrder(key, link, ip, {
+      path: `/booking${change ? `/${change.path}` : ''}`,
+      body: change?.body,
+      timeoutMs: TIMEOUT_MS,
+    });
   } catch (error) {
     console.error('A booking was not reached', withoutQueries(String(error)));
     return null;
@@ -330,6 +314,7 @@ export async function serveOrder({
   invoice = false,
   work = false,
   pay = false,
+  invoiceEmail = false,
   later,
   change = null,
   orderPath = '/order',
@@ -346,6 +331,8 @@ export async function serveOrder({
   work?: boolean;
   /** /order/pay: the rest of a deposit, a POST with the order's link. */
   pay?: boolean;
+  /** /order/invoice-email: the invoice by email, a POST with the link. */
+  invoiceEmail?: boolean;
   /** Work to finish after the answer: telling the creator (#395). */
   later?: (work: Promise<unknown>) => void;
   /** /order/cancel or /order/move (#371): a booking's change. */
@@ -355,8 +342,10 @@ export async function serveOrder({
 }): Promise<OrderAnswer> {
   const ip = request.headers.get('CF-Connecting-IP') ?? '';
   const post = request.method === 'POST';
-  if (pay && !post) return { kind: 'refused', status: 405 };
-  if (post && !pay) {
+  // A press on the order page: its link is in the form, not the address.
+  const press = pay || invoiceEmail;
+  if (press && !post) return { kind: 'refused', status: 405 };
+  if (post && !press) {
     if (!change || !fromThisSite(request, url))
       return { kind: 'refused', status: 403 };
     if (
@@ -365,14 +354,16 @@ export async function serveOrder({
     )
       return { kind: 'slow' };
   }
-  if (file || invoice || work || pay) {
+  if (file || invoice || work || press) {
     // Only from the order page itself, or typed or opened from a mail.
     const site = request.headers.get('Sec-Fetch-Site');
     const origin = request.headers.get('Origin');
     // The order page sends no referrer, so its own form says Origin: null.
     if (
       site === 'cross-site' ||
-      (origin !== null && origin !== url.origin && !(pay && origin === 'null'))
+      (origin !== null &&
+        origin !== url.origin &&
+        !(press && origin === 'null'))
     )
       return { kind: 'refused', status: 403 };
     if (
@@ -381,7 +372,7 @@ export async function serveOrder({
     )
       return { kind: 'slow' };
   }
-  const link = pay ? await postedLink(request) : orderLinkOf(url);
+  const link = press ? await postedLink(request) : orderLinkOf(url);
   if (!link) return none();
   const [order, workspaceId] = await Promise.all([
     readOrder(env, link, ip),
@@ -427,6 +418,28 @@ export async function serveOrder({
         };
   }
 
+  if (invoiceEmail) {
+    const sent = hasInvoice(order)
+      ? await emailInvoice(env, link, ip)
+      : 'no-invoice';
+    if (sent === 'busy') return { kind: 'busy' };
+    // Back to the order, so a reload never sends it again.
+    if (sent === 'sent')
+      return {
+        kind: 'go',
+        location: `${orderPath}?${new URLSearchParams({ order: link.orderId, token: link.token, done: INVOICE_SENT })}`,
+      };
+    return {
+      kind: 'page',
+      status: sent === 'invoice-limit' ? 429 : 404,
+      order,
+      link,
+      consent: await consented(sellingDb(env), siteId, order.id),
+      fileNote: sent,
+      service: await shownService(env, siteId, order, later),
+    };
+  }
+
   // A call's booking, with what its buyer may do now. The order still
   // shows its time, from its line, when the booking can't be read.
   if (order.call) {
@@ -449,6 +462,12 @@ export async function serveOrder({
   if (invoice) {
     const pdf = hasInvoice(order) ? await invoicePdf(env, link, ip) : null;
     if (pdf === 'busy') return { kind: 'busy' };
+    // An old link to it: the order, where it can be asked for by email.
+    if (pdf === 'by-email')
+      return {
+        kind: 'go',
+        location: `${orderPath}?${new URLSearchParams({ order: link.orderId, token: link.token })}`,
+      };
     if (pdf) return { kind: 'invoice', pdf };
     // Said on the order page, with the order still there.
     return {
@@ -497,10 +516,16 @@ export async function serveOrder({
     link,
     consent,
     service,
+    ...(url.searchParams.get('done') === INVOICE_SENT && hasInvoice(order)
+      ? { fileNote: 'invoice-sent' as const }
+      : {}),
     ...(summary ? { summary } : {}),
     ...(order.call ? { zone: zoneOf(url, order.call) } : {}),
   };
 }
+
+/** `?done=` on the order page once its invoice went by email. */
+const INVOICE_SENT = 'invoice';
 
 /** The most a posted link takes: an order id and its token. */
 const PAY_FORM_BYTES = 2048;
@@ -682,20 +707,11 @@ async function downloadLink(
   if (!key) return 'busy';
   let answer: Response;
   try {
-    answer = await fetch(
-      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/orders/${link.orderId}/downloads`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          accept: 'application/json',
-          'x-order-token': link.token,
-          ...(ip ? { 'X-Forwarded-For': ip } : {}),
-        },
-        body: JSON.stringify({ grantId: file.grantId, fileId: file.fileId }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
+    answer = await askOrder(key, link, ip, {
+      path: '/downloads',
+      body: { grantId: file.grantId, fileId: file.fileId },
+      timeoutMs: TIMEOUT_MS,
+    });
   } catch (error) {
     console.error(
       'A download link could not be made',
@@ -739,22 +755,16 @@ async function invoicePdf(
   env: OrderEnv,
   link: OrderLink,
   ip: string
-): Promise<ArrayBuffer | null | 'busy'> {
+): Promise<ArrayBuffer | null | 'busy' | 'by-email'> {
   const key = orgOf(env);
   if (!key) return 'busy';
   let answer: Response;
   try {
-    answer = await fetch(
-      `${key.server}/api/v1/guest/${encodeURIComponent(key.orgId)}/orders/${link.orderId}/invoice.pdf`,
-      {
-        headers: {
-          accept: 'application/pdf',
-          'x-order-token': link.token,
-          ...(ip ? { 'X-Forwarded-For': ip } : {}),
-        },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
+    answer = await askOrder(key, link, ip, {
+      path: '/invoice.pdf',
+      accept: 'application/pdf',
+      timeoutMs: TIMEOUT_MS,
+    });
   } catch (error) {
     console.error(
       'An invoice could not be read',
@@ -766,6 +776,12 @@ async function invoicePdf(
   // (#798). The order page says the invoice isn't available, not busy.
   if (answer.status === 404 || answer.status === 400 || answer.status === 409)
     return null;
+  if (answer.status === 403) {
+    const body = (await answer.json().catch(() => null)) as {
+      code?: unknown;
+    } | null;
+    if (body?.code === 'INVOICE_BY_EMAIL') return 'by-email';
+  }
   if (!answer.ok) {
     console.error(`An invoice could not be read (${answer.status})`);
     return 'busy';
@@ -777,6 +793,40 @@ async function invoicePdf(
   // A PDF opens with %PDF-, whatever its Content-Type says.
   const start = new TextDecoder().decode(new Uint8Array(pdf, 0, 5));
   return start === '%PDF-' ? pdf : null;
+}
+
+/**
+ * Asks Buildbase to email the invoice to the order's own address, and never
+ * another (storefront.orders.invoice.send.create). It sends it a few times
+ * a day at most.
+ */
+async function emailInvoice(
+  env: OrderEnv,
+  link: OrderLink,
+  ip: string
+): Promise<'sent' | 'invoice-limit' | 'no-invoice' | 'busy'> {
+  const key = orgOf(env);
+  if (!key) return 'busy';
+  let answer: Response;
+  try {
+    answer = await askOrder(key, link, ip, {
+      path: '/invoice/send',
+      body: {},
+      timeoutMs: TIMEOUT_MS,
+    });
+  } catch (error) {
+    console.error('An invoice was not sent', withoutQueries(String(error)));
+    return 'busy';
+  }
+  const body = (await answer.json().catch(() => null)) as {
+    code?: unknown;
+  } | null;
+  if (answer.ok) return 'sent';
+  if (answer.status === 429 && body?.code === 'RECEIPT_LIMITED')
+    return 'invoice-limit';
+  if ([400, 404, 409].includes(answer.status)) return 'no-invoice';
+  console.error(`An invoice was not sent (${answer.status})`);
+  return 'busy';
 }
 
 /**

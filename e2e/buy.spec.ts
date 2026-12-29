@@ -300,8 +300,33 @@ test('a visitor buys from a section on sale, at its confirmed price', async ({
   );
   expect((await bill.body()).subarray(0, 5).toString()).toBe('%PDF-');
   expect(newsKept(id)).toBe(1);
+  // A while later the link shows only part of the email, and the invoice
+  // goes to that address instead of a download.
+  const orderUrl = page.url();
+  const shown = await request.post(`${MOCK}/e2e/order-link`, {
+    data: {
+      orderId: new URL(orderUrl).searchParams.get('order'),
+      masked: true,
+    },
+  });
+  expect(shown.status()).toBe(200);
+  await page.goto(orderUrl);
+  await expect(invoice).toHaveCount(0);
+  await expect(main).toContainText('•••@');
+  const byEmail = page.getByRole('button', { name: 'Email me the invoice' });
+  await expectNoA11yViolations(page);
+  await byEmail.click();
+  await expect(page).toHaveURL(`${orderUrl}&done=invoice`);
+  await expect(main.locator('[data-order-file-note]')).toHaveText(
+    /^We sent the invoice to .•••@.+\.$/
+  );
+  // Pressed again at once: it says it went already.
+  await byEmail.click();
+  await expect(main.locator('[data-order-file-note]')).toContainText(
+    'We’ve sent the invoice already'
+  );
   // The same page, with a wrong token, finds no order.
-  const wrong = new URL(page.url());
+  const wrong = new URL(orderUrl);
   wrong.searchParams.set('token', 'not-the-token');
   await page.goto(wrong.href);
   await expect(
