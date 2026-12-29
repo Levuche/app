@@ -111,7 +111,11 @@ export default async function OtherAppsPage({ params }: Props) {
                     data-send={send.state}
                     className="border-lv-line flex flex-col gap-1 border-t p-4 first:border-t-0"
                   >
-                    <span className="font-semibold">
+                    <span
+                      id={`send-${send.id}`}
+                      tabIndex={-1}
+                      className="font-semibold outline-none"
+                    >
                       {isEventName(send.event)
                         ? EVENTS[send.event as EventName]
                         : 'A test'}
@@ -120,11 +124,13 @@ export default async function OtherAppsPage({ params }: Props) {
                       <LocalTime iso={send.madeAt} />, to {host}
                     </span>
                     <span>{standing(send, to)}</span>
-                    {send.state === 'failed' && isEventName(send.event) ? (
+                    {isEventName(send.event) ? (
                       <SendAgain
                         workspaceId={workspaceId}
                         id={send.id}
                         host={host}
+                        show={send.state === 'failed'}
+                        about={`send-${send.id}`}
                       />
                     ) : null}
                   </li>

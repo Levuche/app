@@ -15,7 +15,6 @@ import { ErrorIcon, TextField } from '@/components/app-ui/field';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
 import { LocalTime } from '@/components/local-time';
-import { buttonClasses } from '@/lib/button';
 import {
   answerWords,
   type CheckBy,
@@ -82,11 +81,11 @@ function Said({ state }: { state: AppsState }) {
 }
 
 /** Says what a press did in a toast, for one that leaves nothing in place. */
-function useSaid(state: AppsState, quiet = false) {
+function useSaid(state: AppsState) {
   const toast = useToast();
   useEffect(() => {
-    if (state.said && !quiet) toast.show(state.said, { detail: state.detail });
-  }, [state, quiet, toast]);
+    if (state.said) toast.show(state.said, { detail: state.detail });
+  }, [state, toast]);
 }
 
 function Events({
@@ -208,14 +207,19 @@ function AddApp({
 
 type Press = (state: AppsState, form: FormData) => Promise<AppsState>;
 
-/** One button that acts on an address, or on one send. */
+/**
+ * One button that acts on an address, or on one send, and goes once it's
+ * done. It stays on the page unseen (`show`), or its message would go with it:
+ * a toast says that it worked, and the focus moves to what it acted on.
+ */
 function PressForm({
   workspaceId,
   id,
   press,
   look = 'secondary',
   name,
-  toasts = false,
+  show,
+  about,
   children,
 }: {
   workspaceId: string;
@@ -224,27 +228,35 @@ function PressForm({
   look?: 'primary' | 'secondary';
   /** What a screen reader hears, where several buttons say the same. */
   name: string;
-  /** The button goes when it's done, so a toast says it instead. */
-  toasts?: boolean;
+  show: boolean;
+  /** The id of what it acts on. */
+  about: string;
   children: ReactNode;
 }) {
   const [state, action, pending] = useActionState(press, EMPTY);
-  useSaid(state, !toasts);
+  useSaid(state);
+  useEffect(() => {
+    if (state.said) document.getElementById(about)?.focus();
+  }, [state, about]);
   return (
-    <form action={action} className="flex flex-col items-start gap-2">
-      <input type="hidden" name="workspaceId" value={workspaceId} />
-      <input type="hidden" name="id" value={id} />
-      <Button
-        type="submit"
-        look={look}
-        loading={pending}
-        disabled={pending}
-        aria-label={name}
-      >
-        {children}
-      </Button>
-      {pending ? null : <Said state={state} />}
-    </form>
+    <>
+      {show ? (
+        <form action={action} className="self-start">
+          <input type="hidden" name="workspaceId" value={workspaceId} />
+          <input type="hidden" name="id" value={id} />
+          <Button
+            type="submit"
+            look={look}
+            loading={pending}
+            disabled={pending}
+            aria-label={name}
+          >
+            {children}
+          </Button>
+        </form>
+      ) : null}
+      {state.failed && !pending ? <Said state={state} /> : null}
+    </>
   );
 }
 
@@ -256,6 +268,8 @@ export const SendAgain = ({
   workspaceId: string;
   id: string;
   host: string;
+  show: boolean;
+  about: string;
 }) => (
   <PressForm {...one} press={sendAgain} name={`Send this one to ${host} again`}>
     Send again
@@ -372,51 +386,47 @@ function sayDone(
   });
 }
 
-const summary = buttonClasses(
-  'outline',
-  'cursor-pointer list-none self-start [&::-webkit-details-marker]:hidden'
-);
-
-/** What an address gets, closed until opened. */
+/** What an address gets, to tick again. */
 function ChangeEvents({
   workspaceId,
   app,
   choices,
+  state,
+  action,
+  pending,
 }: {
   workspaceId: string;
   app: AppView;
   choices: readonly EventChoice[];
+  state: AppsState;
+  action: (form: FormData) => void;
+  pending: boolean;
 }) {
-  const [state, action, pending] = useActionState(changeAppEvents, EMPTY);
-  useSaid(state);
   return (
-    <details data-change-app>
-      <summary
-        className={summary}
-        aria-label={`Change what ${hostOf(app.url)} gets`}
+    <form
+      action={action}
+      data-change-app
+      className="flex flex-col gap-3"
+      aria-label={`What ${hostOf(app.url)} gets`}
+    >
+      <input type="hidden" name="workspaceId" value={workspaceId} />
+      <input type="hidden" name="id" value={app.id} />
+      <Events
+        choices={choices}
+        picked={state.events ?? app.events}
+        error={state.fix === 'events' ? state.failed : undefined}
+      />
+      <Button
+        type="submit"
+        look="primary"
+        loading={pending}
+        disabled={pending}
+        className="self-start"
       >
-        Change what it gets
-      </summary>
-      <form action={action} className="mt-3 flex flex-col gap-3">
-        <input type="hidden" name="workspaceId" value={workspaceId} />
-        <input type="hidden" name="id" value={app.id} />
-        <Events
-          choices={choices}
-          picked={state.events ?? app.events}
-          error={state.fix === 'events' ? state.failed : undefined}
-        />
-        <Button
-          type="submit"
-          look="primary"
-          loading={pending}
-          disabled={pending}
-          className="self-start"
-        >
-          Save
-        </Button>
-        {state.failed && !state.fix ? <Said state={state} /> : null}
-      </form>
-    </details>
+        Save
+      </Button>
+      {state.failed && !state.fix ? <Said state={state} /> : null}
+    </form>
   );
 }
 
@@ -469,8 +479,8 @@ function RemoveApp({
 }
 
 /**
- * What can be done with an address, in one row, and under it what came of the
- * test: beside its button, the answer would push the others apart.
+ * What can be done with an address, in one row. What came of the test and
+ * the events to tick go under it: beside a button they'd push the others apart.
  */
 function Actions({
   workspaceId,
@@ -486,6 +496,16 @@ function Actions({
   removing: boolean;
 }) {
   const [state, action, pending] = useActionState(testApp, EMPTY);
+  const [changed, change, changing] = useActionState(changeAppEvents, EMPTY);
+  // What was said when it was opened: saving says something new and closes it.
+  const [openAt, setOpenAt] = useState<AppsState | null>(null);
+  const open = openAt !== null && !(changed.said && changed !== openAt);
+  const opener = useId();
+  const panel = useId();
+  useSaid(changed);
+  useEffect(() => {
+    if (changed.said) document.getElementById(opener)?.focus();
+  }, [changed, opener]);
   return (
     <div className="border-lv-line flex flex-col gap-3 border-t pt-4">
       <div className="flex flex-wrap items-start gap-2">
@@ -504,7 +524,15 @@ function Actions({
             </Button>
           </form>
         )}
-        <ChangeEvents workspaceId={workspaceId} app={app} choices={choices} />
+        <Button
+          id={opener}
+          aria-label={`Change what ${hostOf(app.url)} gets`}
+          aria-expanded={open}
+          aria-controls={open ? panel : undefined}
+          onClick={() => setOpenAt(open ? null : changed)}
+        >
+          Change what it gets
+        </Button>
         <RemoveApp
           workspaceId={workspaceId}
           app={app}
@@ -513,6 +541,18 @@ function Actions({
         />
       </div>
       {pending || app.pausedAt ? null : <Said state={state} />}
+      {open ? (
+        <div id={panel}>
+          <ChangeEvents
+            workspaceId={workspaceId}
+            app={app}
+            choices={choices}
+            state={changed}
+            action={change}
+            pending={changing}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -570,7 +610,11 @@ export function Apps({
           >
             <div className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-app-body m-0 font-semibold break-all">
+                <h3
+                  id={`app-${app.id}`}
+                  tabIndex={-1}
+                  className="text-app-body m-0 font-semibold break-all outline-none"
+                >
                   {host}
                 </h3>
                 <Standing app={app} />
@@ -595,8 +639,14 @@ export function Apps({
               </ul>
             </div>
             <Secret workspaceId={workspaceId} app={app} />
-            {app.pausedAt ? (
-              <div className="border-lv-line flex flex-col gap-2 border-t pt-4">
+            <div
+              className={
+                app.pausedAt
+                  ? 'border-lv-line flex flex-col gap-2 border-t pt-4'
+                  : 'contents'
+              }
+            >
+              {app.pausedAt ? (
                 <p className="text-lv-danger m-0 flex items-start gap-1.5">
                   <span className="mt-0.5 flex">
                     <ErrorIcon />
@@ -607,17 +657,18 @@ export function Apps({
                     again.
                   </span>
                 </p>
-                <PressForm
-                  {...one}
-                  press={resumeApp}
-                  look="primary"
-                  toasts
-                  name={`Start again with ${host}`}
-                >
-                  Start again
-                </PressForm>
-              </div>
-            ) : null}
+              ) : null}
+              <PressForm
+                {...one}
+                press={resumeApp}
+                look="primary"
+                show={app.pausedAt !== null}
+                about={`app-${app.id}`}
+                name={`Start again with ${host}`}
+              >
+                Start again
+              </PressForm>
+            </div>
             <Actions
               // A new secret clears what the last test said.
               key={app.secretAt}
