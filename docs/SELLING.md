@@ -148,6 +148,27 @@ nothing here changes.
   save logs only Buildbase's status, and the stand-in logs only the
   workspace.
 
+## The most the fee takes in a year
+
+Buildbase holds a yearly limit on Levuche's fee (Billing, Selling, Money:
+`feeYearlyLimit`) and works each sale's fee out under it before the buyer
+pays: the whole fee while the page's year has room, what's left on the sale
+that would pass the limit, then nothing until the page's next year. Nothing
+is collected over it, so nothing is given back for it. The app only shows it
+(`src/lib/selling/fee-year.ts`), and never writes the amount:
+
+- **Start selling** and **the sale card** say the limit under the fee
+  lines (`selling.feeYearlyLimit`).
+- **Overview** shows what the page has paid of it and the day the count
+  starts again (`seller.feeYear`).
+- **levuche.com/fees** gets it as `yearlyLimitMinor` from
+  `/api/selling/fee-schedule`.
+
+A year is a page's own: it starts with its first sale with a fee after the
+limit is turned on. With no limit, or an older Buildbase, none of these say
+anything. The limit isn't part of the fee rule's hash (`feeRuleHash`): it can
+only make the fee smaller, so turning it on asks nobody to agree again.
+
 ## Setup (owner)
 
 The owner adds the events to the existing webhook endpoint in the

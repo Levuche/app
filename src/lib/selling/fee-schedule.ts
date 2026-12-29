@@ -22,8 +22,10 @@
  */
 import { buildbase } from '../buildbase-config.ts';
 import { kitFeeRule } from './fee-example.ts';
+import { readFeeLimit } from './fee-year.ts';
 import {
   type BuildbaseFeeRule,
+  type MinorAmount,
   type StripeFeeEstimate,
   readFeeRule,
   STRIPE_ESTIMATE_DEFAULT,
@@ -37,6 +39,11 @@ export interface FeeSchedule {
   stripeEstimate: { percentBps: number; fixedMinor: number };
   /** The prices the table shows, in minor units, in order. */
   examples: number[];
+  /**
+   * The most the fee takes from one page in a year (fee-year.ts), in minor
+   * units; left out when there's no limit in this currency.
+   */
+  yearlyLimitMinor?: number;
 }
 
 /** The prices the table shows, in minor units of one currency. */
@@ -69,7 +76,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function feeSchedule(
   rule: BuildbaseFeeRule | null | undefined,
   estimate: StripeFeeEstimate | null,
-  examples: ScheduleExamples | null
+  examples: ScheduleExamples | null,
+  limit: MinorAmount | null = null
 ): FeeSchedule | null {
   if (rule === undefined || !estimate || !examples) return null;
   const currency = examples.currency;
@@ -88,6 +96,7 @@ export function feeSchedule(
       fixedMinor: estimate.fixedMinor,
     },
     examples: [...examples.amountsMinor],
+    ...(limit?.currency === currency ? { yearlyLimitMinor: limit.amount } : {}),
   };
 }
 
@@ -107,15 +116,21 @@ export function feeRuleConfig(
   return { serverUrl: serverUrl.replace(/\/+$/, ''), token };
 }
 
+/** The fee as Buildbase holds it: its rule and the yearly limit on it. */
+export interface FeeSettings {
+  rule: BuildbaseFeeRule | null;
+  limit: MinorAmount | null;
+}
+
 /**
- * Buildbase's fee rule from the server API, null for "no fee", or undefined
- * when there's no key, Buildbase refuses (a key whose role can't read
- * `marketplace_settings`) or can't be reached. Never throws.
+ * Buildbase's fee rule (null for "no fee") and yearly limit from the server
+ * API, or undefined when there's no key, Buildbase refuses (a key whose role
+ * can't read `marketplace_settings`) or can't be reached. Never throws.
  */
-export async function loadFeeRule(
+export async function loadFeeSettings(
   config: FeeRuleConfig | null,
   fetcher: typeof fetch = fetch
-): Promise<BuildbaseFeeRule | null | undefined> {
+): Promise<FeeSettings | undefined> {
   if (!config) return undefined;
   try {
     const response = await fetcher(
@@ -136,7 +151,10 @@ export async function loadFeeRule(
     }
     const body: unknown = await response.json();
     if (!isRecord(body) || !('feeRule' in body)) return undefined;
-    return readFeeRule(body.feeRule ?? null);
+    return {
+      rule: readFeeRule(body.feeRule ?? null),
+      limit: readFeeLimit(body.feeYearlyLimit),
+    };
   } catch (error) {
     console.warn(
       'Fee rule unavailable:',

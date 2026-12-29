@@ -345,7 +345,8 @@ everyone who sees the list may export and delete it.
   (`/sites/<id>/selling`, #1065: Overview, Products, Orders, Requests, Payouts,
   Documents, Seller details, Bank account, Tax at checkout) and its menu
   item show to `seeSales` (owner and admins); anyone else who opens it
-  lands on Start selling. Bank account and Documents show Stripe's screens
+  lands on Start selling. So does Overview's card with what the page has
+  paid of the most Levuche's fee takes in a year. Bank account and Documents show Stripe's screens
   to `connectPayouts` (the owner) only; an admin there is told who to ask,
   by name. Tax at checkout lets the owner change the choice and shows it to
   an admin read-only. The orders CSV

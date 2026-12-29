@@ -229,6 +229,10 @@
 //   'raised', the two MADE_UP_FEE_RULES below (#198). Buildbase keeps one
 //   rule per app; it's kept per workspace here so tests running side by
 //   side don't see each other's.
+// - POST /e2e/fee-year { workspaceId, limit, paid?, endsAt? }: a yearly limit
+//   on the fee (`selling.feeYearlyLimit`) for that workspace, in cents, and its
+//   year so far (`seller.feeYear`); with no endsAt it hasn't sold yet. None
+//   until asked, as from an older Buildbase. Every amount is made up.
 // - GET /e2e/reads?workspaceId=: every seller and item read (items.get,
 //   workspaces.selling.list), oldest first, so a test can show a page of
 //   free sections asks Buildbase nothing about selling (#192).
@@ -605,6 +609,8 @@ export function createSelling({
   const taken = new Map();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
+  /** Workspace id -> its made-up yearly limit on the fee and year so far. */
+  const feeYears = new Map();
   const iso = () => now().toISOString();
 
   const sellerId = (workspaceId) => hex24(`seller:${workspaceId}`);
@@ -1864,6 +1870,19 @@ export function createSelling({
       feeRules.set(workspaceId, rule);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/fee-year') {
+      const { workspaceId, limit, paid = 0, endsAt = null } = await read();
+      if (!workspaceId || !Number.isInteger(limit))
+        return { status: 400, body: { message: 'workspaceId and limit' } };
+      feeYears.set(workspaceId, {
+        currency: 'usd',
+        limit,
+        paid,
+        startsAt: endsAt ? '2026-01-02T00:00:00.000Z' : null,
+        endsAt,
+      });
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/rate-limit') {
       const { on = true, workspaceId, buyerIp } = await read();
       if (typeof buyerIp === 'string' && buyerIp) {
@@ -2267,14 +2286,19 @@ export function createSelling({
       reads.push({ at: iso(), kind: 'seller', workspaceId: sellingWorkspace });
       const refused = member?.(sellingWorkspace);
       if (refused) return refused;
+      const account = sellerAccount(sellingWorkspace);
+      const feeYear = feeYears.get(sellingWorkspace);
       return {
         status: 200,
         body: {
-          seller: sellerAccount(sellingWorkspace),
+          seller: account && feeYear ? { ...account, feeYear } : account,
           selling: {
             enabled: !scoped(off, sellingWorkspace),
             shape,
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
+            ...(feeYear
+              ? { feeYearlyLimit: { currency: 'usd', amount: feeYear.limit } }
+              : {}),
             ...(scoped(askDetails, sellingWorkspace)
               ? { needsSellerDetails: true }
               : {}),
