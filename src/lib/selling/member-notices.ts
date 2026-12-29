@@ -6,6 +6,7 @@
  *
  * - each `item_subscription.*` event taken here is one email to the member;
  * - a payment given back in full, or a dispute, ends what they pay;
+ * - a creator or the team ends many at once (`endTogether`);
  * - the daily job (`runMemberNight`) says a trial or a year is about to be
  *   charged, ends the memberships of a page that's gone, and does again
  *   what didn't go through.
@@ -23,6 +24,14 @@ import { askToSend, emailTaken } from '../transactional-email.ts';
 import { sellingDb, type SellingEnv } from './db.ts';
 import { senderName } from './mail-from.ts';
 import { memberExtrasOn, type MemberExtrasEnv } from './member-extras.ts';
+import {
+  itemStop,
+  membershipItems,
+  readStops,
+  type StopKind,
+  stopOf,
+  writeStop,
+} from './member-stops.ts';
 import { type MailSettings, mailDay } from './service-mails.ts';
 
 /**
@@ -50,7 +59,8 @@ export type MailKind =
   | 'year-ends'
   | 'each-year';
 /** `money-back`: end it when its money went back. `page-gone`: since when. */
-export type NoticeKind = MailKind | 'money-back' | 'page-gone' | 'second';
+export type NoticeKind =
+  MailKind | 'money-back' | 'page-gone' | 'second' | StopKind;
 
 const DAY = 86_400_000;
 /** Before a free trial is charged: a week for a long one. */
@@ -75,6 +85,10 @@ const KEPT_DAYS = 90;
 const NIGHT_PAGES = 200;
 const NIGHT_EMAILS = 200;
 const TIMEOUT_MS = 10_000;
+/** Ended while the person who pressed waits; the daily job does the rest. */
+const PRESS_ENDS = 200;
+const PRESS_MS = 20_000;
+const ENDS_AT_ONCE = 5;
 
 type Fields = Record<string, unknown>;
 const record = (value: unknown): Fields =>
@@ -114,6 +128,7 @@ export interface Paying {
   id: string;
   orderId: string;
   workspaceId: string;
+  itemId: string | null;
   status: 'trialing' | 'active' | 'past_due' | 'ended';
   email: string | null;
   seller: string;
@@ -165,6 +180,7 @@ export function readPaying(value: unknown): Paying | null {
     id,
     orderId,
     workspaceId,
+    itemId: idOf(sub.itemId),
     status,
     email: email.length <= 254 && EMAIL.test(email) ? email : null,
     seller: line(record(sub.seller).displayName, 60),
@@ -440,7 +456,7 @@ const tellCancelled = async (work: Work, id: string, one: Paying) =>
 const act = (work: Work, id: string, kind: NoticeKind, one: Paying) =>
   kind === 'money-back'
     ? moneyBack(work, one)
-    : kind === 'page-gone'
+    : kind === 'page-gone' || kind === 'item-gone' || kind === 'taken-down'
       ? Promise.resolve<Result>('done')
       : kind === 'second'
         ? one.ending || one.status === 'ended'
@@ -686,12 +702,12 @@ async function endSecond(work: Work, one: Paying, now: Date) {
 }
 
 /** The memberships of one status; `whole` is false when some are missing. */
-async function paying(work: Work, status: Paying['status']) {
+async function paying(work: Work, status: Paying['status'], itemId?: string) {
   const found: Paying[] = [];
   for (let page = 1; page <= NIGHT_PAGES; page++) {
     const { status: said, body } = await ask(
       work,
-      `subscriptions?${new URLSearchParams({ status, page: String(page), limit: '100' })}`
+      `subscriptions?${new URLSearchParams({ status, ...(itemId ? { itemId } : {}), page: String(page), limit: '100' })}`
     );
     const { docs } = record(body);
     if (said !== 200 || !Array.isArray(docs)) return { found, whole: false };
@@ -701,6 +717,69 @@ async function paying(work: Work, status: Paying['status']) {
     if (docs.length < 100) return { found, whole: true };
   }
   return { found, whole: false };
+}
+
+export interface EndedTogether {
+  ended: number;
+  /** Not ended yet, or nobody could say: the daily job goes on with them. */
+  left: boolean;
+}
+
+/**
+ * Ends everyone's memberships of one item with their period, or a page's at
+ * once. Kept first, so the daily job finishes what this can't, and catches
+ * someone who pays on a page they opened before. Money already paid stays
+ * where it is: refunding is the creator's.
+ */
+export async function endTogether(
+  env: MemberEnv,
+  settings: MailSettings,
+  what: { workspaceId: string; by: string } & (
+    { itemId: string } | { siteId: string }
+  ),
+  now = new Date()
+): Promise<EndedTogether> {
+  const work = { env, settings };
+  const until = Date.now() + PRESS_MS;
+  const [kind, about]: [StopKind, string] =
+    'itemId' in what
+      ? ['item-gone', itemStop(what.workspaceId, what.itemId)]
+      : ['taken-down', what.siteId];
+  await writeStop(env, { kind, about, by: what.by }, now);
+  if (!settings.config) return { ended: 0, left: true };
+  const items =
+    'itemId' in what
+      ? [what.itemId]
+      : await membershipItems(env.DB, what.siteId);
+  const read = await Promise.all(
+    items.flatMap((id) =>
+      (['trialing', 'active', 'past_due'] as const).map((status) =>
+        paying(work, status, id)
+      )
+    )
+  );
+  const mine = read
+    .flatMap(({ found }) => found)
+    .filter(
+      (one) =>
+        one.workspaceId === what.workspaceId &&
+        (kind === 'taken-down' || !one.ending)
+    );
+  let left = read.some(({ whole }) => !whole) || mine.length > PRESS_ENDS;
+  let ended = 0;
+  for (let at = 0; at < Math.min(mine.length, PRESS_ENDS); at += ENDS_AT_ONCE) {
+    if (Date.now() > until) return { ended, left: true };
+    const results = await Promise.all(
+      mine
+        .slice(at, at + ENDS_AT_ONCE)
+        .map((one) =>
+          end(work, one, kind === 'taken-down' ? 'now' : 'at_period_end')
+        )
+    );
+    ended += results.filter((one) => one === 'done').length;
+    left ||= results.some((one) => one !== 'done');
+  }
+  return { ended, left };
 }
 
 const failed = (what: string, error: unknown) =>
@@ -713,7 +792,8 @@ async function leftovers(work: Work, now: Date, night: MemberNight) {
   const { results } = await selling
     .prepare(
       `SELECT id, kind, about, made_at AS at FROM member_notices
-       WHERE done_at IS NULL AND kind != 'page-gone'
+       WHERE done_at IS NULL
+       AND kind NOT IN ('page-gone', 'item-gone', 'taken-down')
        AND (tries < ?1 OR kind = 'money-back')
        ORDER BY tries, made_at LIMIT 100`
     )
@@ -774,7 +854,8 @@ export async function runMemberNight(
   try {
     await sellingDb(env)
       .prepare(
-        `DELETE FROM member_notices WHERE made_at < ?1 AND kind != 'page-gone'
+        `DELETE FROM member_notices WHERE made_at < ?1
+         AND kind NOT IN ('page-gone', 'item-gone', 'taken-down')
          AND (done_at IS NOT NULL OR kind != 'money-back')`
       )
       .bind(new Date(now.getTime() - KEPT_DAYS * DAY).toISOString())
@@ -796,9 +877,13 @@ export async function runMemberNight(
       now
     );
     const twice = secondOnes(all);
+    const stops = await readStops(env);
     for (const one of all)
       try {
-        if (twice.has(one.id) && (await endSecond(work, one, now)))
+        const stop = stopOf(one, stops);
+        if (stop) {
+          if ((await end(work, one, stop)) === 'done') night.ended += 1;
+        } else if (twice.has(one.id) && (await endSecond(work, one, now)))
           night.ended += 1;
         else if (!gone.has(one.workspaceId))
           await remind(work, one, now, night);

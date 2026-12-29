@@ -101,7 +101,8 @@
 //   publish checks' product-empty (#357). Another workspace's is 404.
 // - PUT on the same address (workspaces.items.update): the item's content,
 //   whole, as Buildbase saves it: a benefit left out is gone (#1597).
-// - POST its /publish: a draft goes out, published from now (#1597).
+// - POST its /publish: a draft goes out, published from now (#1597); and
+//   its /archive takes it off sale (#386).
 // - GET /api/v1/public/workspaces/:id/releases (workspaces.releases.list):
 //   the releases of the workspace's file series, by `seriesId` and
 //   `status`. A file item has one release, published unless its content is
@@ -2515,9 +2516,9 @@ export function createSelling({
       return { status: 200, body: ownItemView(entry) };
     }
 
-    const [, publishWorkspace, publishItem] =
+    const [, publishWorkspace, publishItem, move] =
       path.match(
-        /^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)\/publish$/
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)\/(publish|archive)$/
       ) ?? [];
     if (publishWorkspace && method === 'POST') {
       const refused = member?.(publishWorkspace);
@@ -2525,8 +2526,13 @@ export function createSelling({
       const entry = items.get(publishItem);
       if (!entry || entry.workspaceId !== publishWorkspace)
         return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
-      entry.item.status = 'published';
-      entry.item.publishedAt = iso();
+      if (move === 'archive') {
+        entry.item.status = 'archived';
+        entry.item.archivedAt = iso();
+      } else {
+        entry.item.status = 'published';
+        entry.item.publishedAt = iso();
+      }
       return { status: 200, body: ownItemView(entry) };
     }
 
@@ -2815,12 +2821,21 @@ export function createSelling({
       // Each payment toward the order, the deposit and the rest apart.
       const paidParts = order.parts?.filter((one) => one.status === 'paid');
       // A membership joined with a free trial has paid nothing (#346).
-      const free = memberships.of(saleId)?.status === 'trialing';
+      const joined = memberships.of(saleId);
+      const free = joined?.status === 'trialing';
       const payments = (
-        paidParts ?? (free ? [] : [{ index: 0, amount: order.total }])
+        paidParts ??
+        // Months paid since, as POST /e2e/membership gave them.
+        joined?.paid ??
+        (free ? [] : [{ index: 0, amount: order.total }])
       ).map((one) => ({
         id: hex24(`payment:${saleId}:${one.index}`),
-        ...(paidParts ? {} : { kind: 'full', paidAt: order.paidAt }),
+        ...(paidParts
+          ? {}
+          : {
+              kind: one.kind ?? 'full',
+              paidAt: one.paidAt ?? order.paidAt,
+            }),
         amount: one.amount,
         refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
       }));

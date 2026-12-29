@@ -34,8 +34,17 @@ import { formatPrice } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { givesFiles } from '@/lib/selling/download-files';
 import { mayResendReceipt } from '@/lib/selling/order-receipt';
-import { type RefundRace, refundWhatIsLeft } from '@/lib/selling/refund-race';
-import { readSaleDetail, type SaleDetail } from '@/lib/selling/sales';
+import {
+  type RefundAsk,
+  type RefundRace,
+  refundOnePayment,
+  refundWhatIsLeft,
+} from '@/lib/selling/refund-race';
+import {
+  paymentRefunds,
+  readSaleDetail,
+  type SaleDetail,
+} from '@/lib/selling/sales';
 import { ORDER_HELP } from '@/lib/selling/help-places';
 import { ORDER_WORDS } from '@/lib/selling/order-words';
 import {
@@ -330,6 +339,15 @@ function OrderSheet({
   );
 }
 
+/** A payment's day, for a button's name to a screen reader. */
+const dayOf = (iso: string) =>
+  iso
+    ? new Date(iso).toLocaleDateString('en-GB', {
+        dateStyle: 'long',
+        timeZone: 'UTC',
+      })
+    : '';
+
 function OrderDetail({
   workspaceId,
   canRefund,
@@ -356,7 +374,8 @@ function OrderDetail({
   // The hook refunds nothing, and says nothing, until the SDK knows who is
   // signed in: a press in the page's first moment would ask for nothing.
   const ready = Boolean(useSaaSAuth().user?.id);
-  const [asking, setAsking] = useState(false);
+  // What the open question gives back: all that's left, or one payment (#386).
+  const [asking, setAsking] = useState<'all' | (string & {}) | null>(null);
   const [reason, setReason] = useState('');
   const [failed, setFailed] = useState(false);
   // Somebody else refunded while the sheet was open (#1553).
@@ -397,28 +416,88 @@ function OrderDetail({
     // people refunding at once only one sends money back. An order paid
     // in parts (#395) goes back one payment at a time, read on its own
     // first, since the list leaves payments out (refund-race.ts).
-    const run = await refundWhatIsLeft<SaleView>({
+    const how = {
       shown: detail,
       reason: reason.trim().slice(0, 500) || undefined,
-      refund: (ask) => refund(detail.id, ask),
+      refund: (ask: RefundAsk) => refund(detail.id, ask),
       read: () => sales.get(workspaceId, detail.id).catch(() => null),
-    });
+    };
+    const run =
+      asking && asking !== 'all'
+        ? await refundOnePayment<SaleView>({ ...how, paymentId: asking })
+        : await refundWhatIsLeft<SaleView>(how);
     // Some of it may have gone back before a payment was refused, or
     // somebody else refunded it: the sheet then shows the order as it
     // stands now, and what is still left to refund.
     if (run.last) onRefunded(run.last);
     if (run.raced) {
       setRaced(run.raced);
-      setAsking(false);
+      setAsking(null);
       return;
     }
     if (!run.done) {
       setFailed(true);
       return;
     }
-    setAsking(false);
+    setAsking(null);
     toast.show(WORDS.sheet.refunded_toast);
   };
+
+  const start = (what: string) => {
+    setRaced(null);
+    setFailed(false);
+    reset();
+    setAsking(what);
+  };
+  const mayRefund =
+    canRefund &&
+    sellerMayRefund({ shape: detail.shape } as Pick<SaleView, 'shape'>);
+  const single = mayRefund && !unread ? paymentRefunds(detail) : [];
+  /** The question before money goes back, under what was pressed. */
+  const confirm = (lead: string, amount: string) => (
+    <div className="flex flex-col gap-3" data-order-refund-confirm>
+      <p className="m-0">{lead}</p>
+      <label className="flex flex-col gap-1">
+        <span>{WORDS.sheet.reason}</span>
+        <textarea
+          value={reason}
+          maxLength={500}
+          rows={2}
+          onChange={(event) => setReason(event.target.value)}
+          className="border-lv-line bg-lv-surface rounded-app-md border px-3 py-2"
+        />
+      </label>
+      {failed && !race ? (
+        <p role="alert" className="m-0">
+          {WORDS.sheet.cantRefund}{' '}
+          {/* Always a next step (#1040): the reason when there is
+                      one, else what to do. */}
+          {error || WORDS.sheet.tryAgain}
+        </p>
+      ) : null}
+      <DialogActions>
+        <button
+          type="button"
+          disabled={refunding || sending}
+          onClick={() => setAsking(null)}
+          className={buttonClasses('outline')}
+        >
+          {WORDS.sheet.cancel}
+        </button>
+        <button
+          type="button"
+          disabled={refunding || sending || !ready}
+          onClick={() => void send()}
+          className={buttonClasses('danger-fill')}
+          data-order-refund-send
+        >
+          {refunding || sending
+            ? WORDS.sheet.refunding
+            : WORDS.sheet.refundAll(amount)}
+        </button>
+      </DialogActions>
+    </div>
+  );
 
   const section = 'flex min-w-0 flex-col gap-2';
   const head = 'text-app-body m-0 font-semibold';
@@ -524,26 +603,62 @@ function OrderDetail({
                 </p>
               ) : detail.payments.length ? (
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                  {detail.payments.toReversed().map((one) => (
-                    <li key={one.id} className="flex justify-between gap-4">
-                      <span>
-                        {one.at ? <LocalTime iso={one.at} /> : null}
-                        {one.kind === 'change' ? (
-                          <span className={`${hint} block`}>
-                            {WORDS.sheet.member.change}
+                  {detail.payments.toReversed().map((one) => {
+                    const back = single.find(({ id }) => id === one.id);
+                    const sum = back ? money(back.left, cur) : '';
+                    return (
+                      <li
+                        key={one.id}
+                        className="flex flex-col gap-2"
+                        data-order-payment={one.id}
+                      >
+                        <div className="flex justify-between gap-4">
+                          <span>
+                            {one.at ? <LocalTime iso={one.at} /> : null}
+                            {one.kind === 'change' ? (
+                              <span className={`${hint} block`}>
+                                {WORDS.sheet.member.change}
+                              </span>
+                            ) : null}
+                            {one.refunded ? (
+                              <span className={`${hint} block`}>
+                                {WORDS.sheet.member.back(
+                                  money(one.refunded, cur)
+                                )}
+                              </span>
+                            ) : null}
                           </span>
-                        ) : null}
-                        {one.refunded ? (
-                          <span className={`${hint} block`}>
-                            {WORDS.sheet.member.back(money(one.refunded, cur))}
+                          <span className="tabular-nums">
+                            {money(one.amount, cur)}
                           </span>
-                        ) : null}
-                      </span>
-                      <span className="tabular-nums">
-                        {money(one.amount, cur)}
-                      </span>
-                    </li>
-                  ))}
+                        </div>
+                        {!back ? null : asking === one.id ? (
+                          confirm(
+                            back.ends === 'no'
+                              ? WORDS.sheet.member.oneStays(sum)
+                              : back.ends === 'first'
+                                ? WORDS.sheet.member.oneFirst(sum)
+                                : WORDS.sheet.member.oneEnds(sum),
+                            sum
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => start(one.id)}
+                            disabled={refunding || sending}
+                            className={buttonClasses('outline', 'self-start')}
+                            aria-label={WORDS.sheet.member.oneOf(
+                              sum,
+                              dayOf(one.at)
+                            )}
+                            data-order-payment-refund
+                          >
+                            {WORDS.sheet.member.one}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className={hint}>{WORDS.sheet.member.none}</p>
@@ -652,71 +767,26 @@ function OrderDetail({
             <p className={hint}>{WORDS.sheet.platformRefunds}</p>
           ) : !canRefund ? (
             <p className={hint}>{WORDS.sheet.notYours}</p>
-          ) : !asking ? (
+          ) : asking !== 'all' ? (
             <button
               type="button"
-              onClick={() => {
-                setRaced(null);
-                setFailed(false);
-                reset();
-                setAsking(true);
-              }}
+              onClick={() => start('all')}
               className={buttonClasses('outline', 'self-start')}
               data-order-refund-start
             >
               {WORDS.sheet.refundAll(left)}
             </button>
           ) : (
-            <div className="flex flex-col gap-3" data-order-refund-confirm>
-              <p className="m-0">
-                {!detail.ship
-                  ? detail.renews
-                    ? WORDS.sheet.member.refund(left)
-                    : WORDS.sheet.refundLead(left)
-                  : detail.ship.standing === 'to-ship'
-                    ? WORDS.sheet.refundUnsent(left)
-                    : WORDS.sheet.refundSent(left)}
-              </p>
-              <label className="flex flex-col gap-1">
-                <span>{WORDS.sheet.reason}</span>
-                <textarea
-                  value={reason}
-                  maxLength={500}
-                  rows={2}
-                  onChange={(event) => setReason(event.target.value)}
-                  className="border-lv-line bg-lv-surface rounded-app-md border px-3 py-2"
-                />
-              </label>
-              {failed && !race ? (
-                <p role="alert" className="m-0">
-                  {WORDS.sheet.cantRefund}{' '}
-                  {/* Always a next step (#1040): the reason when there is
-                      one, else what to do. */}
-                  {error || WORDS.sheet.tryAgain}
-                </p>
-              ) : null}
-              <DialogActions>
-                <button
-                  type="button"
-                  disabled={refunding || sending}
-                  onClick={() => setAsking(false)}
-                  className={buttonClasses('outline')}
-                >
-                  {WORDS.sheet.cancel}
-                </button>
-                <button
-                  type="button"
-                  disabled={refunding || sending || !ready}
-                  onClick={() => void send()}
-                  className={buttonClasses('danger-fill')}
-                  data-order-refund-send
-                >
-                  {refunding || sending
-                    ? WORDS.sheet.refunding
-                    : WORDS.sheet.refundAll(left)}
-                </button>
-              </DialogActions>
-            </div>
+            confirm(
+              !detail.ship
+                ? detail.renews
+                  ? WORDS.sheet.member.refund(left)
+                  : WORDS.sheet.refundLead(left)
+                : detail.ship.standing === 'to-ship'
+                  ? WORDS.sheet.refundUnsent(left)
+                  : WORDS.sheet.refundSent(left),
+              left
+            )
           )}
         </section>
       </div>

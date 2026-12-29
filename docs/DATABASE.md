@@ -138,6 +138,7 @@ kept when the page is removed for good, as a payment's record.
 `0107_memberships.sql` adds what a Membership's sale card showed, and
 `0108_member_notices.sql` is for `member_notices`, what a membership's
 events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385)).
+`0113_member_stops.sql` adds who ended many memberships at once to it.
 `0111_buyer_erasures.sql` is for `buyer_erasures`, which buyers' orders
 were forgotten after Buildbase erased the buyer
 ([SELLING.md](SELLING.md#buyers-buildbase-erased-1572)).
@@ -192,7 +193,7 @@ addresses a page holds and its reports:
 | `buyer_emails`           | email a creator wrote to buyers (#279): subject, message, seller's name, who it was for (`audience`), where it stands, when it may start                                                                                                                                                                                                 |
 | `buyer_email_recipients` | copy of one: the order, or the sign-up (`person`), that said yes and when, where it stands, tries, and a one-way hash of page and address once sent; its id is the stop link's code; no address or name                                                                                                                                  |
 | `buyer_email_stops`      | buyer who asked a page to stop, by that hash, and when                                                                                                                                                                                                                                                                                   |
-| `member_notices`         | email about a membership, or end to ask Buildbase for (#385): its event or day, the kind, Buildbase's subscription, when, tries and when it was done; no address                                                                                                                                                                         |
+| `member_notices`         | email about a membership, or end to ask Buildbase for (#385): its event or day, the kind, Buildbase's subscription, when, tries, when it was done and, for many ended at once, who did it; no address                                                                                                                                    |
 | `checkout_reminders`     | unpaid checkout whose buyer asked for one reminder (#279): the order, when they asked, where it stands, tries, and the same hash once sent; its id is the stop link's code; no address                                                                                                                                                   |
 | `buyer_erasures`         | part of an erasure at Buildbase whose orders were forgotten (#1572): its run and part, how many orders, whether the webhook or the nightly look heard of it, and when; no order, name or address; without a row it is still to do                                                                                                        |
 | `ops_flags`              | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                                                                                                                                                    |
@@ -324,7 +325,9 @@ delivery or a refund, and the whole row of a checkout nobody paid after 2
 days. `service_mails` (0083) says which email went for which order, and
 nothing else. `member_notices` (0108) says which email about a membership
 went, or which end is still to be asked for: ids, one word and times. The
-daily job deletes a row after 90 days.
+daily job deletes a row after 90 days, but keeps one that ends a whole
+membership's or page's members, with the Buildbase id of who pressed
+(`made_by`, 0113), while it holds.
 
 `buyer_emails`, `buyer_email_recipients` and `buyer_email_stops` (0065) hold
 no buyer's address or name: a copy names an order, and the address is read

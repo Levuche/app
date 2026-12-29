@@ -207,6 +207,7 @@ async function shoot(page: Page, info: TestInfo, name: string) {
     [320, 'light'],
     [390, 'light'],
     [390, 'dark'],
+    [820, 'light'],
     [1440, 'light'],
     [1440, 'dark'],
   ] as const) {
@@ -380,6 +381,154 @@ test('a fan joins, reads what members read, moves up and cancels; the creator se
   await page.goto(mine);
   await expect(page.locator('[data-membership="ended"]')).toBeVisible();
   await expectNoA11yViolations(page);
+});
+
+/** Someone joins at the first tier; their order's id. */
+async function joinAsFan(
+  page: Page,
+  request: APIRequestContext,
+  sold: Awaited<ReturnType<typeof selling>>,
+  paid: object[]
+) {
+  await page.context().clearCookies();
+  await page.goto(sold.buy);
+  await page.getByLabel('Your name').fill('Test Fan');
+  await page
+    .getByLabel('Your email')
+    .fill(`fan-${randomUUID().slice(0, 8)}@example.com`);
+  await page.getByRole('radio', { name: /Fan, by the month/ }).check();
+  await page.getByRole('checkbox', { name: /I agree to pay/ }).check();
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await page.getByRole('button', { name: /^Pay/ }).click();
+  await expect(page.locator('[data-order-membership]')).toBeVisible();
+  await signInAs(page, sold.creator);
+  await page.goto(sold.members);
+  await page.getByRole('button', { name: 'End Test Fan’s membership' }).click();
+  const href = await page
+    .locator('#member-end')
+    .getByRole('link', { name: 'their order' })
+    .getAttribute('href');
+  const orderId = /order=([a-f0-9]{24})/.exec(href ?? '')?.[1];
+  expect(orderId).toBeTruthy();
+  await post(request, '/e2e/membership', {
+    orderId,
+    status: 'active',
+    trialEnd: null,
+    paid,
+  });
+  return orderId!;
+}
+
+test('a creator gives one month back, then ends a membership with its members (#386)', async ({
+  page,
+  request,
+}, info) => {
+  test.setTimeout(150_000);
+  page.setDefaultTimeout(20_000);
+  const sold = await selling(page, request, 'Ending club page');
+  const month = (index: number, kind: string, on: number) => ({
+    index,
+    kind,
+    amount: 500,
+    paidAt: `2026-0${on}-05T09:00:00.000Z`,
+  });
+  const orderId = await joinAsFan(page, request, sold, [
+    month(0, 'full', 1),
+    month(1, 'renewal', 2),
+    month(2, 'renewal', 3),
+  ]);
+  const store = `${APP}/sites/${sold.id}/selling`;
+
+  // Each month paid can go back alone, and says what that does.
+  await page.goto(`${store}/orders?order=${orderId}`);
+  const payments = page.locator('[data-order-payment]');
+  await expect(payments).toHaveCount(3);
+  const ask = page.locator('[data-order-refund-confirm]');
+  await payments.nth(2).locator('[data-order-payment-refund]').click();
+  await expect(ask).toContainText('the payment they joined with');
+  await ask.getByRole('button', { name: 'Keep the order' }).click();
+  await payments.nth(1).locator('[data-order-payment-refund]').click();
+  await expect(ask).toContainText('It doesn’t end their membership');
+  await expect(ask).toHaveCount(1);
+  await expectNoA11yViolations(page, '#order-sheet');
+  await shoot(page, info, 'refund-one');
+  await ask.locator('[data-order-refund-send]').click();
+  await expect(payments.nth(1)).toContainText('$5 refunded');
+  await expect(payments.nth(0)).not.toContainText('refunded');
+  await expect(ask).toHaveCount(0);
+  // The latest month is still there to give back, on its own button too.
+  await expect(page.locator('[data-order-refund-start]')).toHaveText(
+    'Refund $5'
+  );
+
+  // Off sale: asked first, since someone pays for it.
+  await page.goto(`${store}/products`);
+  await page
+    .getByRole('button', { name: /Test club/ })
+    .first()
+    .click();
+  await page.locator('[data-membership-archive]').click();
+  const off = page.getByRole('dialog', { name: 'Take it off sale?' });
+  await expect(off).toContainText('1 person is a member and pays for it.');
+  const box = off.getByRole('checkbox', { name: 'End their memberships too' });
+  await expect(box).toBeChecked();
+  await expectNoA11yViolations(page, '#membership-off');
+  await shoot(page, info, 'off-sale');
+  await box.uncheck({ force: true });
+  await expect(off).toContainText('They stay members and go on paying');
+  await off.getByRole('button', { name: 'Keep it on sale' }).click();
+  await expect(off).toBeHidden();
+  await page.locator('[data-membership-archive]').click();
+  await expect(box).toBeChecked();
+  await off.locator('[data-membership-off-go]').click();
+  await expect(page.getByRole('status').first()).toContainText(
+    '1 membership is ending'
+  );
+  await expect(page.locator('[data-membership-publish]')).toBeVisible();
+  await page.goto(sold.members);
+  await expect(page.locator('[data-member-group="ending"]')).toBeVisible();
+});
+
+test('the team takes a page down and ends its memberships at once (#386)', async ({
+  page,
+  request,
+}, info) => {
+  test.setTimeout(150_000);
+  page.setDefaultTimeout(20_000);
+  const sold = await selling(page, request, 'Taken down club');
+  await joinAsFan(page, request, sold, [
+    { index: 0, kind: 'full', amount: 500, paidAt: '2026-01-05T09:00:00.000Z' },
+  ]);
+  d1(
+    `INSERT INTO reports (id, site_id, handle, reason, version, snapshot, visitor)
+       SELECT '${randomUUID()}', s.id, '${sold.handle}', 'spam', v.number,
+         v.snapshot, '${randomUUID()}'
+       FROM sites s JOIN versions v ON v.site_id = s.id AND v.number = 2
+       WHERE s.workspace_id = '${sold.id}';`
+  );
+  // In STAFF_USER_IDS in e2e/e2e.env.
+  await signInAs(page, 'e2e-staff');
+  await page.goto(`${APP}/staff?q=${sold.handle}`);
+  const reported = page.locator(`[data-reported="${sold.handle}"]`);
+  await reported.getByRole('button', { name: `Pause ${sold.handle}` }).click();
+  // Paused without it, its members still pay: the team can end them after.
+  await page.goto(`${APP}/staff?q=${sold.handle}`);
+  const paused = page.locator(`[data-paused="${sold.handle}"]`);
+  const end = paused.locator('[data-end-members]');
+  await expect(end).toContainText('Nothing is refunded by this');
+  await expectNoA11yViolations(page);
+  await shoot(page, info, 'staff-end');
+  await end.getByRole('checkbox').check({ force: true });
+  await end.getByRole('button', { name: 'End its memberships now' }).click();
+  await expect(page.getByRole('status').first()).toHaveText(
+    'The memberships are ended.'
+  );
+  await page.goto(`${APP}/staff?q=${sold.handle}`);
+  await expect(paused.locator('[data-members-ended]')).toBeVisible();
+  await expect(end).toHaveCount(0);
+  await signInAs(page, sold.creator);
+  await page.goto(sold.members);
+  await expect(page.locator('[data-member-group="ended"]')).toBeVisible();
 });
 
 test('only the owner and admins see a page’s members (#386)', async ({
