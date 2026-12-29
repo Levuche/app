@@ -99,6 +99,23 @@ test('a new secret', async ({ page, request }) => {
     .getByRole('button', { name: 'Make a new secret for' })
     .click();
   await shot(page, '10-new-secret-question');
+  await page
+    .getByRole('dialog', { name: 'Make a new secret?' })
+    .getByRole('button', { name: 'Make a new secret' })
+    .click();
+  await expect(once(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await shot(page, '10b-new-secret-made', '[data-apps]');
+  await page.waitForTimeout(4500);
+  await app(page).locator('summary').click();
+  await shot(page, '10c-change-events', '[data-app]');
+  await app(page).getByText('Someone answers a form').last().click();
+  await app(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(app(page)).toContainText('Choose at least one event');
+  await shot(page, '10d-no-event', '[data-app]');
+  await app(page).getByLabel('Something is sold').check({ force: true });
+  await app(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await shot(page, '10e-saved', '[data-app]');
 });
 
 test('removing', async ({ page, request }) => {
@@ -125,7 +142,10 @@ test('stopped, and what went', async ({ page, request }) => {
   );
   await page.reload();
   await shot(page, '14-stopped', '[data-apps]');
+  await page.waitForTimeout(1000);
   await shot(page, '15-sent-list', '[data-sends]');
+  await app(page).getByRole('button', { name: 'Start again' }).click();
+  await shot(page, '15b-started-again', '[data-apps]');
 });
 
 test.describe('on a phone, dark', () => {
