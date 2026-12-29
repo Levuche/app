@@ -271,7 +271,7 @@ export const SendAgain = ({
   show: boolean;
   about: string;
 }) => (
-  <PressForm {...one} press={sendAgain} name={`Send this one to ${host} again`}>
+  <PressForm {...one} press={sendAgain} name={`Send again to ${host}`}>
     Send again
   </PressForm>
 );
@@ -526,7 +526,7 @@ function Actions({
         )}
         <Button
           id={opener}
-          aria-label={`Change what ${hostOf(app.url)} gets`}
+          aria-label={`Change what it gets: ${hostOf(app.url)}`}
           aria-expanded={open}
           aria-controls={open ? panel : undefined}
           onClick={() => setOpenAt(open ? null : changed)}

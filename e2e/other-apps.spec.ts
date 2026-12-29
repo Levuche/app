@@ -133,7 +133,7 @@ test('each step that can’t be undone asks first and says what it did', async (
   await expect(app(page).locator('[data-chip]')).toHaveText('Not tested yet');
   await expect(app(page).locator('[data-apps-said="failed"]')).toHaveCount(0);
 
-  const change = app(page).getByRole('button', { name: 'Change what hook' });
+  const change = app(page).getByRole('button', { name: 'Change what it gets' });
   await change.click();
   await app(page).getByText('Someone answers a form').last().click();
   await app(page).getByRole('button', { name: 'Save', exact: true }).click();
