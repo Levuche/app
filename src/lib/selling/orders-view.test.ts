@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   shownStanding,
   buyerPaid,
+  sellerGets,
   orderNumber,
   ordersCsv,
   ordersShown,
@@ -60,7 +61,7 @@ const words = {
   standing: (standing: string) => STANDING[standing] ?? standing,
   money: (amount: number) => `$${(amount / 100).toFixed(2)}`,
   paidOf: (paid: string, total: string) => `${paid} of ${total}`,
-  eachTime: (amount: string) => `${amount} each time`,
+  firstTime: (amount: string) => `${amount} the first time`,
 };
 
 const query = (over: Record<string, unknown> = {}) => ({
@@ -201,6 +202,12 @@ test('an order shows, sorts, downloads and is found by what came in (#1482)', ()
   });
   assert.equal(buyerPaid(declined, words), '$4.50 of $9.00');
   assert.equal(buyerPaid(order(5), words), '$5.00');
+  // A membership's order holds its first payment; nothing is left of one
+  // given back.
+  const member = order(5, { renews: true, sellerAmount: 475 });
+  assert.equal(buyerPaid(member, words), '$5.00 the first time');
+  assert.equal(sellerGets(member, words), '$4.75 the first time');
+  assert.equal(sellerGets({ ...member, sellerAmount: 0 }, words), '$0.00');
   assert.match(ordersCsv([declined], words), /,\$4\.50,\$4\.50,\$0\.00/);
   assert.deepEqual(
     ids(

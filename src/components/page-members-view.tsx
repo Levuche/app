@@ -249,7 +249,9 @@ function Membership({
                       currency: preview.currency,
                     })
                   : WORDS.nothingToday,
-                then: each(preview.amount, preview.currency),
+                then: preview.from
+                  ? WORDS.firstOn(each(preview.amount, preview.currency))
+                  : each(preview.amount, preview.currency),
                 from: preview.from ?? undefined,
                 backHref: view.here,
               }

@@ -112,7 +112,8 @@ export default async function ViewFrame({ params }: Props) {
       ? previewSales(
           await sellingRecords(db, workspaceId)
             .pinnedSales(site.id, pricedBy)
-            .catch(() => [])
+            .catch(() => []),
+          viewFramePath(workspaceId, shown, path.join('/'))
         )
       : {};
   // Each uploaded picture's size and smaller copies, as live (#1202).

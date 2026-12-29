@@ -502,8 +502,8 @@ function OrderDetail({
             ) : null}
             <dt>{WORDS.sheet.fee}</dt>
             <dd className={sum}>
-              {detail.renews
-                ? WORDS.eachTime(money(detail.appFee, cur))
+              {detail.renews && detail.appFee
+                ? WORDS.firstTime(money(detail.appFee, cur))
                 : money(detail.appFee, cur)}
             </dd>
             <dt className="font-semibold">{WORDS.sheet.yours}</dt>

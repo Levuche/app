@@ -333,8 +333,9 @@ they don't in time.
 
 **End** stops someone's membership when the period they paid for ends, or
 right away. Ending it gives no money back: to do that, refund their order in
-**Orders** as well. **Refund** there gives back their latest payment, and
-their membership then ends by itself. In a free trial nothing was paid, so
+**Orders** as well. **Refund** there gives back all they paid for the latest
+month or year, a move to another tier included, and their membership then
+ends by itself. In a free trial nothing was paid, so
 there's nothing to refund.
 
 Members get an email when a free trial starts and before it's charged, when
