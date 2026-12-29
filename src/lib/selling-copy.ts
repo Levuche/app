@@ -3069,6 +3069,9 @@ export const BUYER_SELLING_WORDS = {
     },
     /** Not on a board yet (#357): under the order, once it's paid. */
     invoice: 'Download the invoice',
+    /** In its place a while after paying, when it goes by email instead. */
+    invoiceEmail: 'Email me the invoice',
+    invoiceSentTo: (email: string) => `We sent the invoice to ${email}.`,
     /** Not on a board yet (#357): above the order, when a download isn't given. */
     file: {
       'used-up':
@@ -3076,6 +3079,9 @@ export const BUYER_SELLING_WORDS = {
       gone: 'That file isn’t part of this order any more. Ask the seller if you need it.',
       'no-invoice':
         'The invoice isn’t available right now. Ask the seller if you need it.',
+      'invoice-sent': 'We sent the invoice to the email on this order.',
+      'invoice-limit':
+        'We’ve sent the invoice already. Look for the newest email, or try again tomorrow.',
       'no-payment':
         'There’s nothing to pay on this order right now. Nothing was charged.',
     },

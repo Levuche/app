@@ -4655,6 +4655,8 @@ function standInOrders(workspaceId: string) {
     },
     /** Buildbase's refusal of a download, when set. */
     refusal: null as null | { status: number; code: string },
+    /** Buildbase's refusal to email the invoice, when set. */
+    sending: null as null | { status: number; code: string },
   };
   // As Buildbase answers it: the order, with its holdings beside it (#794).
   const asBuildbase = ({ holdings, ...order }: Record<string, unknown>) => ({
@@ -4665,7 +4667,19 @@ function standInOrders(workspaceId: string) {
   const real = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
-    const token = new Headers(init?.headers).get('x-order-token');
+    const headers = new Headers(init?.headers);
+    const token = headers.get('x-order-token');
+    // The app's server asks for the same, by its key and for one visitor.
+    const asServer = '/api/v1/server/commerce/guest/orders/';
+    if (
+      url.pathname.startsWith(asServer) &&
+      headers.get('authorization') === 'Bearer org1:secret' &&
+      headers.get('x-buyer-ip')
+    )
+      url.pathname = url.pathname.replace(
+        asServer,
+        '/api/v1/guest/org1/orders/'
+      );
     calls.push({ method: init?.method ?? 'GET', path: url.pathname, token });
     const json = (status: number, value: unknown) =>
       new Response(JSON.stringify(value), {
@@ -4692,20 +4706,26 @@ function standInOrders(workspaceId: string) {
       return now.status === 200
         ? json(200, asBuildbase(now.order()))
         : json(now.status, { code: 'NO' });
+    if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/invoice/send`)
+      return now.sending
+        ? json(now.sending.status, { code: now.sending.code })
+        : json(200, { sentTo: 's•••@example.com' });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/invoice.pdf`)
-      return now.invoice === null
-        ? json(404, { success: false, message: 'No invoice' })
-        : now.invoice === 'no-issuer'
-          ? json(409, {
-              error: true,
-              message: 'The seller has not set up invoices yet.',
-              code: 'INVOICE_UNAVAILABLE',
-              problems: [{ path: 'invoice', code: 'no_issuer', message: '' }],
-            })
-          : new Response(now.invoice, {
-              status: 200,
-              headers: { 'Content-Type': 'application/pdf' },
-            });
+      return now.invoice === 'by-email'
+        ? json(403, { code: 'INVOICE_BY_EMAIL', sentTo: 's•••@example.com' })
+        : now.invoice === null
+          ? json(404, { success: false, message: 'No invoice' })
+          : now.invoice === 'no-issuer'
+            ? json(409, {
+                error: true,
+                message: 'The seller has not set up invoices yet.',
+                code: 'INVOICE_UNAVAILABLE',
+                problems: [{ path: 'invoice', code: 'no_issuer', message: '' }],
+              })
+            : new Response(now.invoice, {
+                status: 200,
+                headers: { 'Content-Type': 'application/pdf' },
+              });
     if (url.pathname === `/api/v1/guest/org1/orders/${ORDER_ID}/downloads`)
       return now.refusal
         ? json(now.refusal.status, { code: now.refusal.code })
@@ -5040,6 +5060,97 @@ test('a download comes from the order page only, counted, and its refusals are s
     const none = await serve(at(), buyEnv(), renderer);
     assert.equal(none.status, 404);
     assert.equal((await orderOf(none)).order, null);
+  } finally {
+    bb.restore();
+  }
+});
+
+test('a while after paying, the invoice goes to the order’s own email', async () => {
+  await sellingSite('orderbymail');
+  const bb = standInOrders('ws-orderbymail');
+  const order = bb.now.order;
+  bb.now.order = () => ({
+    ...order(),
+    buyer: { email: 's•••@example.com', name: null },
+  });
+  const sends = () =>
+    bb.calls.filter((one) => one.path.endsWith('/invoice/send'));
+  const at = 'https://orderbymail.levuche.page/order';
+  const press = (
+    headers: Record<string, string> = {},
+    form: Record<string, string> = { order: ORDER_ID, token: ORDER_TOKEN }
+  ) =>
+    serve(
+      new Request(`${at}/invoice-email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          ...headers,
+        },
+        body: new URLSearchParams(form).toString(),
+      }),
+      buyEnv(),
+      renderer
+    );
+  try {
+    // An old link to the download goes to the order.
+    bb.now.invoice = 'by-email';
+    const old = await serve(
+      new Request(`${at}/invoice${orderQuery()}`),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(old.status, 303);
+    assert.equal(old.headers.get('Location'), `/order${orderQuery()}`);
+    assert.equal(sends().length, 0);
+
+    // The page's own form sends it, and goes back to the order.
+    const sent = await press({ Origin: 'null' });
+    assert.equal(sent.status, 303);
+    assert.equal(
+      sent.headers.get('Location'),
+      `/order${orderQuery()}&done=invoice`
+    );
+    assert.equal(sends().length, 1);
+    assert.equal(sends()[0].token, ORDER_TOKEN);
+    const back = await orderOf(
+      await serve(
+        new Request(`${at}${orderQuery()}&done=invoice`),
+        buyEnv(),
+        renderer
+      )
+    );
+    assert.equal(back.fileNote, 'invoice-sent');
+    // Opening the order again sends nothing more.
+    assert.equal(sends().length, 1);
+
+    // Sent as often as it may be: said on the order.
+    bb.now.sending = { status: 429, code: 'RECEIPT_LIMITED' };
+    const often = await press();
+    assert.equal(often.status, 429);
+    assert.equal((await orderOf(often)).fileNote, 'invoice-limit');
+    // Too many calls at once, or no answer: try again in a moment.
+    bb.now.sending = { status: 429, code: 'GUEST_CHECKOUT_LIMITED' };
+    assert.equal((await press()).status, 503);
+    bb.now.sending = { status: 409, code: 'INVOICE_UNAVAILABLE' };
+    const none = await press();
+    assert.equal(none.status, 404);
+    assert.equal((await orderOf(none)).fileNote, 'no-invoice');
+
+    // Never by opening an address, from another site or by a wrong link.
+    const before = sends().length;
+    const opened = await serve(
+      new Request(`${at}/invoice-email${orderQuery()}`),
+      buyEnv(),
+      renderer
+    );
+    assert.equal(opened.status, 405);
+    assert.equal((await press({ Origin: 'https://evil.example' })).status, 403);
+    assert.equal(
+      (await press({}, { order: ORDER_ID, token: 'nope-nope-nope' })).status,
+      404
+    );
+    assert.equal(sends().length, before);
   } finally {
     bb.restore();
   }

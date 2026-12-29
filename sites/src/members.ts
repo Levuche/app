@@ -32,8 +32,10 @@ import {
   readMember,
   readMovePreview,
 } from '../../src/lib/selling/members.ts';
+import type { OrderLink } from '../../src/lib/selling/order.ts';
 import type { AccountEnv } from './account.ts';
 import type { OrgKey } from './buy.ts';
+import { askOrder } from './guest-order.ts';
 
 export const MEMBERS_PATH = 'members';
 export const MEMBERSHIP_PATH = 'account/membership';
@@ -56,29 +58,29 @@ export interface MembersAsk {
 async function call(
   { key, ip }: Pick<MembersAsk, 'key' | 'ip'>,
   what: string,
-  path: string,
-  { token, body }: { token?: string; body?: Record<string, unknown> } = {}
+  /** A path under the org key, or an order opened by its own link. */
+  path: string | OrderLink,
+  { body }: { body?: Record<string, unknown> } = {}
 ): Promise<{ status: number; body: unknown }> {
   try {
-    const answer = await fetch(`${key.server}${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: {
-        accept: 'application/json',
-        // An order opens by its own token, everything else by the org key.
-        ...(token
-          ? { 'x-order-token': token }
-          : { Authorization: `Bearer ${key.token}` }),
-        ...(token && ip ? { 'X-Forwarded-For': ip } : {}),
-        ...(body
-          ? {
-              'Content-Type': 'application/json',
-              'Idempotency-Key': crypto.randomUUID(),
-            }
-          : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(body ? CHANGE_TIMEOUT_MS : TIMEOUT_MS),
-    });
+    const answer =
+      typeof path === 'string'
+        ? await fetch(`${key.server}${path}`, {
+            method: body ? 'POST' : 'GET',
+            headers: {
+              accept: 'application/json',
+              Authorization: `Bearer ${key.token}`,
+              ...(body
+                ? {
+                    'Content-Type': 'application/json',
+                    'Idempotency-Key': crypto.randomUUID(),
+                  }
+                : {}),
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+            signal: AbortSignal.timeout(body ? CHANGE_TIMEOUT_MS : TIMEOUT_MS),
+          })
+        : await askOrder(key, path, ip, { timeoutMs: TIMEOUT_MS });
     if (!answer.ok) console.error(`${what} was refused (${answer.status})`);
     return {
       status: answer.status,
@@ -122,12 +124,10 @@ async function memberOf(
   asked: MembersAsk,
   order: MemberOrder
 ): Promise<Member | null | 'busy'> {
-  const { status, body } = await call(
-    asked,
-    'A membership',
-    `/api/v1/guest/${encodeURIComponent(asked.key.orgId)}/orders/${order.orderId}`,
-    { token: order.token }
-  );
+  const { status, body } = await call(asked, 'A membership', {
+    orderId: order.orderId,
+    token: order.token,
+  });
   if (status === 200) return readMember(body, order, asked.workspaceId);
   return status === 404 ? null : 'busy';
 }
