@@ -736,6 +736,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                       on: myEmails.includes(kind),
                     }))}
                   />
+                  <GuideLink
+                    guide="notifications"
+                    place="summary-emails"
+                    className="-ml-3 self-start"
+                  />
                 </SettingRow>
               ) : null}
             </Group>
@@ -758,6 +763,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     Choose apps and events
                   </Link>
                 </Allowed>
+                <GuideLink guide="other-apps" className="-ml-3 self-start" />
               </SettingRow>
             </Group>
             <Group title={GROUPS[5].title}>

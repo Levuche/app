@@ -64,9 +64,25 @@ export function guideOrder(helpGuidesSource: string): string[] {
   return slugs;
 }
 
-/** The guides to copy: every one, but `ai-agents` only where agents are on. */
-export function guidesToSync(order: string[], agentsOn: boolean): string[] {
-  return order.filter((slug) => agentsOn || slug !== 'ai-agents');
+/** What's switched on here that some guides are about (buildbase-config.ts). */
+export interface GuideSwitches {
+  agentsOn: boolean;
+  noticesOn: boolean;
+}
+
+/** Whether a guide shows here: some only where what they're about is on. */
+export function guideShown(
+  slug: string,
+  { agentsOn, noticesOn }: GuideSwitches
+): boolean {
+  if (slug === 'ai-agents') return agentsOn;
+  if (slug === 'notifications' || slug === 'other-apps') return noticesOn;
+  return true;
+}
+
+/** The guides to copy: every one that shows here. */
+export function guidesToSync(order: string[], on: GuideSwitches): string[] {
+  return order.filter((slug) => guideShown(slug, on));
 }
 
 /** `![words](pictures/name.png)` on a line of its own, as help.ts reads it. */

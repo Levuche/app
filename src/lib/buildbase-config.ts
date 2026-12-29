@@ -30,3 +30,11 @@ export const isAuthConfigured = Boolean(
  * secrets are set up; production turns it on when its own are.
  */
 export const agentsOn = process.env.NEXT_PUBLIC_AGENTS?.trim() === 'on';
+
+/**
+ * Whether the help guides on hearing about a page and on sending its events
+ * to other apps show here (docs/DEPLOY.md, TEAM_NOTICES). On for the dev app;
+ * production turns it on once TEAM_NOTICES and TEAM_SUMMARIES are on there,
+ * so its help never promises what nobody gets.
+ */
+export const noticesOn = process.env.NEXT_PUBLIC_NOTICES?.trim() === 'on';
