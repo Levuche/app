@@ -316,6 +316,11 @@ const MISSING: Record<
     say: () =>
       'The link to this preview has ended. Ask whoever sent it for a new one.',
   },
+  'test-ended': {
+    title: 'This test page has ended',
+    say: () =>
+      'A test link works for a day. Make a new one on the tools screen in Levuche.',
+  },
   'press-again': {
     title: 'This can’t be done from here',
     say: () =>

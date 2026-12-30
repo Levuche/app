@@ -9,6 +9,7 @@ import type {
 } from '@cloudflare/workers-types';
 import type { LegalLinks } from './legal';
 import type { PageFrame } from './page-layout';
+import { type ToolOn, toolsColumns, toolsOn } from './page-tools.ts';
 import { sameLook, type ShareWords, type SharingLook } from './sharing.ts';
 import {
   changedParts,
@@ -1054,6 +1055,8 @@ export function siteStore(
      * Deletes a site (#26): visitors see at once that it was removed, and
      * nothing of it can be changed until it's brought back. Its address,
      * pages, versions and pictures stay for RESTORE_DAYS, then go for good.
+     * The keys to its email tools (src/lib/email-tools.ts) go at once: they
+     * open someone's account elsewhere, so a page brought back connects again.
      * False when the site isn't this workspace's or is already deleted.
      * With `unlessSold` it asks for the first order in the same statement, so
      * one that came since the site was read keeps it too.
@@ -1073,6 +1076,18 @@ export function siteStore(
         db
           .prepare(`DELETE FROM uploads WHERE ${OWN_SITE} AND site_id = ?2`)
           .bind(workspaceId, siteId),
+        // Only of a page that was deleted just above, not of one kept
+        // because it sold.
+        ...['email_tool_sends', 'email_tools'].map((table) =>
+          db
+            .prepare(
+              `DELETE FROM ${table} WHERE site_id IN (
+                 SELECT id FROM sites
+                 WHERE id = ?2 AND workspace_id = ?1 AND status = 'deleted'
+               )`
+            )
+            .bind(workspaceId, siteId)
+        ),
       ]);
       return meta.changes > 0;
     },
@@ -3083,5 +3098,49 @@ export async function previewByCode(
     endsAt: row.endsAt,
     draft,
     showBadge: row.showBadge !== 0,
+  };
+}
+
+/**
+ * The draft behind a tools test link (src/lib/page-tools.ts), with the tools
+ * that run on it, or null when the link doesn't work any more: ended,
+ * replaced, or its page paused, deleted or another team's now.
+ */
+export async function toolTestByCode(
+  db: D1Database,
+  handle: string,
+  code: string,
+  now = new Date()
+): Promise<(PreviewFound & { kind: 'open'; tools: ToolOn[] }) | null> {
+  if (!/^[0-9a-z]{32}$/.test(code)) return null;
+  const row = await db
+    .prepare(
+      `SELECT s.id, h.handle, x.ends_at AS endsAt, s.show_badge AS showBadge,
+         ${toolsColumns('s.id')}
+       FROM page_tool_tests x
+       JOIN sites s ON s.id = x.site_id AND s.workspace_id = x.workspace_id
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE x.code = ?1 AND h.handle = ?2 AND x.ends_at > ?3
+         AND s.status NOT IN ('paused', 'deleted') AND s.showcase_for IS NULL`
+    )
+    .bind(code, handle, now.toISOString())
+    .first<{
+      id: string;
+      handle: string;
+      endsAt: string;
+      showBadge: number;
+      tools: string | null;
+      toolStops: string | null;
+    }>();
+  const draft = row && (await readDraft(db, row.id));
+  if (!row || !draft) return null;
+  return {
+    kind: 'open',
+    siteId: row.id,
+    handle: row.handle,
+    endsAt: row.endsAt,
+    draft,
+    showBadge: row.showBadge !== 0,
+    tools: toolsOn(row.tools, row.toolStops, row.id),
   };
 }

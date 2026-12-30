@@ -3,7 +3,7 @@
 // Never logs an address or a person.
 import type { D1Database } from '@cloudflare/workers-types';
 import { sendDue, type SendSettings } from './event-sends.ts';
-import { noticeRecipients } from './notice-recipients.ts';
+import { readRecipients } from './notice-recipients.ts';
 import {
   type EmailConfig,
   sendTransactionalEmail,
@@ -51,36 +51,66 @@ async function tellStopped(
     .bind((settings.now?.() ?? new Date()).toISOString(), TOLD_AT_ONCE)
     .all<{ id: string; siteId: string; url: string; pausedAt: string }>();
   for (const { id, siteId, url, pausedAt } of results) {
-    const site = await db
-      .prepare(
-        `SELECT s.workspace_id AS workspaceId, h.handle FROM sites s
-         JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
-         WHERE s.id = ?1 AND s.status != 'deleted'`
-      )
-      .bind(siteId)
-      .first<{ workspaceId: string; handle: string }>();
-    if (!site) continue;
-    const to = await noticeRecipients(
-      config,
-      site.workspaceId,
-      settings.fetchFn,
-      'event-send-stopped-members'
-    );
-    for (const [n, address] of to.entries())
-      await sendTransactionalEmail(
-        config,
-        {
-          to: address,
-          ...stoppedMessage(
-            new URL(url).hostname,
-            settings.addressOf?.(site.handle) ?? site.handle,
-            `${settings.appUrl.replace(/\/+$/, '')}/sites/${site.workspaceId}/other-apps`
-          ),
-        },
-        `event-stopped-${id}-${pausedAt}-${n}`,
-        'event-send-stopped-email',
-        settings.fetchFn
-      );
+    await tellTeam(db, { ...settings, config }, siteId, {
+      label: 'event-send-stopped',
+      key: `event-stopped-${id}-${pausedAt}`,
+      screen: 'other-apps',
+      message: (page, link) =>
+        stoppedMessage(new URL(url).hostname, page, link),
+    });
   }
   return results.length;
+}
+
+/**
+ * Emails a page's owner and admins, read now, that something they connected
+ * stopped (an address here, an email tool in email-tool-run.ts), with the
+ * link to its screen. Says whether anyone was found: `nobody` for a page that
+ * was deleted or a team with no address, `unread` when the team couldn't be
+ * read now, so asking again later may find them.
+ */
+export async function tellTeam(
+  db: D1Database,
+  settings: SendSettings & { config: EmailConfig },
+  siteId: string,
+  about: {
+    /** Named in the log when it fails, never with a person. */
+    label: string;
+    /** The same for the same stop, so nobody gets it twice. */
+    key: string;
+    /** Where to put it right: the end of the screen's address. */
+    screen: string;
+    message: (page: string, link: string) => { subject: string; text: string };
+  }
+): Promise<'told' | 'nobody' | 'unread'> {
+  const site = await db
+    .prepare(
+      `SELECT s.workspace_id AS workspaceId, h.handle FROM sites s
+       JOIN handles h ON h.site_id = s.id AND h.kind = 'site'
+       WHERE s.id = ?1 AND s.status != 'deleted'`
+    )
+    .bind(siteId)
+    .first<{ workspaceId: string; handle: string }>();
+  if (!site) return 'nobody';
+  const { config, fetchFn } = settings;
+  const to = await readRecipients(
+    config,
+    site.workspaceId,
+    fetchFn,
+    `${about.label}-members`
+  );
+  if (!to) return 'unread';
+  const words = about.message(
+    settings.addressOf?.(site.handle) ?? site.handle,
+    `${settings.appUrl.replace(/\/+$/, '')}/sites/${site.workspaceId}/${about.screen}`
+  );
+  for (const [n, address] of to.entries())
+    await sendTransactionalEmail(
+      config,
+      { to: address, ...words },
+      `${about.key}-${n}`,
+      `${about.label}-email`,
+      fetchFn
+    );
+  return to.length ? 'told' : 'nobody';
 }

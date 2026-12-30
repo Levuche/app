@@ -91,16 +91,12 @@ export async function askToConfirm(
   const at = now.toISOString();
   const key = await emailKeyOf(siteId, given.email);
   const before = await env.DB.prepare(
-    `SELECT MAX(confirmed_at) AS confirmed,
-     MAX(CASE WHEN confirmed_at IS NULL THEN asked_at END) AS asked
+    `SELECT MAX(CASE WHEN confirmed_at IS NULL THEN asked_at END) AS asked
      FROM news_signups WHERE site_id = ?1 AND email_key = ?2`
   )
     .bind(siteId, key)
-    .first<{ confirmed: string | null; asked: string | null }>();
-  if (before?.confirmed) {
-    const stopped = await stoppedAt(env, siteId, key);
-    if (!stopped || stopped < before.confirmed) return 'known';
-  }
+    .first<{ asked: string | null }>();
+  if (await onTheList(env, siteId, given.email)) return 'known';
   if (
     before?.asked &&
     before.asked > new Date(now.getTime() - DAY_MS).toISOString()
@@ -147,8 +143,33 @@ export async function askToConfirm(
   return 'failed';
 }
 
+/**
+ * Whether this address confirmed a sign-up on the page and hasn't stopped its
+ * emails since.
+ */
+export async function onTheList(
+  env: { DB: D1Database },
+  siteId: string,
+  email: string
+): Promise<boolean> {
+  const key = await emailKeyOf(siteId, email);
+  const row = await env.DB.prepare(
+    `SELECT MAX(confirmed_at) AS confirmed FROM news_signups
+     WHERE site_id = ?1 AND email_key = ?2`
+  )
+    .bind(siteId, key)
+    .first<{ confirmed: string | null }>();
+  if (!row?.confirmed) return false;
+  const stopped = await stoppedAt(env, siteId, key);
+  return !stopped || stopped < row.confirmed;
+}
+
 /** When this address last asked the page to stop, or null. */
-async function stoppedAt(env: Env, siteId: string, key: string) {
+export async function stoppedAt(
+  env: { DB: D1Database },
+  siteId: string,
+  key: string
+): Promise<string | null> {
   const row = await sellingDb(env)
     .prepare(
       `SELECT stopped_at AS at FROM buyer_email_stops
@@ -206,6 +227,26 @@ export async function confirmSignup(
     .bind(code, now.toISOString())
     .run();
   return meta.changes > 0;
+}
+
+/**
+ * Confirms a sign-up, now or before, and gives it, for what hears of a new
+ * subscriber. Null when the link confirms nothing: it's too old, unknown, or
+ * they stopped the page's emails since.
+ */
+export async function confirmedBy(
+  env: Env,
+  code: string,
+  now = new Date()
+): Promise<{ siteId: string; answerId: string } | null> {
+  await confirmSignup(env, code, now);
+  if ((await confirmLink(env, code, now))?.state !== 'done') return null;
+  return env.DB.prepare(
+    `SELECT site_id AS siteId, answer_id AS answerId FROM news_signups
+     WHERE id = ?1`
+  )
+    .bind(code)
+    .first<{ siteId: string; answerId: string }>();
 }
 
 /** A page's confirmed sign-ups, the latest first. */
