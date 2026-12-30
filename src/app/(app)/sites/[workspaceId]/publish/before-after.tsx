@@ -91,7 +91,7 @@ export function BeforeAfter({
         {both ? (
           // One at a time where two don't fit.
           <SegmentedControl
-            label={say('Before and after')}
+            label={say('Before or after')}
             value={side}
             onChange={setSide}
             options={[
