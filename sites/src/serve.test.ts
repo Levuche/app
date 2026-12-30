@@ -8,6 +8,7 @@ import {
   standInEmailTools,
 } from '../../src/test/email-tool-stand-in.mjs';
 import { eventAddresses } from '../../src/lib/event-sends.ts';
+import { emailKeyOf } from '../../src/lib/selling/buyer-emails.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -3119,6 +3120,26 @@ test('a newsletter sign-up is asked to confirm, only where its creator can write
     assert.match(await thanks(on), /:sent confirm/);
     // Both are in the creator's answers either way.
     assert.equal((await answersOf(siteId)).length, 2);
+    // Asked and not confirmed yet: typing it again changes nothing.
+    assert.deepEqual(await signUp('b@example.com', on), []);
+    assert.equal(await toTool(), 1);
+    // Once confirmed, a sign-up reaches a tool connected since then.
+    await env.DB.prepare(
+      `UPDATE news_signups SET confirmed_at = asked_at WHERE site_id = ?1`
+    )
+      .bind(siteId)
+      .run();
+    assert.deepEqual(await signUp('b@example.com', on), []);
+    assert.equal(await toTool(), 2);
+    // Not after they stopped the page's emails: they're asked again.
+    await env.DB.prepare(
+      `INSERT INTO buyer_email_stops (site_id, email_key, stopped_at)
+       VALUES (?1, ?2, '2099-01-01T00:00:00.000Z')`
+    )
+      .bind(siteId, await emailKeyOf(siteId, 'b@example.com'))
+      .run();
+    assert.deepEqual(await signUp('b@example.com', on), ['b@example.com']);
+    assert.equal(await toTool(), 2);
   } finally {
     globalThis.fetch = real;
     await killSwitch(false);

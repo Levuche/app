@@ -1421,7 +1421,16 @@ server sends the sign-up on after it was kept.
   from before the tool was connected aren't sent.
 - **What.** The email address, in small letters, and nothing else. It's read
   from `form_answers` when it's sent, so a sign-up deleted meanwhile is never
-  sent on, and no table or log has it.
+  sent on, and no table or log has it. While a send may still go, it has the
+  same one-way hash of page and address as `news_signups`.
+- **Stopped the page's emails.** Someone who pressed the stop link
+  ([SELLING.md](SELLING.md)) is never sent on after that: what waited for them
+  is taken out at once (`src/lib/stop-emails.ts`), each send looks for a stop
+  before it goes, and a confirm page left open passes nobody on. Signing up
+  again later is a new yes.
+- **Confirmed before.** Someone who confirmed once isn't asked again when they
+  sign up a second time, and goes on to the tool right away, so one connected
+  since then gets them too.
 - **The key** is pasted by the owner. No signing in through the tool yet. It's
   kept sealed (`src/lib/email-tool-keys.ts`): AES-GCM with a new IV each time,
   the row's and the page's id as additional data, under a key made with
@@ -1440,11 +1449,15 @@ server sends the sign-up on after it was kept.
 
   | Tool       | Call                                                                                        | Someone who left                                                                                                                                  | Asking to confirm                                                             |
   | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-  | Mailchimp  | `PUT /lists/{id}/members/{md5}` with `status_if_new`                                        | Keeps their state, since `status` is never sent                                                                                                   | The owner's box: `pending`                                                    |
+  | Mailchimp  | `PUT /lists/{id}/members/{md5}` with `status_if_new`                                        | Keeps their state, since `status` isn't sent to them                                                                                              | The owner's box: `pending`                                                    |
   | Kit        | `POST /v4/subscribers`, then `POST /v4/forms/{id}/subscribers`                              | The first call says they're cancelled; the second isn't made                                                                                      | Not offered: Kit's documents don't say how                                    |
   | MailerLite | `POST /api/subscribers` with the group                                                      | Refused (422) or left alone, since `resubscribe` is never sent                                                                                    | The account's own setting                                                     |
   | Klaviyo    | `GET /api/profiles` for the address, then `POST /api/profile-subscription-bulk-create-jobs` | The second call would take an unsubscribe back, so it's made only when the first says nobody left. When the first can't be read, it's tried again | The list's own setting                                                        |
   | beehiiv    | `POST /v2/publications/{id}/subscriptions` with `reactivate_existing` false                 | Stays inactive, and the answer says so                                                                                                            | The owner's box: `double_opt_override` on; else the publication's own setting |
+
+  Mailchimp may know someone only from a shop's receipts (`transactional`).
+  They never got its news and never left, so only for that answer a second call
+  sets `status`, `pending` or `subscribed` as for someone new.
 
   Someone who confirmed by Levuche's email isn't asked again. In Klaviyo, on a
   list that asks, that takes `historical_import`, which also skips the list's
@@ -1453,13 +1466,27 @@ server sends the sign-up on after it was kept.
 - **Tried** at once through `waitUntil`, then again with the waits of events to
   other apps (`RETRY_AFTER`) by the same five-minute timer
   (`src/lib/email-tool-run.ts`). One tool's sends go one after another. When it
-  says it's too much at once (429), they all wait as long as it asks.
+  says it's too much at once (429, or Mailchimp's 403 with no body), they all
+  wait as long as it asks. In each run every connection's first goes before
+  anyone's second, and one gets 20 at most (`EACH_MAX`).
+- **Sent once, and only as it's set now.** A run leases what it takes for 10
+  minutes in `leased_until`, apart from `next_at`, so a new key or list can make
+  what waits due without anyone taking one that's on its way. Before each send
+  the connection is read again: when it was disconnected, stopped, or has
+  another key, list or choice on asking, the rest go back as they were.
+- **Given up on** after the last try. The team gets one email, and no other
+  until one went again (`gave_up_at`, `gave_up_told_at`). **Send all again** on
+  the tool's card puts them all back in line for the timer, but for addresses
+  the tool refused.
 - **Stopped** when the tool refuses the key (401), doesn't let it add people
   (403), or the list is gone (404): the owner and admins get one email, and
   sign-ups wait, up to 30 days, until it works again. Checking the connection
-  starts it again, but for a 403, which reading can't show is mended.
-- **Deleted** with Disconnect, and the moment the page is deleted: a page
-  brought back connects again.
+  starts it again, but for a 403, which reading can't show is mended. An answer
+  counts only for the key, and the list, it was about. When the team can't be
+  read from Buildbase, the email goes with the next run.
+- **Deleted** with Disconnect, the moment the page is deleted (a page brought
+  back connects again), and when a showcase is claimed: the new owner connects
+  their own.
 - **Privacy wording.** `src/lib/email-tool-words.ts` has each tool's company,
   privacy policy and a sentence for the page's visitors, and
   `connectedEmailTools` says which a page uses. The screen offers the sentence
@@ -2048,7 +2075,8 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   someone else, so the page moves instead: once the add-on is paid,
   `finishClaim` points the site row at their workspace and clears the
   showcase columns in one guarded UPDATE, and every share link ends. All of
-  a page's data hangs off its site id, so it all comes along. A paid claim
+  a page's data hangs off its site id, so it all comes along, but for the
+  keys to the team's email tools, which are deleted. A paid claim
   is finished on `/claim/done`, on `/claim` and on Your pages, so a creator
   who closes the tab after paying still gets it. They land on Publish with
   "This page is yours now." **One claimer at a time** (owner, 8 Dec 2026:

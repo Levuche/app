@@ -67,6 +67,10 @@ test('an owner connects an email tool: key, list, and what it says', async ({
   );
   await paste(page, 'mailchimp', 'wrong0000e2e0madeup-us21');
   await expect(mailchimp).toContainText('Mailchimp doesn’t know this key.');
+  // A screen reader hears it too.
+  await expect(mailchimp.locator('[data-tool-heard]')).toContainText(
+    'Mailchimp doesn’t know this key.'
+  );
   await expect(mailchimp.getByLabel('Key from Mailchimp')).toHaveValue(
     'wrong0000e2e0madeup-us21'
   );
@@ -178,6 +182,37 @@ test('what went is listed without who, and a refused key asks for a new one', as
     'Studio news'
   );
   await expect(card(page, 'kit')).toContainText('••••••••-two');
+});
+
+test('sign-ups that were given up on are sent again together', async ({
+  page,
+  request,
+}) => {
+  const id = await teamPage(page, request, newCreator());
+  await page.goto(`${APP}/sites/${id}/email-tools`);
+  await connectKit(page);
+  const kit = card(page, 'kit');
+  const again = kit.getByRole('button', { name: 'Send all again to Kit' });
+  await expect(again).toHaveCount(0);
+  const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
+  for (const n of [1, 2])
+    d1(
+      `INSERT INTO email_tool_sends (id, connection_id, site_id, answer_id,
+         made_at, state, tries, next_at, outcome, done_at)
+       VALUES ('${randomUUID()}', (SELECT id FROM email_tools WHERE site_id =
+         ${site}), ${site}, 'gave-up-${n}', '2099-01-01T06:00:00.000Z',
+         'failed', 6, '2099-01-01T06:00:00.000Z', 'down',
+         '2099-01-01T06:00:00.000Z')`
+    );
+  await page.reload();
+  await expect(kit.locator('[data-tool-gave-up]')).toContainText(
+    '2 sign-ups didn’t reach Kit.'
+  );
+  await expectNoA11yViolations(page);
+  expect(await findLayoutProblems(page)).toEqual([]);
+  await again.click();
+  await expect(toast(page)).toContainText('2 sign-ups are on their way again');
+  await expect(again).toHaveCount(0);
 });
 
 test('the form is changed, and disconnecting asks first', async ({

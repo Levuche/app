@@ -31,6 +31,7 @@ import {
   askToConfirm,
   asksToConfirm,
   CONFIRM_WITHIN_MS,
+  confirmedBy,
   confirmedSignups,
   confirmLink,
   confirmSignup,
@@ -249,6 +250,30 @@ test('after a stop, only a new sign-up starts the emails again', async () => {
     (await listed()).map((one) => one.orderId),
     [again.code]
   );
+});
+
+test('a confirm page left open passes nobody on after they stopped', async () => {
+  const { code, answerId } = await signUp('fan@example.com');
+  const signup = { siteId, answerId };
+  assert.deepEqual(await confirmedBy(env(), code, later(1000)), signup);
+  // Pressed twice: still the same one.
+  assert.deepEqual(await confirmedBy(env(), code, later(2000)), signup);
+  await db
+    .prepare('INSERT INTO buyer_email_stops VALUES (?1, ?2, ?3)')
+    .bind(
+      siteId,
+      await emailKeyOf(siteId, 'fan@example.com'),
+      later(3000).toISOString()
+    )
+    .run();
+  assert.equal(await confirmedBy(env(), code, later(4000)), null);
+  // Nor from a link that's too old, or was never sent.
+  const late = await signUp('b@example.com');
+  assert.equal(
+    await confirmedBy(env(), late.code, later(CONFIRM_WITHIN_MS)),
+    null
+  );
+  assert.equal(await confirmedBy(env(), 'f'.repeat(32), NOON), null);
 });
 
 test('people are asked only where the creator could write to them', async () => {

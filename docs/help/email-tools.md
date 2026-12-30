@@ -13,10 +13,13 @@ Levuche sends one thing: the email address of each new newsletter sign-up.
 - **People who left your emails** stay out. If someone unsubscribed in your
   email tool and signs up on your page again, Levuche doesn't add them. They
   can join again through a sign-up form from the tool itself.
+- **People who stopped your page's emails** from Levuche aren't added after
+  that, unless they sign up again.
 - **People already on your list** are never added twice.
 - **People asked to confirm by an email from Levuche** are sent once they have.
 
-Sign-ups from before you connected aren't sent. You can download those on the
+Sign-ups from before you connected aren't sent, unless the person signs up
+again. You can download those on the
 **Answers** screen and add them to your tool there.
 
 It works on every page, with or without your own domain, and you don't need to
@@ -124,6 +127,8 @@ they were. That's under [Answers](answers.md).
 - **Disconnect** deletes the key at once and stops sending. People already in
   your tool stay there, and your sign-ups stay in Levuche.
 
+A change counts at once, also for sign-ups that are still waiting to go.
+
 Deleting your page deletes its keys too. If you bring the page back, connect
 your tool again.
 
@@ -139,8 +144,11 @@ your tool again.
   **Connect again** and paste a new one. Sign-ups of the last 30 days that
   waited are sent then.
 - **Your tool was down**: Levuche tries again after 5 minutes, then half an
-  hour, 2 hours, 8 hours and 16 hours. After that, choose **Send again** beside
-  the sign-up.
+  hour, 2 hours, 8 hours and 16 hours. After that it stops, and emails you
+  once. When your tool works again, choose **Send all again** on its card, or
+  **Send again** beside one sign-up.
+- **It says Not added after Send again**: that person had left your emails in
+  your tool, so they stay out.
 - **A sign-up went but you can't find the person**: they may still have to
   press the link in the email your tool sent them. Look among the people who
   haven't confirmed yet.

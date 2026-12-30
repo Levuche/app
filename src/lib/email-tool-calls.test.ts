@@ -249,6 +249,48 @@ test('Mailchimp: a 403 with no words is a pause, not a key that stopped', async 
   );
 });
 
+test('Mailchimp: checking a key takes such a 403 for a pause too', async () => {
+  const check = (first: number, body: string) => {
+    let asked = 0;
+    return checkKey('mailchimp', keyOf('mailchimp'), (async () => {
+      asked += 1;
+      return asked < first
+        ? Response.json({ account_name: 'Clay studio' })
+        : new Response(body, { status: 403 });
+    }) as typeof fetch);
+  };
+  // Asked for the account, and for its lists.
+  for (const first of [1, 2]) {
+    assert.deepEqual(await check(first, ''), { ok: false, why: 'wait' });
+    assert.deepEqual(await check(first, '{"title":"Forbidden"}'), {
+      ok: false,
+      why: 'access',
+    });
+  }
+});
+
+test('Mailchimp: someone it knows only from receipts is signed up with a second call', async () => {
+  for (const [askToConfirm, confirmedAt, status] of [
+    [false, null, 'subscribed'],
+    [true, null, 'pending'],
+    [true, '2026-12-30T10:00:00.000Z', 'subscribed'],
+  ] as const) {
+    const { added, calls } = await add('mailchimp', 'receipts@example.com', {
+      to: { ...TO, askToConfirm },
+      confirmedAt,
+    });
+    assert.deepEqual(added, { outcome: 'added' });
+    assert.deepEqual(
+      calls.map(({ body }) => body.status),
+      [undefined, status]
+    );
+    assert.equal(calls[0].url.href, calls[1].url.href);
+  }
+  // Nobody else gets a state set, someone who left least of all.
+  for (const email of ['left@example.com', 'there@example.com'])
+    assert.equal((await add('mailchimp', email)).calls.length, 1);
+});
+
 test('Kit: someone who left never joins the form', async () => {
   const left = await add('kit', 'left@example.com');
   assert.deepEqual(

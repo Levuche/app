@@ -226,42 +226,59 @@ export const mailchimpPlace = (key: string) =>
 const mailchimpHost = (key: string) =>
   `https://${mailchimpPlace(key)}.api.mailchimp.com/3.0`;
 
+/**
+ * At very high use, Mailchimp turns calls away with a 403 that has no body: a
+ * pause, not a key that stopped.
+ * https://mailchimp.com/developer/marketing/api-concepts/rate-limits-and-timeouts
+ */
+const mailchimpBusy = ({ status, body }: Answer) => status === 403 && !body;
+
+const mailchimpProblem = (answer: Answer): KeyCheck =>
+  mailchimpBusy(answer) ? { ok: false, why: 'wait' } : problem(answer);
+
 const mailchimp: Tool = {
   shape: (key) => mailchimpPlace(key) !== null,
   async check(call, key) {
     const auth = { Authorization: `Bearer ${key}` };
     const host = mailchimpHost(key);
     const account = await call('GET', `${host}/?fields=account_name`, auth);
-    if (!ok(account)) return problem(account);
+    if (!ok(account)) return mailchimpProblem(account);
     const lists = await call(
       'GET',
       `${host}/lists?count=1000&fields=lists.id,lists.name`,
       auth
     );
-    if (!ok(lists)) return problem(lists);
+    if (!ok(lists)) return mailchimpProblem(lists);
     return checked(at(account.body, 'account_name'), at(lists.body, 'lists'));
   },
   /*
    * PUT /lists/{list}/members/{md5 of the address in small letters}, "Add or
    * update list member". `status_if_new` counts only for someone who isn't
-   * on the list; `status` would change anyone, so it's never sent: a person
-   * who unsubscribed keeps that, and the answer says so. `pending` has
+   * on the list; `status` would change anyone, so it's not sent with it: a
+   * person who unsubscribed keeps that, and the answer says so. `pending` has
    * Mailchimp ask them to confirm.
+   *
+   * Someone Mailchimp has only from a shop's receipts is `transactional`:
+   * there, but never asked for news and never unsubscribed. They did now, so
+   * a second call, made only after that answer, sets `status` as for someone
+   * new.
    * https://mailchimp.com/developer/marketing/api/list-members/add-or-update-list-member/
    */
   async add(call, key, { listId, askToConfirm }, { email, confirmedAt }) {
     const hash = createHash('md5').update(email).digest('hex');
-    const answer = await call(
-      'PUT',
-      // The owner may have made other boxes required there; we have only
-      // the address.
-      `${mailchimpHost(key)}/lists/${listId}/members/${hash}?skip_merge_validation=true`,
-      { Authorization: `Bearer ${key}` },
-      {
-        email_address: email,
-        status_if_new: askToConfirm && !confirmedAt ? 'pending' : 'subscribed',
-      }
-    );
+    const joins = askToConfirm && !confirmedAt ? 'pending' : 'subscribed';
+    const put = (state: Record<string, string>) =>
+      call(
+        'PUT',
+        // The owner may have made other boxes required there; we have only
+        // the address.
+        `${mailchimpHost(key)}/lists/${listId}/members/${hash}?skip_merge_validation=true`,
+        { Authorization: `Bearer ${key}` },
+        { email_address: email, ...state }
+      );
+    let answer = await put({ status_if_new: joins });
+    if (ok(answer) && at(answer.body, 'status') === 'transactional')
+      answer = await put({ status_if_new: joins, status: joins });
     if (ok(answer))
       return {
         outcome: ['unsubscribed', 'cleaned', 'archived'].includes(
@@ -271,10 +288,7 @@ const mailchimp: Tool = {
           : 'added',
       };
     if (answer.status === 404) return { outcome: 'list' };
-    // At very high use, Mailchimp turns calls away with a 403 that has no
-    // body: a pause, not a key that stopped.
-    // https://mailchimp.com/developer/marketing/api-concepts/rate-limits-and-timeouts
-    if (answer.status === 403 && !answer.body) return { outcome: 'wait' };
+    if (mailchimpBusy(answer)) return { outcome: 'wait' };
     // Someone who left for good, or was deleted for good, is refused with
     // one of these titles.
     if (

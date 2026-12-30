@@ -8,7 +8,7 @@
  */
 import type { KeyProblem, Outcome } from './email-tool-calls.ts';
 import { emailTool, type EmailToolId } from './email-tool-words.ts';
-import type { SendState, StoppedFor } from './email-tools.ts';
+import type { SendState, SignupRun, StoppedFor } from './email-tools.ts';
 
 export interface ToolHelp {
   /** What its lists are called on its own screens. */
@@ -151,6 +151,8 @@ export function sendWords(
   if (state === 'left')
     return `Not added, because they had left your emails in ${name}`;
   if (state === 'gone') return 'Not sent, because the sign-up was deleted';
+  if (state === 'stopped')
+    return 'Not sent, because they stopped your page’s emails';
   const why =
     outcome === 'refused'
       ? `${name} didn’t take this email address`
@@ -160,6 +162,46 @@ export function sendWords(
   if (state === 'failed') return `Not sent: ${why}`;
   return outcome ? `Trying again: ${why}` : 'On its way';
 }
+
+/** What came of sending one again by hand. */
+export function againWords(
+  tool: EmailToolId,
+  run: SignupRun
+): { said: string; detail: string } | { failed: string } {
+  const { name } = emailTool(tool);
+  if (run.sent) return { said: 'Sent', detail: `${name} took it this time.` };
+  if (run.left)
+    return {
+      said: 'Not added',
+      detail: `They had left your emails in ${name}, so they stay out.`,
+    };
+  return {
+    failed:
+      'It didn’t go through. The list says why, and we keep trying where that can help.',
+  };
+}
+
+/** What came of putting all that were given up on back in line. */
+export function allAgainWords(
+  tool: EmailToolId,
+  count: number
+): { said: string; detail: string } | { failed: string } {
+  const { name } = emailTool(tool);
+  if (!count) return { failed: 'There’s nothing left to send again here.' };
+  return {
+    said:
+      count === 1
+        ? '1 sign-up is on its way again'
+        : `${count} sign-ups are on their way again`,
+    detail: `They go to ${name} a few at a time, starting in a few minutes.`,
+  };
+}
+
+/** How many a tool never got, after all their tries. */
+export const gaveUpWords = (tool: EmailToolId, count: number) =>
+  count === 1
+    ? `1 sign-up didn’t reach ${emailTool(tool).name}. We tried for about a day.`
+    : `${count} sign-ups didn’t reach ${emailTool(tool).name}. We tried for about a day.`;
 
 /** The state of a connection, as its card's chip says it. */
 export type Standing =

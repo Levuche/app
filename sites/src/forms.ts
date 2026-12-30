@@ -39,6 +39,7 @@ import { appPerDay } from '../../src/lib/selling/buyer-emails.ts';
 import {
   askToConfirm,
   asksToConfirm,
+  onTheList,
 } from '../../src/lib/selling/news-signups.ts';
 import { sealSecret } from '../../src/lib/email-tool-keys.ts';
 import { sendSignup } from '../../src/lib/email-tools.ts';
@@ -378,7 +379,9 @@ export async function receiveForm(input: {
 
 /**
  * Asks a newsletter sign-up to confirm by email (#279), where the creator
- * can write to people: until they do, they're only in the answers.
+ * can write to people: until they do, they're only in the answers. Someone
+ * who confirmed before isn't asked again, and goes on to the email tools now:
+ * one connected since then doesn't have them yet.
  */
 async function confirmSignup(
   input: {
@@ -397,7 +400,7 @@ async function confirmSignup(
   const config = formMailConfig(env, appUrl);
   if (typeof email !== 'string' || !config) return;
   if (!(await asksToConfirm({ ...env }, siteId, snapshot.legal))) return;
-  await askToConfirm(
+  const asked = await askToConfirm(
     { ...env },
     {
       siteId,
@@ -412,6 +415,14 @@ async function confirmSignup(
       fetchFn,
     }
   );
+  // `known` is also someone asked lately who hasn't said yes.
+  if (asked === 'known' && (await onTheList(env, siteId, email)))
+    await sendSignup(
+      env.DB,
+      { secret: sealSecret(env), fetchFn },
+      siteId,
+      answerId
+    );
 }
 
 /** Emails the answer to the page's owner and admins and posts it to the webhook. */

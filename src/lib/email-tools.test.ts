@@ -10,9 +10,13 @@ import { after, before, beforeEach, test } from 'node:test';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getPlatformProxy } from 'wrangler';
 import { migratedD1 } from '../test/d1.ts';
+import { groupedD1 } from '../test/selling-groups.ts';
 import { LISTS, standInEmailTools } from '../test/email-tool-stand-in.mjs';
 import { siteStore } from './db.ts';
 import {
+  againWords,
+  allAgainWords,
+  gaveUpWords,
   keyWords,
   sendWords,
   STANDING_WORDS,
@@ -20,7 +24,11 @@ import {
   stoppedWords,
   TOOL_HELP,
 } from './email-tool-help.ts';
-import { runEmailTools, toolStoppedMessage } from './email-tool-run.ts';
+import {
+  gaveUpMessage,
+  runEmailTools,
+  toolStoppedMessage,
+} from './email-tool-run.ts';
 import {
   connectedEmailTools,
   EMAIL_TOOLS,
@@ -28,6 +36,7 @@ import {
 } from './email-tool-words.ts';
 import {
   clearOldSignupSends,
+  EACH_MAX,
   emailTools,
   queueSignup,
   sendSignup,
@@ -37,7 +46,9 @@ import { KEEP_SENDS_DAYS, RETRY_AFTER } from './event-sends.ts';
 import { storeFormAnswer } from './forms.ts';
 import { GUEST_RULES } from './guest.ts';
 import { meets, type Need, ROLE_GRANTS, WHO_CAN } from './permissions.ts';
+import { emailKeyOf } from './selling/buyer-emails.ts';
 import { fromForm, guardWith } from './site-action.ts';
+import { stopPageEmails } from './stop-emails.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'levuche-email-tools-'));
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -62,7 +73,7 @@ before(async () => {
   proxy = await getPlatformProxy<{ DB: D1Database }>({
     persist: { path: join(dir, 'v3') },
   });
-  db = proxy.env.DB;
+  db = groupedD1(proxy.env.DB);
   site = (await siteStore(db, { workspaceId: WS }).create('maya'))!.id;
   other = (await siteStore(db, { workspaceId: 'b'.repeat(24) }).create('leo'))!
     .id;
@@ -77,6 +88,10 @@ beforeEach(async () => {
     db.prepare('DELETE FROM news_signups'),
     db.prepare('DELETE FROM form_answers'),
     db.prepare("UPDATE sites SET status = 'live'"),
+  ]);
+  await db.batch([
+    db.prepare('DELETE FROM buyer_email_stops'),
+    db.prepare('DELETE FROM checkout_reminders'),
   ]);
 });
 
@@ -221,6 +236,7 @@ test('someone who left is noted as that, and not sent again', async () => {
   assert.equal(await store().again(send.id), false);
   assert.deepEqual(await sendSignups(db, at(later(6000))), {
     sent: 0,
+    left: 0,
     failed: 0,
   });
 });
@@ -282,6 +298,7 @@ test('a tool that’s down is tried again with growing waits, then given up', as
     now += wait;
     assert.deepEqual(await sendSignups(db, at(later(now))), {
       sent: 0,
+      left: 0,
       failed: 1,
     });
   }
@@ -296,6 +313,7 @@ test('a tool that’s down is tried again with growing waits, then given up', as
   assert.equal(await store(later(now)).again(send.id), true);
   assert.deepEqual(await sendSignups(db, at(later(now)), { ids: [send.id] }), {
     sent: 1,
+    left: 0,
     failed: 0,
   });
 });
@@ -314,6 +332,7 @@ test('too much at once: the whole connection waits as long as it was asked to', 
   assert.equal(tools.calls.length, 1);
   assert.deepEqual(await sendSignups(db, at(later(20))), {
     sent: 3,
+    left: 0,
     failed: 0,
   });
 });
@@ -361,6 +380,7 @@ for (const [word, why] of [
     assert.ok(saved.ok && saved.kept);
     assert.deepEqual(await sendSignups(db, at(later(60))), {
       sent: 3,
+      left: 0,
       failed: 0,
     });
     assert.equal(standingOf(await only()), 'working');
@@ -370,7 +390,7 @@ test('after another token, or a changed row, it asks to be connected again', asy
   const id = await connect();
   await queueSignup(db, site, await signup('maya@example.com'), T0);
   const run = await sendSignups(db, { ...at(), secret: 'org:another-token' });
-  assert.deepEqual(run, { sent: 0, failed: 1 });
+  assert.deepEqual(run, { sent: 0, left: 0, failed: 1 });
   assert.equal(tools.calls.length, 0);
   assert.equal((await only()).stoppedFor, 'key');
   assert.equal((await only()).waiting, 1);
@@ -395,7 +415,11 @@ test('a list that’s gone stops it until another is picked', async () => {
   assert.equal(standingOf(one), 'pick-list');
   tools.settings.gone = false;
   assert.ok((await store().pickList(id, '102', false)).ok);
-  assert.deepEqual(await sendSignups(db, at()), { sent: 1, failed: 0 });
+  assert.deepEqual(await sendSignups(db, at()), {
+    sent: 1,
+    left: 0,
+    failed: 0,
+  });
   // Checking finds a list that went without a sign-up to show it.
   tools.settings.lists = [LISTS[0]];
   assert.deepEqual(await store().check(id), { ok: false, why: 'list' });
@@ -411,11 +435,13 @@ test('a key for another account asks for a list again, and holds what waits', as
   assert.ok(saved.ok && !saved.kept);
   assert.deepEqual(await sendSignups(db, at(later(10))), {
     sent: 0,
+    left: 0,
     failed: 0,
   });
   assert.ok((await store().pickList(saved.id, '900', false)).ok);
   assert.deepEqual(await sendSignups(db, at(later(10))), {
     sent: 1,
+    left: 0,
     failed: 0,
   });
 });
@@ -429,6 +455,7 @@ test('disconnecting deletes the key and what was waiting, at once', async () => 
   assert.equal(await store().disconnect(id), false);
   assert.deepEqual(await sendSignups(db, at(later(10))), {
     sent: 0,
+    left: 0,
     failed: 0,
   });
 });
@@ -460,11 +487,10 @@ test('a page kept because it sold keeps its email tool', async () => {
   assert.equal((await store(T0, page.id).list()).length, 1);
 });
 
-test('the owner and admins are emailed once when a tool stops, with no key in it', async () => {
-  await connect('mailchimp');
-  await newKey('mailchimp', 'wrong0000madeup-us21');
-  await queueSignup(db, site, await signup('maya@example.com'), T0);
+/** The timer's settings, with a made-up Buildbase that keeps each email. */
+function mailer() {
   const mails: { to: { email: string }; subject: string; text: string }[] = [];
+  const team = { down: false };
   const settings = (now: Date) => ({
     ...at(now),
     fetchFn: (async (url: string, init?: RequestInit) => {
@@ -473,21 +499,32 @@ test('the owner and admins are emailed once when a tool stops, with no key in it
         return new Response('{}');
       }
       if (String(url).includes('/api/workspaces/'))
-        return Response.json({
-          createdBy: { _id: 'u1', email: 'owner@example.com' },
-          users: [
-            { _id: 'u2', email: 'ed@example.com', role: 'editor' },
-            { _id: 'u3', email: 'ada@example.com', role: 'admin' },
-          ],
-        });
+        return team.down
+          ? new Response('', { status: 503 })
+          : Response.json({
+              createdBy: { _id: 'u1', email: 'owner@example.com' },
+              users: [
+                { _id: 'u2', email: 'ed@example.com', role: 'editor' },
+                { _id: 'u3', email: 'ada@example.com', role: 'admin' },
+              ],
+            });
       return tools.fetchFn(url, init);
     }) as unknown as typeof fetch,
     appUrl: APP,
     addressOf: (handle: string) => `${handle}.levuche.page`,
     config: { serverUrl: 'https://api.example.test', token: SECRET },
   });
+  return { mails, team, settings };
+}
+
+test('the owner and admins are emailed once when a tool stops, with no key in it', async () => {
+  await connect('mailchimp');
+  await newKey('mailchimp', 'wrong0000madeup-us21');
+  await queueSignup(db, site, await signup('maya@example.com'), T0);
+  const { mails, settings } = mailer();
   assert.deepEqual(await runEmailTools(db, settings(T0)), {
     sent: 0,
+    left: 0,
     failed: 1,
     told: 1,
   });
@@ -500,6 +537,325 @@ test('the owner and admins are emailed once when a tool stops, with no key in it
   assert.doesNotMatch(JSON.stringify(mails), /maya@|madeup/);
   assert.equal((await runEmailTools(db, settings(later(10)))).told, 0);
   assert.equal(mails.length, 2);
+});
+
+test('when the team can’t be read, the email about a stop goes the next time', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  await connect();
+  await newKey('kit', 'wrong-made-up-key');
+  await queueSignup(db, site, await signup('maya@example.com'), T0);
+  const { mails, team, settings } = mailer();
+  team.down = true;
+  assert.equal((await runEmailTools(db, settings(T0))).told, 0);
+  assert.equal(mails.length, 0);
+  team.down = false;
+  assert.equal((await runEmailTools(db, settings(later(5)))).told, 1);
+  assert.equal(mails.length, 2);
+  assert.equal((await runEmailTools(db, settings(later(10)))).told, 0);
+  // A page that's gone has nobody to tell, and isn't asked about again.
+  await db
+    .prepare('UPDATE email_tools SET told_at = NULL WHERE site_id = ?1')
+    .bind(site)
+    .run();
+  await db.prepare("UPDATE sites SET status = 'deleted'").run();
+  assert.equal((await runEmailTools(db, settings(later(15)))).told, 0);
+  const row = await db
+    .prepare('SELECT told_at AS told FROM email_tools')
+    .first<{ told: string | null }>();
+  assert.ok(row?.told);
+});
+
+/** Puts the connected tool's sign-ups at their last try, which fails. */
+async function lastTry(names: readonly string[], now: Date) {
+  for (const name of names)
+    await queueSignup(db, site, await signup(`${name}@example.com`), now);
+  await db
+    .prepare(
+      `UPDATE email_tool_sends SET tries = ?1, next_at = ?2
+       WHERE state = 'waiting'`
+    )
+    .bind(RETRY_AFTER.length, now.toISOString())
+    .run();
+}
+
+test('what was given up on goes again all together, and the team hears once', async () => {
+  const id = await connect();
+  await sendSignup(db, at(), site, await signup('bad@example.com'));
+  await newKey('kit', 'down-made-up-key');
+  const { mails, settings } = mailer();
+  // One a run, as a tool that's down isn't asked again in the same one.
+  await lastTry(['a', 'b'], later(1));
+  assert.equal((await runEmailTools(db, settings(later(1)))).told, 1);
+  await lastTry([], later(10));
+  assert.equal((await runEmailTools(db, settings(later(10)))).told, 0);
+  assert.equal(mails.length, 2);
+  assert.match(mails[0].subject, /didn’t reach Kit/);
+  assert.ok(mails[0].text.includes(`${APP}/sites/${WS}/email-tools`));
+  // Not the address Kit refused: it would only be refused again.
+  assert.equal((await only()).failed, 2);
+
+  assert.equal(await store(T0, other).againAll(id), 0);
+  assert.equal(await store(later(20)).againAll(id), 2);
+  assert.equal(await store(later(20)).againAll(id), 0);
+  assert.equal((await only()).failed, 0);
+  await newKey('kit', KEYS.kit);
+  assert.deepEqual(await runEmailTools(db, settings(later(20))), {
+    sent: 2,
+    left: 0,
+    failed: 0,
+    told: 0,
+  });
+  // It worked again, so the next time is news.
+  await newKey('kit', 'down-made-up-key');
+  await lastTry(['c'], later(30));
+  assert.equal((await runEmailTools(db, settings(later(30)))).told, 1);
+  assert.equal(mails.length, 4);
+});
+
+/** The addresses the tool was asked to add, one for each person. */
+const added = () =>
+  tools.calls
+    .filter(({ url }) => url.pathname === '/v4/subscribers')
+    .map(({ body }) => String(body.email_address));
+
+/** Runs what's due, with `change` made while the first one is being sent. */
+async function changedMeanwhile(change: () => Promise<unknown>) {
+  for (const name of ['a', 'b', 'c'])
+    await queueSignup(db, site, await signup(`${name}@example.com`), T0);
+  let done = false;
+  const real = at();
+  return sendSignups(db, {
+    ...real,
+    fetchFn: (async (url: string, init?: RequestInit) => {
+      if (!done) {
+        done = true;
+        await change();
+      }
+      return tools.fetchFn(url, init);
+    }) as unknown as typeof fetch,
+  });
+}
+
+test('disconnecting, or deleting the page, stops a run that’s under way', async () => {
+  const id = await connect();
+  await changedMeanwhile(() => store().disconnect(id));
+  assert.equal(added().length, 1);
+  assert.equal(await kept(), '[[],[]]');
+
+  await connect();
+  await changedMeanwhile(() =>
+    db.prepare("UPDATE sites SET status = 'deleted'").run()
+  );
+  assert.equal(added().length, 1);
+});
+
+for (const [what, change] of [
+  ['key', () => store().saveKey('kit', 'another-made-up-key', 'u1')],
+  ['list', async () => store().pickList((await only()).id, '102', false)],
+] as const)
+  test(`a new ${what} during a run counts for all but the one on its way`, async () => {
+    await connect();
+    const run = await changedMeanwhile(change);
+    assert.equal(run.sent, 1);
+    assert.equal(added().length, 1);
+    assert.equal((await only()).waiting, 2);
+    tools.calls.length = 0;
+    // The rest go with what's there now, none of their tries lost.
+    assert.equal((await sendSignups(db, at())).sent, 2);
+    assert.equal(added().length, 2);
+    for (const { headers, url } of tools.calls)
+      if (what === 'key')
+        assert.equal(headers.get('x-kit-api-key'), 'another-made-up-key');
+      else assert.doesNotMatch(url.pathname, /forms\/101/);
+    const { results } = await db
+      .prepare('SELECT DISTINCT tries FROM email_tool_sends')
+      .all();
+    assert.deepEqual(results, [{ tries: 1 }]);
+  });
+
+test('a late no about the old key or list never stops the new one', async () => {
+  await connect();
+  await newKey('kit', 'wrong-made-up-key');
+  await changedMeanwhile(() => store().saveKey('kit', KEYS.kit, 'u1'));
+  assert.equal((await only()).stoppedFor, null);
+
+  // The same while the lists are asked for by hand.
+  await newKey('kit', 'wrong-made-up-key');
+  const { id } = await only();
+  const late = emailTools(db, site, {
+    ...at(),
+    fetchFn: (async (url: string, init?: RequestInit) => {
+      const answer = await tools.fetchFn(url, init);
+      await store().saveKey('kit', KEYS.kit, 'u1');
+      return answer;
+    }) as unknown as typeof fetch,
+  });
+  assert.deepEqual(await late.lists(id), { ok: false, why: 'key' });
+  assert.equal((await only()).stoppedFor, null);
+
+  // And the list: one that's gone, after another was picked.
+  await changedMeanwhile(async () => {
+    await store().pickList(id, '102', false);
+    tools.settings.lists = [LISTS[1]];
+  });
+  assert.equal((await only()).stoppedFor, null);
+  assert.equal((await only()).listId, '102');
+});
+
+test('a new key during a run never has the one on its way sent twice', async () => {
+  await connect();
+  await changedMeanwhile(async () => {
+    await store(later(1)).saveKey('kit', KEYS.kit, 'u1');
+    // The timer comes by before the first run is done.
+    await sendSignups(db, at(later(2)));
+  });
+  await sendSignups(db, at(later(3)));
+  assert.deepEqual(added().sort(), [
+    'a@example.com',
+    'b@example.com',
+    'c@example.com',
+  ]);
+  assert.deepEqual(await sendsOf(), ['sent', 'sent', 'sent']);
+});
+
+test('one whose Worker ended halfway goes again once its lease is over', async () => {
+  await connect();
+  await queueSignup(db, site, await signup('maya@example.com'), T0);
+  await db
+    .prepare('UPDATE email_tool_sends SET leased_until = ?1')
+    .bind(later(10).toISOString())
+    .run();
+  assert.equal((await sendSignups(db, at(later(9)))).sent, 0);
+  assert.equal((await sendSignups(db, at(later(10)))).sent, 1);
+});
+
+test('a page with many waiting never holds up another’s', async () => {
+  const id = await connect();
+  const theirs = await connect('kit', { id: other });
+  const answer = await signup('maya@example.com');
+  await db.batch(
+    Array.from({ length: 45 }, (_, n) =>
+      db
+        .prepare(
+          `INSERT INTO email_tool_sends
+             (id, connection_id, site_id, answer_id, made_at, next_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?5)`
+        )
+        .bind(
+          crypto.randomUUID(),
+          id,
+          site,
+          n ? `a${n}` : answer,
+          n ? '2027-02' : '2027-01'
+        )
+    )
+  );
+  await queueSignup(db, other, await signup('leo@example.com', other), T0);
+  // Even in a run with room for two.
+  assert.equal((await sendSignups(db, at(), { limit: 2 })).sent, 2);
+  assert.equal((await store(T0, other).sends())[0].state, 'sent');
+  assert.ok(theirs);
+  await sendSignups(db, at());
+  assert.equal((await only()).waiting, 45 - 1 - EACH_MAX);
+});
+
+/** They press Stop in one of the page's emails, at `now`. */
+async function pressStop(email: string, now: Date) {
+  const code = crypto.randomUUID().replace(/-/g, '');
+  await db
+    .prepare(
+      `INSERT INTO checkout_reminders (order_id, id, site_id, seller_name,
+         email_key, asked_at) VALUES (?1, ?1, ?2, 'Maya', ?3, ?4)`
+    )
+    .bind(code, site, await emailKeyOf(site, email), T0.toISOString())
+    .run();
+  return stopPageEmails({ DB: db }, code, now);
+}
+
+test('someone who stopped the page’s emails is never added afterwards', async () => {
+  await connect();
+  const answer = await signup('Maya@example.com');
+  await queueSignup(db, site, answer, T0);
+  await queueSignup(db, site, await signup('leo@example.com'), T0);
+  assert.equal(await pressStop('maya@example.com', T0), true);
+  // Out at once, and nobody else.
+  assert.deepEqual((await sendsOf()).sort(), ['stopped', 'waiting']);
+  await sendSignups(db, at(later(1)));
+  assert.deepEqual(added(), ['leo@example.com']);
+  // One that waits all the same is looked up before it goes.
+  await db
+    .prepare(
+      "UPDATE email_tool_sends SET state = 'waiting' WHERE answer_id = ?1"
+    )
+    .bind(answer)
+    .run();
+  await sendSignups(db, at(later(2)));
+  assert.deepEqual(added(), ['leo@example.com']);
+  const [one] = (await store().sends()).filter(
+    ({ state }) => state === 'stopped'
+  );
+  assert.equal(
+    sendWords('kit', one.state, one.outcome),
+    'Not sent, because they stopped your page’s emails'
+  );
+  assert.equal(await stopPageEmails({ DB: db }, 'f'.repeat(32)), false);
+  // No mark of who it was stays with one that's over.
+  const { results } = await db
+    .prepare('SELECT email_key AS key FROM email_tool_sends')
+    .all<{ key: string | null }>();
+  assert.ok(results.every(({ key }) => key === null));
+
+  // A new sign-up after the stop is a new yes.
+  const again = await signup('maya@example.com');
+  await db
+    .prepare('UPDATE form_answers SET created_at = ?2 WHERE id = ?1')
+    .bind(again, later(5).toISOString())
+    .run();
+  await sendSignup(db, at(later(5)), site, again);
+  assert.deepEqual(added(), ['leo@example.com', 'maya@example.com']);
+});
+
+test('confirming once counts for a later sign-up with the same address', async () => {
+  await connect('mailchimp', { ask: true });
+  await db
+    .prepare(
+      `INSERT INTO news_signups (id, site_id, answer_id, email_key,
+       seller_name, wording_version, asked_at, confirmed_at)
+       VALUES (?1, ?2, ?3, ?4, 'Maya', '1', ?5, ?5)`
+    )
+    .bind(
+      'b'.repeat(32),
+      site,
+      await signup('maya@example.com'),
+      await emailKeyOf(site, 'maya@example.com'),
+      '2026-01-01T00:00:00.000Z'
+    )
+    .run();
+  await sendSignup(db, at(), site, await signup('maya@example.com'));
+  assert.equal(tools.calls.at(-1)?.body.status_if_new, 'subscribed');
+});
+
+test('sending again says what came of it, someone who had left too', async () => {
+  await connect();
+  await sendSignup(db, at(), site, await signup('left@example.com'));
+  await db.prepare("UPDATE email_tool_sends SET state = 'failed'").run();
+  const [{ id }] = await store().sends();
+  assert.ok(await store().again(id));
+  const run = await sendSignups(db, at(), { ids: [id] });
+  assert.deepEqual(run, { sent: 0, left: 1, failed: 0 });
+  const words = againWords('kit', run);
+  assert.ok('said' in words);
+  assert.equal(words.said, 'Not added');
+  assert.match(words.detail, /had left your emails in Kit/);
+  const sent = againWords('kit', { sent: 1, left: 0, failed: 0 });
+  assert.ok('said' in sent && sent.said === 'Sent');
+  assert.ok('failed' in againWords('kit', { sent: 0, left: 0, failed: 1 }));
+  const all = (count: number) => JSON.stringify(allAgainWords('kit', count));
+  assert.match(all(12), /12 sign-ups are/);
+  assert.match(all(1), /1 sign-up is/);
+  assert.match(all(0), /"failed"/);
+  assert.match(gaveUpWords('kit', 1), /^1 sign-up didn’t reach Kit/);
+  assert.match(gaveUpWords('kit', 3), /^3 sign-ups didn’t reach Kit/);
 });
 
 test('nothing is sent for a page that was deleted, and old sends are forgotten', async () => {
@@ -604,6 +960,9 @@ test('every tool has its words, for the screen, the email and a privacy policy',
       assert.ok(mail.subject.includes(tool.name));
       assert.ok(mail.text.includes(APP));
     }
+    const gaveUp = gaveUpMessage(tool.id, 'maya.levuche.page', APP);
+    assert.ok(gaveUp.subject.includes(tool.name));
+    assert.ok(gaveUp.text.includes(APP));
   }
   assert.equal(new Set(EMAIL_TOOLS.map(({ id }) => id)).size, 5);
 });

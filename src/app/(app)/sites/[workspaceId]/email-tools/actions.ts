@@ -2,7 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import type { ToolList } from '@/lib/email-tool-calls';
-import { keyWords, TOOL_HELP } from '@/lib/email-tool-help';
+import {
+  againWords,
+  allAgainWords,
+  keyWords,
+  TOOL_HELP,
+} from '@/lib/email-tool-help';
 import { sealSecret } from '@/lib/email-tool-keys';
 import {
   emailTool,
@@ -207,17 +212,23 @@ export const sendSignupAgain = siteAction(
   'connectEmailTools',
   guard,
   async (access: Site, _: ToolState, form: FormData): Promise<ToolState> => {
-    const { name } = emailTool(toolOf(form));
     const id = idOf(form);
     if (!(await (await toolsOf(access)).again(id)))
       return { failed: 'There’s nothing left to send again here.' };
     const run = await sendSignups(await database(), settings(), { ids: [id] });
     redraw(access);
-    return run.sent
-      ? { said: 'Sent', detail: `${name} took it this time.` }
-      : {
-          failed:
-            'It didn’t go through. The list says why, and we keep trying where that can help.',
-        };
+    return againWords(toolOf(form), run);
+  }
+);
+
+/** Puts all of a tool's that were given up on back in line. */
+export const sendAllAgain = siteAction(
+  'connectEmailTools',
+  guard,
+  async (access: Site, _: ToolState, form: FormData): Promise<ToolState> => {
+    const count = await (await toolsOf(access)).againAll(idOf(form));
+    redraw(access);
+    // The timer sends them: a long day's worth takes longer than a press may.
+    return { open: null, ...allAgainWords(toolOf(form), count) };
   }
 );

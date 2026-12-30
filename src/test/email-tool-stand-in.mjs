@@ -6,7 +6,8 @@
 // How it answers goes by the words in the key or the address: a key with
 // "wrong" isn't known, "readonly" may not add people, "busy" asks too much
 // and "down" has trouble; an address with "left" unsubscribed there, "there"
-// is on the list already, and "bad" isn't taken.
+// is on the list already, "receipts" is known to Mailchimp only from a shop,
+// and "bad" isn't taken.
 
 const HOSTS = [
   'api.kit.com',
@@ -91,7 +92,9 @@ export function standInEmailTools({ lists = LISTS } = {}) {
           ? 'unsubscribed'
           : /there/.test(email)
             ? 'subscribed'
-            : body.status_if_new),
+            : /receipts/.test(email)
+              ? 'transactional'
+              : body.status_if_new),
     });
   }
 

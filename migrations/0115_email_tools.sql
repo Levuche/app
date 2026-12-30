@@ -30,6 +30,10 @@ CREATE TABLE email_tools (
   stopped_for TEXT CHECK (stopped_for IN ('key', 'access', 'list')),
   -- When the owner and admins were emailed that it stopped.
   told_at TEXT,
+  -- When a sign-up was first given up on after all its tries, and when they
+  -- were emailed that. Both end with the first one that goes after the email.
+  gave_up_at TEXT,
+  gave_up_told_at TEXT,
   UNIQUE (site_id, tool)
 );
 
@@ -40,14 +44,22 @@ CREATE TABLE email_tool_sends (
   -- The sign-up, by its id in form_answers. The email itself is never here:
   -- it's read from there when it's sent.
   answer_id TEXT NOT NULL CHECK (length(answer_id) BETWEEN 1 AND 120),
+  -- A one-way hash of the page and the address, as in news_signups, so that
+  -- someone who stops the page's emails is taken out of what waits. Only
+  -- while it may still be sent.
+  email_key TEXT CHECK (email_key IS NULL OR length(email_key) = 64),
   made_at TEXT NOT NULL,
   -- left: they had unsubscribed in the tool, so they weren't added.
   -- gone: the sign-up was deleted before it went.
+  -- stopped: they stopped the page's emails before it went.
   state TEXT NOT NULL DEFAULT 'waiting'
-    CHECK (state IN ('waiting', 'sent', 'left', 'failed', 'gone')),
+    CHECK (state IN ('waiting', 'sent', 'left', 'failed', 'gone', 'stopped')),
   tries INTEGER NOT NULL DEFAULT 0,
-  -- When it's tried next; pushed ahead while someone is sending it.
+  -- When it's tried next.
   next_at TEXT NOT NULL,
+  -- Until when the Worker that took it has it to itself. Apart from next_at,
+  -- which a new key or list moves to now.
+  leased_until TEXT,
   -- What came of the last try, in a word (Outcome in email-tool-calls.ts).
   outcome TEXT CHECK (outcome IS NULL OR length(outcome) <= 20),
   done_at TEXT,

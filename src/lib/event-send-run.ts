@@ -3,7 +3,7 @@
 // Never logs an address or a person.
 import type { D1Database } from '@cloudflare/workers-types';
 import { sendDue, type SendSettings } from './event-sends.ts';
-import { noticeRecipients } from './notice-recipients.ts';
+import { readRecipients } from './notice-recipients.ts';
 import {
   type EmailConfig,
   sendTransactionalEmail,
@@ -65,7 +65,9 @@ async function tellStopped(
 /**
  * Emails a page's owner and admins, read now, that something they connected
  * stopped (an address here, an email tool in email-tool-run.ts), with the
- * link to its screen. Nobody for a page that was deleted.
+ * link to its screen. Says whether anyone was found: `nobody` for a page that
+ * was deleted or a team with no address, `unread` when the team couldn't be
+ * read now, so asking again later may find them.
  */
 export async function tellTeam(
   db: D1Database,
@@ -80,7 +82,7 @@ export async function tellTeam(
     screen: string;
     message: (page: string, link: string) => { subject: string; text: string };
   }
-) {
+): Promise<'told' | 'nobody' | 'unread'> {
   const site = await db
     .prepare(
       `SELECT s.workspace_id AS workspaceId, h.handle FROM sites s
@@ -89,14 +91,15 @@ export async function tellTeam(
     )
     .bind(siteId)
     .first<{ workspaceId: string; handle: string }>();
-  if (!site) return;
+  if (!site) return 'nobody';
   const { config, fetchFn } = settings;
-  const to = await noticeRecipients(
+  const to = await readRecipients(
     config,
     site.workspaceId,
     fetchFn,
     `${about.label}-members`
   );
+  if (!to) return 'unread';
   const words = about.message(
     settings.addressOf?.(site.handle) ?? site.handle,
     `${settings.appUrl.replace(/\/+$/, '')}/sites/${site.workspaceId}/${about.screen}`
@@ -109,4 +112,5 @@ export async function tellTeam(
       `${about.label}-email`,
       fetchFn
     );
+  return to.length ? 'told' : 'nobody';
 }

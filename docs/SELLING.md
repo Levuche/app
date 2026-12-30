@@ -346,8 +346,9 @@ only, once a minute and three times a day for each order.
 **Stopping.** `/stop-emails/<code>` in the app asks once, then keeps the stop
 in `buyer_email_stops`, for that page alone. Opening the link changes
 nothing, since mail apps open links to check them. It works with every switch
-off and whatever becomes of the page. A later yes, on a new purchase, starts
-them again. Buildbase's own suppression (bounces, complaints) is for the
+off and whatever becomes of the page. It also takes them out of the sign-ups
+that wait to go to the creator's email tools ([SITES.md](SITES.md#email-tools)).
+A later yes, on a new purchase, starts them again. Buildbase's own suppression (bounces, complaints) is for the
 whole app and still applies on top.
 
 **No agent.** Nothing in `src/lib/agent/` reads or sends these; a person

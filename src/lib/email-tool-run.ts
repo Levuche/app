@@ -1,9 +1,10 @@
 // The sites Worker's timer for email tools: sends on the sign-ups that are
 // due, and emails a page's owner and admins once when a tool stops taking
-// them. Never logs a key or a person.
+// them, and once when some were given up on. Never logs a key or a person.
 import type { D1Database } from '@cloudflare/workers-types';
 import {
   sendSignups,
+  type SignupRun,
   type StoppedFor,
   type ToolSettings,
 } from './email-tools.ts';
@@ -40,7 +41,20 @@ export function toolStoppedMessage(
   };
 }
 
-/** The most emails about stopped tools one run sends. */
+/** The words of the email about sign-ups that were given up on. */
+export function gaveUpMessage(tool: EmailToolId, page: string, link: string) {
+  const { name } = emailTool(tool);
+  return {
+    subject: `Some sign-ups on ${page} didn’t reach ${name}`,
+    text: [
+      `Levuche tried for about a day to add new sign-ups to your list in ${name}, and it didn’t take them. We’ve stopped trying with those.`,
+      'No sign-up is lost: they’re all under Answers in Levuche. New ones are still sent.',
+      `Once ${name} works again, choose Send all again here: ${link}`,
+    ].join('\n\n'),
+  };
+}
+
+/** The most emails of each kind one run sends. */
 const TOLD_AT_ONCE = 10;
 
 type RunSettings = SendSettings & ToolSettings & { config: EmailConfig | null };
@@ -48,39 +62,73 @@ type RunSettings = SendSettings & ToolSettings & { config: EmailConfig | null };
 export async function runEmailTools(
   db: D1Database,
   settings: RunSettings
-): Promise<{ sent: number; failed: number; told: number }> {
+): Promise<SignupRun & { told: number }> {
   const run = await sendSignups(db, settings);
-  return { ...run, told: await tellStopped(db, settings) };
+  const stopped = await tellOnce(db, settings, 'stopped');
+  const gaveUp = await tellOnce(db, settings, 'gaveUp');
+  return { ...run, told: stopped + gaveUp };
 }
 
-async function tellStopped(db: D1Database, settings: RunSettings) {
+/** What a team is emailed about: when it happened, and when they were told. */
+const NEWS = {
+  stopped: { at: 'stopped_at', told: 'told_at', label: 'email-tool-stopped' },
+  gaveUp: {
+    at: 'gave_up_at',
+    told: 'gave_up_told_at',
+    label: 'email-tool-gave-up',
+  },
+} as const;
+
+/** Emails each page's owner and admins about it, once. How many pages. */
+async function tellOnce(
+  db: D1Database,
+  settings: RunSettings,
+  about: keyof typeof NEWS
+) {
   const { config } = settings;
   if (!config) return 0;
-  // Marked first: a run that breaks tells nobody twice.
+  const { at, told, label } = NEWS[about];
+  const now = (settings.now?.() ?? new Date()).toISOString();
+  // Marked first: a run that breaks tells nobody twice. In any order, so
+  // teams that can't be read never keep the others waiting.
   const { results } = await db
     .prepare(
-      `UPDATE email_tools SET told_at = ?1 WHERE id IN (
+      `UPDATE email_tools SET ${told} = ?1 WHERE id IN (
          SELECT id FROM email_tools
-         WHERE stopped_at IS NOT NULL AND told_at IS NULL
+         WHERE ${at} IS NOT NULL AND ${told} IS NULL
            AND connected_at IS NOT NULL
-         ORDER BY stopped_at LIMIT ?2
-       ) RETURNING id, site_id AS siteId, tool, stopped_at AS stoppedAt,
+         ORDER BY random() LIMIT ?2
+       ) RETURNING id, site_id AS siteId, tool, ${at} AS happenedAt,
          stopped_for AS why`
     )
-    .bind((settings.now?.() ?? new Date()).toISOString(), TOLD_AT_ONCE)
+    .bind(now, TOLD_AT_ONCE)
     .all<{
       id: string;
       siteId: string;
       tool: EmailToolId;
-      stoppedAt: string;
+      happenedAt: string;
       why: StoppedFor;
     }>();
-  for (const { id, siteId, tool, stoppedAt, why } of results)
-    await tellTeam(db, { ...settings, config }, siteId, {
-      label: 'email-tool-stopped',
-      key: `email-tool-stopped-${id}-${stoppedAt}`,
+  let pages = 0;
+  for (const { id, siteId, tool, happenedAt, why } of results) {
+    const answer = await tellTeam(db, { ...settings, config }, siteId, {
+      label,
+      key: `${label}-${id}-${happenedAt}`,
       screen: 'email-tools',
-      message: (page, link) => toolStoppedMessage(tool, why, page, link),
+      message: (page, link) =>
+        about === 'stopped'
+          ? toolStoppedMessage(tool, why, page, link)
+          : gaveUpMessage(tool, page, link),
     });
-  return results.length;
+    if (answer === 'told') pages += 1;
+    // Nobody was asked for an address, so nobody was told: the next run is.
+    if (answer === 'unread')
+      await db
+        .prepare(
+          `UPDATE email_tools SET ${told} = NULL WHERE id = ?1 AND ${told} = ?2`
+        )
+        .bind(id, now)
+        .run();
+  }
+  return pages;
 }

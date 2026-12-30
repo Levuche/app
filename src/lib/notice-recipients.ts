@@ -58,10 +58,21 @@ export async function noticeRecipients(
   fetchFn: typeof fetch = fetch,
   label = 'notice-recipients'
 ): Promise<string[]> {
+  return (await readRecipients(config, workspaceId, fetchFn, label)) ?? [];
+}
+
+/** The same, but null when the workspace can't be read, to ask again later. */
+export async function readRecipients(
+  config: RecipientsConfig,
+  workspaceId: string,
+  fetchFn: typeof fetch = fetch,
+  label = 'notice-recipients'
+): Promise<string[] | null> {
   const people = await teamMembers(config, workspaceId, fetchFn, label);
+  if (!people) return null;
   return [
     ...new Set(
-      (people ?? [])
+      people
         .filter((one) => one.isOwner || one.role === ROLE.admin)
         .flatMap((one) => one.email ?? [])
     ),

@@ -12,6 +12,7 @@ import { CopyAddress } from '@/components/copy-address';
 import { LocalTime } from '@/components/local-time';
 import type { ToolList } from '@/lib/email-tool-calls';
 import {
+  gaveUpWords,
   sendWords,
   type Standing,
   STANDING_WORDS,
@@ -27,6 +28,7 @@ import {
   loadToolLists,
   pickToolList,
   saveToolKey,
+  sendAllAgain,
   sendSignupAgain,
   type ToolState,
 } from './actions';
@@ -39,6 +41,7 @@ const PRESSES = {
   lists: loadToolLists,
   pick: pickToolList,
   check: checkTool,
+  again: sendAllAgain,
   disconnect: disconnectTool,
 } as const;
 type Press = keyof typeof PRESSES;
@@ -170,9 +173,6 @@ function KeyForm({ workspaceId, tool, state, action, busy }: FormProps) {
       >
         Check the key
       </Button>
-      <p role="status" className="sr-only">
-        {busy ? `Checking the key with ${name}` : ''}
-      </p>
     </form>
   );
 }
@@ -351,6 +351,11 @@ function Facts({
           {sendWords(tool, last.state, last.outcome)}.
         </p>
       ) : null}
+      {connection.failed ? (
+        <p data-tool-gave-up className="m-0">
+          {gaveUpWords(tool, connection.failed)}
+        </p>
+      ) : null}
       {connection.stoppedFor ? (
         <p
           data-tool-stopped={connection.stoppedFor}
@@ -476,6 +481,26 @@ export function ToolCard({
                     </Button>
                   </form>
                 ) : null}
+                {connection.failed &&
+                standing !== 'needs-key' &&
+                standing !== 'pick-list' ? (
+                  <form action={send}>
+                    <Hidden
+                      workspaceId={workspaceId}
+                      tool={tool}
+                      id={connection.id}
+                      press="again"
+                    />
+                    <Button
+                      type="submit"
+                      loading={busy('again')}
+                      disabled={pending}
+                      aria-label={`Send all again to ${name}`}
+                    >
+                      Send all again
+                    </Button>
+                  </form>
+                ) : null}
                 {standing === 'needs-key' ? null : (
                   <form ref={listForm} action={send}>
                     <Hidden
@@ -538,6 +563,16 @@ export function ToolCard({
               />
             ) : null}
           </div>
+          {/* A field shows its problem in place, which a screen reader
+              doesn't hear by itself. Always here, so it's heard when it
+              changes. */}
+          <p role="status" data-tool-heard className="sr-only">
+            {busy('key')
+              ? `Checking the key with ${name}`
+              : !pending && shownElsewhere
+                ? state.failed
+                : ''}
+          </p>
           {pending || shownElsewhere ? null : (
             <Said
               state={
