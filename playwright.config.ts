@@ -25,6 +25,8 @@ const port = 3100;
 const sitesPort = 3102;
 /** Buying (#185) runs in every engine, against local servers only. */
 const BUY = /buy\.spec\.ts$/;
+/** With it, a creator page's one script: its tools (docs/SITES.md). */
+const EVERY_ENGINE = /(buy|page-tools-visitors)\.spec\.ts$/;
 /**
  * The read-only checks that also run after each deploy and every night
  * against the real hosts (e2e/deployed/, deploy.yml, nightly.yml): their
@@ -114,12 +116,12 @@ export default defineConfig({
           {
             name: 'buy-firefox',
             use: { ...devices['Desktop Firefox'] },
-            testMatch: BUY,
+            testMatch: EVERY_ENGINE,
           },
           {
             name: 'buy-webkit',
             use: { ...devices['Desktop Safari'] },
-            testMatch: BUY,
+            testMatch: EVERY_ENGINE,
           },
         ]),
   ],

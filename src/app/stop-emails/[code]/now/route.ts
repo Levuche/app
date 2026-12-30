@@ -1,7 +1,6 @@
-import { stopEmails } from '@/lib/selling/buyer-email-store';
 import { oneClickStop } from '@/lib/selling/buyer-emails';
-import { sellingDb } from '@/lib/selling/db';
 import { databases } from '@/lib/sites';
+import { stopPageEmails } from '@/lib/stop-emails';
 
 type Context = { params: Promise<{ code: string }> };
 
@@ -14,7 +13,7 @@ type Context = { params: Promise<{ code: string }> };
 export async function POST(request: Request, { params }: Context) {
   const { code } = await params;
   return oneClickStop(request, async () =>
-    stopEmails(sellingDb(await databases()), code)
+    stopPageEmails(await databases(), code)
   );
 }
 

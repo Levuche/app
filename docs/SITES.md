@@ -545,7 +545,8 @@ Page views and clicks also go to Analytics Engine
   at `/<key>.txt` on every address. On only where `INDEXNOW` is `on`
   (`sites/wrangler.jsonc`), which is production. Google doesn't take these
   notices; it reads the sitemaps.
-- **Safety.** A strict Content Security Policy (no scripts, no forms,
+- **Safety.** A strict Content Security Policy (no scripts but
+  [the tools](#tools-on-a-page) on an own domain, no forms,
   pictures and videos from https only), HSTS and no cookies but the
   three a visitor's own press sets: for [page states](#page-states), for
   [signing in as a buyer](#a-buyers-account-381) and for
@@ -1405,6 +1406,100 @@ with one address for now (`MAX_ADDRESSES`).
 A Form section's own "Where answers go" address is apart from this and works
 as before.
 
+## Email tools
+
+An owner or admin can have a page's new newsletter sign-ups added to a list in
+Mailchimp, Kit, MailerLite, Klaviyo or beehiiv, on Settings > Email tools
+(`/sites/<id>/email-tools`, `src/lib/email-tools.ts`, #1936). Every page has it,
+free, live at once with no publish and no switch. The page runs no script: our
+server sends the sign-up on after it was kept.
+
+- **Who.** Only a newsletter sign-up, at the moment `subscriber.added` is sent:
+  where sign-ups are asked to confirm by email, once they have. A contact form
+  or Form section adds nobody, as neither has a box for saying yes to a
+  newsletter; the day one does, it can join. Buyers are never sent. Sign-ups
+  from before the tool was connected aren't sent.
+- **What.** The email address, in small letters, and nothing else. It's read
+  from `form_answers` when it's sent, so a sign-up deleted meanwhile is never
+  sent on, and no table or log has it. While a send may still go, it has the
+  same one-way hash of page and address as `news_signups`.
+- **Stopped the page's emails.** Someone who pressed the stop link
+  ([SELLING.md](SELLING.md)) is never sent on after that: what waited for them
+  is taken out at once (`src/lib/stop-emails.ts`), each send looks for a stop
+  before it goes, and a confirm page left open passes nobody on. Signing up
+  again later is a new yes.
+- **Confirmed before.** Someone who confirmed once isn't asked again when they
+  sign up a second time, and goes on to the tool right away, so one connected
+  since then gets them too.
+- **The key** is pasted by the owner. No signing in through the tool yet. It's
+  kept sealed (`src/lib/email-tool-keys.ts`): AES-GCM with a new IV each time,
+  the row's and the page's id as additional data, under a key made with
+  HKDF-SHA256 from `BUILDBASE_API_TOKEN`, which both Workers must have with the
+  same value. After that token changes, no kept key opens: every connection
+  reads "Needs connecting again" and its team is emailed, so change it only
+  when needed. Without the token, no key is saved and the screen says so.
+  No screen, answer, log or agent gets the key back, only its last 4
+  characters.
+- **Checked** when it's saved, by reading the account and its lists
+  (`src/lib/email-tool-calls.ts`). Each tool has one fixed host; Mailchimp's
+  place comes from the end of the key and is matched first. No redirect is
+  followed, 5 seconds each, answers of a limited size.
+- **Never signed up again.** How each tool keeps out someone who left, and
+  updates someone who's there, read in its own documents on 30 Dec 2026:
+
+  | Tool       | Call                                                                                        | Someone who left                                                                                                                                  | Asking to confirm                                                             |
+  | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+  | Mailchimp  | `PUT /lists/{id}/members/{md5}` with `status_if_new`                                        | Keeps their state, since `status` isn't sent to them                                                                                              | The owner's box: `pending`                                                    |
+  | Kit        | `POST /v4/subscribers`, then `POST /v4/forms/{id}/subscribers`                              | The first call says they're cancelled; the second isn't made                                                                                      | Not offered: Kit's documents don't say how                                    |
+  | MailerLite | `POST /api/subscribers` with the group                                                      | Refused (422) or left alone, since `resubscribe` is never sent                                                                                    | The account's own setting                                                     |
+  | Klaviyo    | `GET /api/profiles` for the address, then `POST /api/profile-subscription-bulk-create-jobs` | The second call would take an unsubscribe back, so it's made only when the first says nobody left. When the first can't be read, it's tried again | The list's own setting                                                        |
+  | beehiiv    | `POST /v2/publications/{id}/subscriptions` with `reactivate_existing` false                 | Stays inactive, and the answer says so                                                                                                            | The owner's box: `double_opt_override` on; else the publication's own setting |
+
+  Mailchimp may know someone only from a shop's receipts (`transactional`).
+  They never got its news and never left, so only for that answer a second call
+  sets `status`, `pending` or `subscribed` as for someone new.
+
+  Someone who confirmed by Levuche's email isn't asked again. In Klaviyo, on a
+  list that asks, that takes `historical_import`, which also skips the list's
+  welcome emails for them.
+
+- **Tried** at once through `waitUntil`, then again with the waits of events to
+  other apps (`RETRY_AFTER`) by the same five-minute timer
+  (`src/lib/email-tool-run.ts`). One tool's sends go one after another. When it
+  says it's too much at once (429, or Mailchimp's 403 with no body), they all
+  wait as long as it asks. In each run every connection's first goes before
+  anyone's second, and one gets 20 at most (`EACH_MAX`).
+- **Sent once, and only as it's set now.** A run leases what it takes for 10
+  minutes in `leased_until`, apart from `next_at`, so a new key or list can make
+  what waits due without anyone taking one that's on its way. Before each send
+  the connection is read again: when it was disconnected, stopped, or has
+  another key, list or choice on asking, the rest go back as they were.
+- **Given up on** after the last try. The team gets one email, and no other
+  until one went again (`gave_up_at`, `gave_up_told_at`). **Send all again** on
+  the tool's card puts them all back in line for the timer, but for addresses
+  the tool refused.
+- **Stopped** when the tool refuses the key (401), doesn't let it add people
+  (403), or the list is gone (404): the owner and admins get one email, and
+  sign-ups wait, up to 30 days, until it works again. Checking the connection
+  starts it again, but for a 403, which reading can't show is mended. An answer
+  counts only for the key, and the list, it was about. When the team can't be
+  read from Buildbase, the email goes with the next run.
+- **Deleted** with Disconnect, the moment the page is deleted (a page brought
+  back connects again), and when a showcase is claimed: the new owner connects
+  their own.
+- **Privacy wording.** `src/lib/email-tool-words.ts` has each tool's company,
+  privacy policy and a sentence for the page's visitors, and
+  `connectedEmailTools` says which a page uses. The screen offers the sentence
+  to copy.
+- **Tested** with made-up tools (`src/test/email-tool-stand-in.mjs`). In the
+  browser tests they're loaded before the app by `e2e/app-stand-in-web.mjs`, so
+  there's no setting that could switch them on in a deployed Worker.
+
+**What the tools say about keys.** Mailchimp, Kit, Klaviyo and beehiiv each say
+that an app made for other people's accounts should sign in to the tool (OAuth)
+and not take their key; Kit doesn't officially support it. Mailchimp's keys made
+since 22 June 2026 end after a year. Signing in is the next step for them.
+
 ## Summaries
 
 Where `TEAM_SUMMARIES` is on ([DEPLOY.md](DEPLOY.md)), a page's team gets
@@ -1494,9 +1589,70 @@ part is `src/lib/page-states.ts`.
   (see Preview links under [Publishing](#publishing)). An old `/draft/`
   link shows the states its own `?state=` names, kept nowhere.
 
+## Tools on a page
+
+An owner or admin can turn on a chat button (Crisp), visit counters (Google
+Analytics, Plausible, Microsoft Clarity) and ad pixels (Meta, TikTok,
+Pinterest) on Settings > Tools for your page (`/sites/<id>/tools`,
+`src/lib/page-tools.ts`). They come with the page's own domain, at no extra
+cost.
+
+- **An ID, never code.** `TOOLS` is the one list: what each ID looks like,
+  the only addresses its script may use, whether it asks, what it leaves in a
+  browser and the words visitors read. Pasted code is read for its ID and
+  thrown away. Google Tag Manager isn't on the list and won't be: it lets
+  anyone with that account put any code on the page.
+- **Where.** On the page's own domain while it's ready and paid, and nowhere
+  else: never at a levuche.page address (but for a test link), in a preview, on `/buy`, an order or
+  a buyer's account, or in the answer to a form. A change counts from the next
+  visit; nothing is published. When the tools can't be read, the page shows
+  without them (`byHostname`).
+- **How.** The page is drawn and kept with no tool in it. `withTools`
+  (`sites/src/page-tools.ts`) adds them to the answer on its way out, so a
+  page with none is byte for byte what it was. `toolsPolicyHeader` opens the
+  Content Security Policy for Levuche's own script at its one address and the
+  tools that are on; never for inline code. The `ETag` and cache key carry
+  `toolsTag`.
+- **The script** (`sites/src/tools-script.ts`, at `/levuche/tools.js`) is the
+  same for every page. It keeps what happens in a form, buyers' addresses and
+  codes in the address from the tools. It loads nothing where the browser
+  sends Global Privacy Control or Do Not Track.
+- **The choice.** Every tool but Plausible and Crisp waits for a yes, in every
+  country: one rule needs no guess at where someone is. "No" is as big and as
+  near as "Yes". The answer stays in the visitor's browser for six months, by
+  tool: one added later is asked about again. After a no, what the tool left
+  is cleared and the page opens afresh.
+- **Trying them.** Before the page has a domain, or is bought, an owner or
+  admin makes a test link on the same screen: `?try-tools=<code>` at the
+  page's levuche.page address (`page_tool_tests`, a day, one a page). The
+  Worker swaps the code for a cookie at once and shows the draft with the
+  tools running and a strip that says how each one is doing
+  (`serveToolTest`). Everyone without the link sees the page as before.
+  Nothing on a test page is sold, sent, counted, kept or listed, and the
+  team's stops reach it. "Leave the test page" clears the cookie.
+- **What visitors read.** `/levuche/cookies` ("Cookies and tools", linked in
+  the footer's small print) says what each tool gets, keeps and who runs it,
+  and has the choice in it. The same text goes under the Privacy policy the
+  creator wrote in Levuche, as it's drawn, with the page's
+  [email tools](#email-tools) (`withAdded` in `sites/src/serve.ts`): their own
+  text and its versions aren't changed. The question is in the six languages visitors' words come
+  in; the longer text is in English for now.
+- **Crisp** is a link that opens its chat in a new tab: no script and no
+  cookie on the page.
+- **The team** stops every tool, one tool, or one page's on `/staff/tools`,
+  from the next visit on. The owner sees "Stopped by Levuche"; the reason is
+  the team's. Nothing here is offered to AI agents.
+
+To add a tool: an entry in `TOOLS`, how it starts in `START` in the script,
+and a line in `docs/help/page-tools.md`. `page-tools.test.ts` (both) checks the
+ID, the words, and that it loads from an address its policy lets through. Try
+it with a real account on dev before it goes live: only that shows what a
+company's script asks for today.
+
 ## Page stats
 
-Creator pages run no scripts and set no cookies but the three a visitor's own
+Creator pages at levuche.page run no scripts (on its own domain one can have
+[tools](#tools-on-a-page), after the visitor's yes) and set no cookies but the three a visitor's own
 press asks for (see [Page states](#page-states),
 [A buyer's account](#a-buyers-account-381) and
 [The buy form](#the-buy-form-kept-for-the-way-back)), so their
@@ -1920,7 +2076,8 @@ noarchive, nosnippet, noimageindex`, `Cache-Control: private, no-store`,
   someone else, so the page moves instead: once the add-on is paid,
   `finishClaim` points the site row at their workspace and clears the
   showcase columns in one guarded UPDATE, and every share link ends. All of
-  a page's data hangs off its site id, so it all comes along. A paid claim
+  a page's data hangs off its site id, so it all comes along, but for the
+  keys to the team's email tools, which are deleted. A paid claim
   is finished on `/claim/done`, on `/claim` and on Your pages, so a creator
   who closes the tab after paying still gets it. They land on Publish with
   "This page is yours now." **One claimer at a time** (owner, 8 Dec 2026:

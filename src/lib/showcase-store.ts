@@ -723,7 +723,8 @@ export async function claimsPaying(
  * one statement that only moves a page still waiting as a showcase. It
  * becomes an ordinary, unpublished page there, its share links end, its
  * badge takes the claimer's affiliate code as D1 keeps it (the claimer owns
- * their new workspace), and the claim is 'claimed'. When another claim got there first, or the page
+ * their new workspace), the keys to the team's email tools and what waited
+ * for them are deleted, as they open the team's accounts, and the claim is 'claimed'. When another claim got there first, or the page
  * was removed, paused or deleted meanwhile, the claim is 'lost' and the
  * team refunds it. Call only once Buildbase says the claim's workspace
  * holds the page fee. Safe to call again.
@@ -759,6 +760,12 @@ export async function finishClaim(
       ? [
           db
             .prepare('DELETE FROM showcase_links WHERE site_id = ?1')
+            .bind(claim.siteId),
+          db
+            .prepare('DELETE FROM email_tool_sends WHERE site_id = ?1')
+            .bind(claim.siteId),
+          db
+            .prepare('DELETE FROM email_tools WHERE site_id = ?1')
             .bind(claim.siteId),
         ]
       : []),

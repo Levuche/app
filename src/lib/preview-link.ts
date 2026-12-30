@@ -7,6 +7,8 @@
  * them.
  */
 
+import { siteAddress } from './handle.ts';
+
 /** How long a new link works, in days: a day, or a week for a client. */
 export const PREVIEW_DAYS = [1, 7] as const;
 export type PreviewDays = (typeof PREVIEW_DAYS)[number];
@@ -70,4 +72,16 @@ export function timeLeft(endsAt: string, now = new Date()) {
   if (hours < 1) return 'less than an hour';
   if (hours < 48) return hours === 1 ? '1 hour' : `${hours} hours`;
   return `${Math.floor(hours / 24)} days`;
+}
+
+/**
+ * A page's own address on the sites Worker, no slash at the end: on
+ * NEXT_PUBLIC_SITES_ORIGIN's Worker in the browser tests, as previewOrigin.
+ */
+export function sitesAddress(handle: string) {
+  const origin = process.env.NEXT_PUBLIC_SITES_ORIGIN?.trim().replace(
+    /\/+$/,
+    ''
+  );
+  return origin ? `${origin}/${handle}` : `https://${siteAddress(handle)}`;
 }
