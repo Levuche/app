@@ -10,6 +10,9 @@ import {
   pageLinkOf,
   sendDomainReminders,
 } from '../../src/lib/domain-reminders';
+import { sealSecret } from '../../src/lib/email-tool-keys';
+import { runEmailTools } from '../../src/lib/email-tool-run';
+import { clearOldSignupSends } from '../../src/lib/email-tools';
 import { runEventSends } from '../../src/lib/event-send-run';
 import { clearOldSends } from '../../src/lib/event-sends';
 import { clearOldSummaries, runSummaries } from '../../src/lib/team-summaries';
@@ -140,6 +143,8 @@ async function nightly(env: SitesEnv) {
   // What was sent to other apps, kept 30 days (src/lib/event-sends.ts).
   const sends = await clearOldSends(env.DB).catch(() => 'failed');
   console.log(JSON.stringify({ message: 'Old event sends', cleared: sends }));
+  const signups = await clearOldSignupSends(env.DB).catch(() => 'failed');
+  console.log(JSON.stringify({ message: 'Old email sends', cleared: signups }));
   const summaries = await clearOldSummaries(env.DB).catch(() => 'failed');
   console.log(JSON.stringify({ message: 'Old summaries', cleared: summaries }));
 }
@@ -212,6 +217,24 @@ async function eventSends(env: SitesEnv) {
   }));
   if (Object.values(run).some(Boolean))
     console.log(JSON.stringify({ message: 'Events to other apps', ...run }));
+}
+
+/**
+ * Sign-ups to pages' email tools, with the same five-minute timer: the ones
+ * whose next try is due (src/lib/email-tool-run.ts). Quiet when nothing was.
+ */
+async function emailTools(env: SitesEnv) {
+  const pathHost = env.SITES_PATH_HOST?.trim().toLowerCase() || undefined;
+  const run = await runEmailTools(env.DB, {
+    secret: sealSecret(env),
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    addressOf: (handle) => pageLinkOf(handle, pathHost),
+    config: mailConfig(env),
+  }).catch((error: unknown) => ({
+    stopped: error instanceof Error ? error.name : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Email tools', ...run }));
 }
 
 /**
@@ -322,6 +345,7 @@ const worker = {
     if (controller.cron === LIVE_CRON) context.waitUntil(searchEngines(env));
     if (controller.cron === BUYER_EMAIL_CRON) {
       context.waitUntil(eventSends(env));
+      context.waitUntil(emailTools(env));
       context.waitUntil(teamSummaries(env));
     }
     context.waitUntil(

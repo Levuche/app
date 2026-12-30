@@ -17,6 +17,7 @@ import {
   PinIcon,
   PowerIcon,
   ShareIcon,
+  TagIcon,
   ShieldIcon,
   TextIcon,
   UsersIcon,
@@ -29,6 +30,7 @@ import { SettingRow } from '@/components/setting-row';
 import { SiteSettingButton } from '@/components/site-switcher';
 import { WhenLiveNote } from '@/components/when-live';
 import { buttonClasses } from '@/lib/button';
+import { EMAIL_TOOLS } from '@/lib/email-tool-words';
 import { HOLD_DAYS, RESTORE_DAYS, siteStore } from '@/lib/db';
 import { footerSummary, readFooter } from '@/lib/footer';
 import { GUEST_WORDS, savePageHref, shownEmail, shownName } from '@/lib/guest';
@@ -101,7 +103,7 @@ import { BioLinks } from '../bio-links';
 import { SummaryEmails } from '../summary-emails';
 import { EarlierVersions, PreviewLinkSetting } from '../versions';
 import { previewAddress } from '@/lib/preview-link';
-import { Allowed, ReadOnlyNotice } from '@/components/role-notice';
+import { Allowed, ReadOnlyNotice, WhoCan } from '@/components/role-notice';
 
 type Props = {
   params: Promise<{ workspaceId: string }>;
@@ -133,6 +135,7 @@ type Row =
   | 'team'
   | 'emails'
   | 'tools'
+  | 'email-tools'
   | 'apps'
   | 'more';
 /** Each row's name, the same in the sub-menu and on the row. */
@@ -148,6 +151,7 @@ const TITLES: Record<Row, string> = {
   team: 'Team',
   emails: 'Emails you get about this page',
   tools: 'Tools for your page',
+  'email-tools': 'Email tools',
   apps: 'Send events to other apps',
   more: 'More',
 };
@@ -165,6 +169,7 @@ const ICONS: Record<Row, React.ReactNode> = {
   team: <UsersIcon />,
   emails: <TextIcon />,
   tools: <ChatIcon />,
+  'email-tools': <TagIcon />,
   apps: <ShareIcon />,
   more: <GearIcon />,
 };
@@ -178,7 +183,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   { title: 'On the page', rows: ['policies', 'footer'] },
   { title: 'Buying and selling', rows: ['payment'] },
   { title: 'People', rows: ['team', 'emails'] },
-  { title: 'Other apps', rows: ['tools', 'apps'] },
+  { title: 'Other apps', rows: ['tools', 'email-tools', 'apps'] },
   { title: 'Page status', rows: ['more'] },
 ];
 
@@ -767,6 +772,30 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                   Choose tools
                 </Link>
                 <GuideLink guide="page-tools" className="-ml-3 self-start" />
+              </SettingRow>
+              <SettingRow
+                id="email-tools"
+                title={TITLES['email-tools']}
+                value={listed(EMAIL_TOOLS.map(({ name }) => name))}
+                open={open('email-tools')}
+              >
+                <p className="m-0">
+                  Send new newsletter sign-ups straight to your list in the
+                  email tool you already use.
+                </p>
+                <Allowed
+                  access={access}
+                  action="seeAudience"
+                  fallback={<WhoCan action="connectEmailTools" />}
+                >
+                  <Link
+                    href={`/sites/${workspaceId}/email-tools`}
+                    className={buttonClasses('outline', 'self-start')}
+                  >
+                    Connect an email tool
+                  </Link>
+                </Allowed>
+                <GuideLink guide="email-tools" className="-ml-3 self-start" />
               </SettingRow>
               <SettingRow
                 id="apps"

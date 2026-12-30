@@ -1516,6 +1516,27 @@ things watch for that:
   `cd sites && npx wrangler dev --env dev --persist-to <dir>` and curl with
   `-H "Host: sites-dev.levuche.com" http://127.0.0.1:8787/<handle>`.
 
+## Email tools (#1936)
+
+- Sign-ups go to Mailchimp, Kit, MailerLite, Klaviyo and beehiiv from
+  `src/lib/email-tools.ts` (docs/SITES.md, "Email tools"), at the same two
+  moments as `subscriber.added`: `sites/src/forms.ts` and
+  `src/app/confirm-news`. A new place that adds a subscriber calls
+  `sendSignup` too; nothing else may.
+- **A new tool** is a `Tool` in `email-tool-calls.ts`, its words in
+  `email-tool-words.ts` (the page's privacy text reads them) and
+  `email-tool-help.ts`, its id in the table's CHECK, and its answers in
+  `src/test/email-tool-stand-in.mjs`, which the shared tests then run against.
+  First find in the tool's own documents what happens to someone who
+  unsubscribed: Klaviyo's subscribe call takes an unsubscribe back, so the
+  person is read before it.
+- An answer with no readable list is "didn't answer", never "no lists": an
+  empty one would drop the list the owner picked.
+- 401 stops a connection until a new key, and Check the connection can mend it.
+  403 needs a new key: reading works with a key that may not add.
+- Test it with the stand-in only, never a tool's real address. In e2e the app
+  has it (`e2e/app-stand-in-web.mjs`), the sites Worker doesn't.
+
 ## When you learn something
 
 Add it here in the same PR (see `levuche-skills`).

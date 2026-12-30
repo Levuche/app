@@ -324,6 +324,11 @@ npx wrangler secret put BUILDBASE_API_TOKEN --env dev
 npx wrangler secret put BUILDBASE_API_TOKEN
 ```
 
+Keep the two Workers of one environment on the same key. The keys creators
+paste for their email tools are sealed with it ([SITES.md](SITES.md#email-tools)),
+so a new Buildbase key asks every one of them to connect again, and emails them
+so. A database copied to the other environment can't open them.
+
 The key's API role needs everything below; an `admin` role covers it all.
 API roles are per environment, so give the dev key's role the same.
 

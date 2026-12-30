@@ -2,6 +2,11 @@
 // migrations, with a stand-in renderer (the real one draws React, which
 // these tests can't load). Run with `npm test`.
 import assert from 'node:assert/strict';
+import { emailTools } from '../../src/lib/email-tools.ts';
+import {
+  isEmailToolHost,
+  standInEmailTools,
+} from '../../src/test/email-tool-stand-in.mjs';
 import { eventAddresses } from '../../src/lib/event-sends.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -2931,6 +2936,102 @@ test('answers and sign-ups go to the page’s other apps', async () => {
   assert.equal(answer.data.email, 'asha@example.com');
 });
 
+test('only a newsletter sign-up goes on to the page’s email tool, after the thank-you', async () => {
+  const token = 'org:made-up-token';
+  const settings: SitesEnv = { ...env, BUILDBASE_API_TOKEN: token };
+  const tools = standInEmailTools();
+  const real = globalThis.fetch;
+  // Emails to the team go through Buildbase, which isn't what's tested here.
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) =>
+    isEmailToolHost(new URL(String(input)).host)
+      ? tools.fetchFn(input, init)
+      : new Response('{}')) as typeof fetch;
+  const connect = async (siteId: string) => {
+    const store = emailTools(env.DB, siteId, { secret: token });
+    const saved = await store.saveKey('kit', 'good-made-up-key', 'u1');
+    assert.ok(saved.ok);
+    assert.ok((await store.pickList(saved.id, '101', false)).ok);
+    return store;
+  };
+  /** Sends a page's form, and gives what it asked the email tool. */
+  const press = async (
+    handle: string,
+    blockId: string,
+    fields: Record<string, string>
+  ) => {
+    tools.calls.length = 0;
+    const work: Promise<unknown>[] = [];
+    const url = `https://${handle}.levuche.page/?form=${blockId}`;
+    const body = new FormData();
+    for (const [name, value] of Object.entries(fields))
+      body.append(name, value);
+    const answer = await serve(
+      new Request(url, {
+        method: 'POST',
+        body,
+        headers: { Origin: new URL(url).origin },
+      }),
+      settings,
+      renderer,
+      memoryCache(),
+      (one) => work.push(one)
+    );
+    assert.equal(answer.status, 303);
+    await Promise.all(work);
+    return tools.calls.map(({ body }) => body?.email_address);
+  };
+  try {
+    const band = await formSite(
+      'toolnews',
+      { title: 'Mine' },
+      'newsletter-band'
+    );
+    const store = await connect(band.siteId);
+    assert.deepEqual(
+      await press('toolnews', band.blockId, { email: 'asha@example.com' }),
+      ['asha@example.com', 'asha@example.com']
+    );
+    assert.deepEqual(
+      (await store.sends()).map(({ state }) => state),
+      ['sent']
+    );
+    // A tool that's down never stops the thank-you, and the sign-up waits.
+    await store.saveKey('kit', 'good-made-up-key', 'u1');
+    tools.settings.gone = true;
+    await press('toolnews', band.blockId, { email: 'leo@example.com' });
+    assert.equal((await store.list())[0].waiting, 1);
+    tools.settings.gone = false;
+
+    // An answer to a form is no yes to a newsletter, whatever it asked.
+    const form = await formSite('toolform', QUESTIONS);
+    await connect(form.siteId);
+    assert.deepEqual(
+      await press('toolform', form.blockId, {
+        q0: 'Asha',
+        q1: 'asha@example.com',
+        q2: 'A shop',
+      }),
+      []
+    );
+    const contact = await formSite(
+      'toolcontact',
+      { title: 'Write to me' },
+      'contact-form'
+    );
+    await connect(contact.siteId);
+    assert.deepEqual(
+      await press('toolcontact', contact.blockId, {
+        name: 'Asha',
+        email: 'asha@example.com',
+        message: 'Hello',
+      }),
+      []
+    );
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test('a newsletter sign-up is asked to confirm, only where its creator can write to people (#279)', async () => {
   const { siteId, blockId } = await formSite(
     'newsasks',
@@ -2982,6 +3083,22 @@ test('a newsletter sign-up is asked to confirm, only where its creator can write
     mails.length = 0;
     return asked.map((mail) => mail.to.email);
   };
+  // An email tool hears of a sign-up only once it's confirmed.
+  await env.DB.prepare(
+    `INSERT INTO email_tools (id, site_id, tool, key_sealed, key_end, key_at,
+       list_id, made_by, made_at, connected_at)
+     VALUES (?1, ?2, 'kit', ?3, 'made', ?4, '101', 'u1', ?4, ?4)`
+  )
+    .bind(crypto.randomUUID(), siteId, 'x'.repeat(40), '2026-12-30')
+    .run();
+  const toTool = async () =>
+    (
+      await env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM email_tool_sends WHERE site_id = ?1'
+      )
+        .bind(siteId)
+        .first<{ n: number }>()
+    )?.n;
   const thanks = async (worker: SitesEnv) =>
     (
       await serve(
@@ -2996,7 +3113,9 @@ test('a newsletter sign-up is asked to confirm, only where its creator can write
     const off = { ...on, BUYER_EMAILS: undefined };
     assert.deepEqual(await signUp('a@example.com', off), []);
     assert.doesNotMatch(await thanks(off), /:sent confirm/);
+    assert.equal(await toTool(), 1);
     assert.deepEqual(await signUp('b@example.com', on), ['b@example.com']);
+    assert.equal(await toTool(), 1);
     assert.match(await thanks(on), /:sent confirm/);
     // Both are in the creator's answers either way.
     assert.equal((await answersOf(siteId)).length, 2);

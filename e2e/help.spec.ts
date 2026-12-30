@@ -33,6 +33,7 @@ const GUIDES = [
   'Stats',
   'Answers',
   'Tools for your page',
+  'Send sign-ups to your email tool',
   'Send events to other apps',
   'Sharing a preview link',
   'Versions of your page',

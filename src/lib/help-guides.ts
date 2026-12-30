@@ -10,6 +10,7 @@
 import aiAgents from '../../docs/help/ai-agents.md';
 import answers from '../../docs/help/answers.md';
 import brand from '../../docs/help/brand.md';
+import emailTools from '../../docs/help/email-tools.md';
 import editing from '../../docs/help/editing.md';
 import freeDownloads from '../../docs/help/free-downloads.md';
 import gettingStarted from '../../docs/help/getting-started.md';
@@ -66,6 +67,7 @@ const SOURCES = {
   stats,
   answers,
   'page-tools': pageTools,
+  'email-tools': emailTools,
   'other-apps': otherApps,
   'preview-link': previewLink,
   versions,

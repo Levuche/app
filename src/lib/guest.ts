@@ -39,6 +39,8 @@ export const GUEST_WORDS = {
   audience: 'Add your email first, then export what people sent you.',
   /** Refused to a guest who sends a page's events to other apps. */
   sendEvents: 'Add your email first, then connect your other apps.',
+  /** Refused to a guest who connects an email tool (#1936). */
+  emailTools: 'Add your email first, then connect your email tool.',
   /** In place of Pay and claim on /claim (#1276). */
   claim: 'Add your email first, then pay and claim this page.',
 } as const;
@@ -72,6 +74,7 @@ export const GUEST_RULES: Readonly<Record<Action, string | null>> = {
   seeAudience: null,
   manageAudience: GUEST_WORDS.audience,
   sendEvents: GUEST_WORDS.sendEvents,
+  connectEmailTools: GUEST_WORDS.emailTools,
   seeTeam: null,
   seeInvitations: null,
   invite: GUEST_WORDS.team,

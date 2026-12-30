@@ -1406,6 +1406,73 @@ with one address for now (`MAX_ADDRESSES`).
 A Form section's own "Where answers go" address is apart from this and works
 as before.
 
+## Email tools
+
+An owner or admin can have a page's new newsletter sign-ups added to a list in
+Mailchimp, Kit, MailerLite, Klaviyo or beehiiv, on Settings > Email tools
+(`/sites/<id>/email-tools`, `src/lib/email-tools.ts`, #1936). Every page has it,
+free, live at once with no publish and no switch. The page runs no script: our
+server sends the sign-up on after it was kept.
+
+- **Who.** Only a newsletter sign-up, at the moment `subscriber.added` is sent:
+  where sign-ups are asked to confirm by email, once they have. A contact form
+  or Form section adds nobody, as neither has a box for saying yes to a
+  newsletter; the day one does, it can join. Buyers are never sent. Sign-ups
+  from before the tool was connected aren't sent.
+- **What.** The email address, in small letters, and nothing else. It's read
+  from `form_answers` when it's sent, so a sign-up deleted meanwhile is never
+  sent on, and no table or log has it.
+- **The key** is pasted by the owner. No signing in through the tool yet. It's
+  kept sealed (`src/lib/email-tool-keys.ts`): AES-GCM with a new IV each time,
+  the row's and the page's id as additional data, under a key made with
+  HKDF-SHA256 from `BUILDBASE_API_TOKEN`, which both Workers must have with the
+  same value. After that token changes, no kept key opens: every connection
+  reads "Needs connecting again" and its team is emailed, so change it only
+  when needed. Without the token, no key is saved and the screen says so.
+  No screen, answer, log or agent gets the key back, only its last 4
+  characters.
+- **Checked** when it's saved, by reading the account and its lists
+  (`src/lib/email-tool-calls.ts`). Each tool has one fixed host; Mailchimp's
+  place comes from the end of the key and is matched first. No redirect is
+  followed, 5 seconds each, answers of a limited size.
+- **Never signed up again.** How each tool keeps out someone who left, and
+  updates someone who's there, read in its own documents on 30 Dec 2026:
+
+  | Tool       | Call                                                                                        | Someone who left                                                                                                                                  | Asking to confirm                                                             |
+  | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+  | Mailchimp  | `PUT /lists/{id}/members/{md5}` with `status_if_new`                                        | Keeps their state, since `status` is never sent                                                                                                   | The owner's box: `pending`                                                    |
+  | Kit        | `POST /v4/subscribers`, then `POST /v4/forms/{id}/subscribers`                              | The first call says they're cancelled; the second isn't made                                                                                      | Not offered: Kit's documents don't say how                                    |
+  | MailerLite | `POST /api/subscribers` with the group                                                      | Refused (422) or left alone, since `resubscribe` is never sent                                                                                    | The account's own setting                                                     |
+  | Klaviyo    | `GET /api/profiles` for the address, then `POST /api/profile-subscription-bulk-create-jobs` | The second call would take an unsubscribe back, so it's made only when the first says nobody left. When the first can't be read, it's tried again | The list's own setting                                                        |
+  | beehiiv    | `POST /v2/publications/{id}/subscriptions` with `reactivate_existing` false                 | Stays inactive, and the answer says so                                                                                                            | The owner's box: `double_opt_override` on; else the publication's own setting |
+
+  Someone who confirmed by Levuche's email isn't asked again. In Klaviyo, on a
+  list that asks, that takes `historical_import`, which also skips the list's
+  welcome emails for them.
+
+- **Tried** at once through `waitUntil`, then again with the waits of events to
+  other apps (`RETRY_AFTER`) by the same five-minute timer
+  (`src/lib/email-tool-run.ts`). One tool's sends go one after another. When it
+  says it's too much at once (429), they all wait as long as it asks.
+- **Stopped** when the tool refuses the key (401), doesn't let it add people
+  (403), or the list is gone (404): the owner and admins get one email, and
+  sign-ups wait, up to 30 days, until it works again. Checking the connection
+  starts it again, but for a 403, which reading can't show is mended.
+- **Deleted** with Disconnect, and the moment the page is deleted: a page
+  brought back connects again.
+- **Privacy wording.** `src/lib/email-tool-words.ts` has each tool's company,
+  privacy policy and a sentence for the page's visitors, and
+  `connectedEmailTools` says which a page uses. The screen offers the sentence
+  to copy.
+- **Tested** with made-up tools (`src/test/email-tool-stand-in.mjs`). In the
+  browser tests they're loaded before the app by `e2e/app-stand-in-web.mjs`, so
+  there's no setting that could switch them on in a deployed Worker.
+
+**What the tools say about keys.** Mailchimp, Kit, Klaviyo and beehiiv each say
+that an app made for other people's accounts should sign in to the tool (OAuth)
+and not take their key; Kit doesn't officially support it. Mailchimp's keys made
+since 22 June 2026 end after a year. Signing in is the next step for them.
+
 ## Summaries
 
 Where `TEAM_SUMMARIES` is on ([DEPLOY.md](DEPLOY.md)), a page's team gets
