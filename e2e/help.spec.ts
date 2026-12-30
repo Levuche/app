@@ -17,7 +17,6 @@ const GUIDES = [
   'Your pages',
   'Several pages on one site',
   'Working as a team',
-  // This one and Send events to other apps: built with NEXT_PUBLIC_NOTICES=on.
   'Know what happens on your page',
   'Editing your page',
   'Your brand',
