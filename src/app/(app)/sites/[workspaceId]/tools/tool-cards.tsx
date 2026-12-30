@@ -185,7 +185,7 @@ function Turn({
         look={saved.on ? 'secondary' : 'primary'}
         loading={pending}
         disabled={pending}
-        aria-label={`Turn ${TOOLS[tool].name} ${saved.on ? 'off' : 'on'}`}
+        aria-label={`Turn ${saved.on ? 'off' : 'on'} ${TOOLS[tool].name}`}
       >
         {saved.on ? 'Turn off' : 'Turn on'}
       </Button>
@@ -363,7 +363,7 @@ function ToolCard({
           {may ? (
             <div className="border-lv-line flex flex-wrap items-start gap-2 border-t pt-4">
               <Turn workspaceId={workspaceId} view={view} />
-              <Button aria-label={`Change the ID for ${name}`} onClick={toggle}>
+              <Button aria-label={`Change ID for ${name}`} onClick={toggle}>
                 Change ID
               </Button>
               <Remove
