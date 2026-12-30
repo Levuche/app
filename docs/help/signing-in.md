@@ -49,7 +49,8 @@ other screen.
 
 To get them on this device too, open **Account** from the menu under your
 name, then **Notifications**, and choose **Enable**. Sign-in codes come by
-email only and never show here.
+email only and never show here. For what a page's team hears about, and how
+to turn things off, see [Know what happens on your page](notifications.md).
 
 ## Sign out
 
