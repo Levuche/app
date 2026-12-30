@@ -101,8 +101,13 @@ test('Stripe’s agreement sentence is the one exemption', () => {
 
 test('no price, fee or percent is written in the words', () => {
   const money = /[$€£]\s*\d|\d\s*%|\d+\s*(cents?|dollars?)\b/i;
+  // "0%" once the yearly limit is paid is the same whatever the fee is.
   for (const [at, text] of CREATOR_AND_BUYER)
-    assert.doesNotMatch(text, money, `${at}: “${text}”`);
+    assert.doesNotMatch(
+      text.replace(/(?<!\d)0%/g, ''),
+      money,
+      `${at}: “${text}”`
+    );
   // Placeholders go through: the fee comes from the page's fee rule.
   assert.equal(
     CREATOR_SELLING_WORDS.saleSplit.levucheFee('[FEE]'),
@@ -115,7 +120,7 @@ test('no price, fee or percent is written in the words', () => {
   // With a yearly limit set in Buildbase, the line names it too.
   assert.equal(
     CREATOR_SELLING_WORDS.saleCard.smallPrint('[FEE]', '[MOST]').after,
-    ', and Levuche’s fee is [FEE]%, never more than [MOST] a year.'
+    ', and Levuche’s fee is [FEE]%, up to [MOST] a year and then 0%.'
   );
 });
 
