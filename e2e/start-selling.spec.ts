@@ -491,6 +491,60 @@ test('a page that sold keeps its screens when it is stopped, and says why', asyn
   await expect(stopped).toHaveCount(0);
 });
 
+test('the yearly limit on the fee: said before agreeing, counted in the Store', async ({
+  page,
+  request,
+}) => {
+  const { id } = await pilotPage(page, request, { paid: true });
+  const post = async (path: string, data: object) =>
+    expect(
+      (
+        await request.post(`${MOCK}/e2e/${path}`, {
+          data: { workspaceId: id, ...data },
+        })
+      ).ok()
+    ).toBe(true);
+  const card = page.locator('[data-fee-year]');
+  const setup = `${APP}/sites/${id}/selling/setup`;
+  const store = `${APP}/sites/${id}/selling`;
+
+  // No limit in Buildbase: not a word about one.
+  await page.goto(setup);
+  await expect(page.locator('[data-fee-example]')).toBeVisible();
+  await expect(page.locator('[data-fee-yearly-limit]')).toHaveCount(0);
+
+  await post('fee-year', { limit: 7000 });
+  await page.reload();
+  await expect(page.locator('[data-fee-yearly-limit]')).toContainText(
+    'Levuche never takes more than $70 a year from your page.'
+  );
+  await expectNoA11yViolations(page, '[data-step="sellerTerms"]');
+
+  // Before a first sale, part of the way, and at the limit.
+  await post('seller', { state: 'paused' });
+  await page.goto(store);
+  await expect(card).toHaveAttribute('data-fee-year', 'not-started');
+  await expect(card).toContainText('$0 of $70');
+  await expect(card).toContainText('Your year starts with your first sale.');
+
+  const endsAt = '2030-03-04T12:00:00.000Z';
+  await post('fee-year', { limit: 7000, paid: 1234, endsAt });
+  await page.reload();
+  await expect(card).toHaveAttribute('data-fee-year', 'counting');
+  await expect(card).toContainText('$12.34 of $70');
+  await expect(card).toContainText(
+    'Once you’ve paid $70, Levuche takes nothing more until 4 Mar 2030.'
+  );
+  await expectNoA11yViolations(page, '[data-fee-year]');
+
+  await post('fee-year', { limit: 7000, paid: 7000, endsAt });
+  await page.reload();
+  await expect(card).toHaveAttribute('data-fee-year', 'reached');
+  await expect(card).toContainText(
+    'It takes nothing from your sales until 4 Mar 2030.'
+  );
+});
+
 test('only the owner agrees: an admin is told to ask them', async ({
   page,
   request,

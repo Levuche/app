@@ -243,6 +243,9 @@ const SALE_SPLIT = {
   youGet: 'You get about',
   /** A fee line's amount, taken off the price. */
   minus: (amount: Money) => `−${amount}`,
+  /** Under the fee lines, when there's a yearly limit (fee-year.ts). */
+  yearlyLimit: (most: Money) =>
+    `Levuche never takes more than ${most} a year from your page. After that its fee is zero until your next year.`,
   payout:
     'Stripe sets when you’re paid. Your first payout usually takes longer.',
 } as const;
@@ -1086,6 +1089,19 @@ export const CREATOR_SELLING_WORDS = {
       bank: 'Only the page’s owner can see and change the bank account.',
       documents:
         'Only the page’s owner can see the payments account’s documents.',
+    },
+    /** The yearly limit on Levuche's fee, on Overview (fee-year.ts). */
+    feeYear: {
+      title: 'Levuche’s fee this year',
+      paid: (paid: Money, most: Money) => `${paid} of ${most}`,
+      notStarted: (most: Money) =>
+        `Levuche never takes more than ${most} a year from this page. Your year starts with your first sale.`,
+      /** Then the day the year ends, and a full stop. */
+      counting: (most: Money) =>
+        `Once you’ve paid ${most}, Levuche takes nothing more until`,
+      reached:
+        'You’ve paid the most Levuche takes in a year. It takes nothing from your sales until',
+      stripe: 'Stripe’s card fee isn’t part of this.',
     },
     latest: {
       title: 'Latest orders',

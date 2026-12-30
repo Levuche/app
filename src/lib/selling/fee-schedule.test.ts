@@ -9,7 +9,7 @@ const {
   SCHEDULE_STRIPE_ESTIMATE,
   feeRuleConfig,
   feeSchedule,
-  loadFeeRule,
+  loadFeeSettings,
 } = await import('./fee-schedule.ts');
 
 const EXAMPLES = { currency: 'usd', amountsMinor: [1234, 5678] };
@@ -31,6 +31,14 @@ test('the schedule has the shape levuche.com/fees reads', () => {
     stripeEstimate: { percentBps: 300, fixedMinor: 25 },
     examples: [1234, 5678],
   });
+});
+
+test('the yearly limit goes with it, in the same currency only', () => {
+  const limited = (currency: string) =>
+    feeSchedule(RULE, ESTIMATE, EXAMPLES, { currency, amount: 7000 });
+  assert.equal(limited('usd')?.yearlyLimitMinor, 7000);
+  assert.ok(!('yearlyLimitMinor' in limited('eur')!));
+  assert.ok(!('yearlyLimitMinor' in feeSchedule(RULE, ESTIMATE, EXAMPLES)!));
 });
 
 test('Buildbase saying "no fee" is a schedule with no fee', () => {
@@ -61,8 +69,8 @@ test('the rule is read with the org key; a refusal is none', async () => {
     }) as typeof fetch;
 
   assert.deepEqual(
-    await loadFeeRule(config, answer(200, { open: true, feeRule: RULE })),
-    RULE
+    await loadFeeSettings(config, answer(200, { open: true, feeRule: RULE })),
+    { rule: RULE, limit: null }
   );
   assert.equal(
     sent[0].url,
@@ -72,17 +80,26 @@ test('the rule is read with the org key; a refusal is none', async () => {
     (sent[0].init?.headers as Record<string, string>).Authorization,
     'Bearer org:not-a-key'
   );
-  assert.equal(await loadFeeRule(config, answer(200, { feeRule: null })), null);
+  assert.deepEqual(
+    await loadFeeSettings(
+      config,
+      answer(200, {
+        feeRule: null,
+        feeYearlyLimit: { currency: 'usd', amount: 7000 },
+      })
+    ),
+    { rule: null, limit: { currency: 'usd', amount: 7000 } }
+  );
   assert.equal(
-    await loadFeeRule(config, answer(401, 'Unauthorized')),
+    await loadFeeSettings(config, answer(401, 'Unauthorized')),
     undefined
   );
   assert.equal(
-    await loadFeeRule(config, answer(200, { feeRule: 'x' })),
+    await loadFeeSettings(config, answer(200, { feeRule: 'x' })),
     undefined
   );
-  assert.equal(await loadFeeRule(config, answer(200, {})), undefined);
-  assert.equal(await loadFeeRule(null, answer(200, {})), undefined);
+  assert.equal(await loadFeeSettings(config, answer(200, {})), undefined);
+  assert.equal(await loadFeeSettings(null, answer(200, {})), undefined);
 });
 
 test('the org key comes from BUILDBASE_API_TOKEN', () => {

@@ -421,6 +421,11 @@ export function SaleCard({
               />
             </>
           ) : null}
+          {!free && card.feeLimit ? (
+            <p className={hint} data-fee-yearly-limit>
+              {SPLIT.yearlyLimit(formatPrice(card.feeLimit))}
+            </p>
+          ) : null}
           {free ? null : <p className={hint}>{SPLIT.payout}</p>}
         </div>
       </details>

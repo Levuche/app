@@ -44,8 +44,10 @@ import {
   type BuildbaseFeeRule,
   feeRuleHash,
   feeRuleText,
+  type MinorAmount,
   readFeeRule,
 } from './fees.ts';
+import { type FeeYear, readFeeLimit, readFeeYear } from './fee-year.ts';
 import { sellingRecords } from './records.ts';
 import { type ShownTerms, shownTerms } from './seller-terms-text.ts';
 import {
@@ -164,11 +166,25 @@ export interface StartSellingSources {
    * never asked.
    */
   needsDetails?(workspaceId: string): Promise<boolean>;
+  /**
+   * The most Levuche's fee takes from a page in a year, and the page's year
+   * so far (fee-year.ts), on the same answer as the seller. Absent, or null
+   * parts: no limit.
+   */
+  feeYear?(workspaceId: string): Promise<FeeLimitAndYear>;
   termsVersions():
     readonly SellerTermsVersion[] | Promise<readonly SellerTermsVersion[]>;
   /** The Seller terms doc's Markdown, null when it isn't published. */
   termsDoc(): Promise<string | null>;
 }
+
+/** The yearly limit on the fee, and this page's year with it. */
+export interface FeeLimitAndYear {
+  limit: MinorAmount | null;
+  year: FeeYear | null;
+}
+
+const NO_LIMIT: FeeLimitAndYear = { limit: null, year: null };
 
 /** How long one Buildbase answer may take. */
 const TIMEOUT_MS = 5000;
@@ -192,7 +208,7 @@ export function buildbaseStartSelling({
   fetchFn?: typeof fetch;
 }): Pick<
   StartSellingSources,
-  'seller' | 'feeRule' | 'products' | 'needsDetails'
+  'seller' | 'feeRule' | 'feeYear' | 'products' | 'needsDetails'
 > {
   const base = serverUrl.replace(/\/+$/, '');
   const get = async (path: string) => {
@@ -223,6 +239,16 @@ export function buildbaseStartSelling({
       if (!isRecord(body) || !isRecord(body.selling))
         throw new Error('Not a selling answer');
       return readFeeRule(body.selling.feeRule ?? null);
+    },
+    async feeYear(workspaceId) {
+      const body = await sellingOf(workspaceId);
+      if (!isRecord(body)) return NO_LIMIT;
+      return {
+        limit: isRecord(body.selling)
+          ? readFeeLimit(body.selling.feeYearlyLimit)
+          : null,
+        year: isRecord(body.seller) ? readFeeYear(body.seller.feeYear) : null,
+      };
     },
     async needsDetails(workspaceId) {
       const body = await sellingOf(workspaceId);
@@ -266,6 +292,8 @@ export interface StartSelling extends StartSteps {
    * the fee can't be shown, and Agree can't go ahead).
    */
   fee: ShownFee | null;
+  /** The yearly limit on the fee and the page's year; null parts for none. */
+  feeYear: FeeLimitAndYear;
 }
 
 export interface StartSellingLoad {
@@ -314,12 +342,16 @@ export async function loadStartSelling(
   const { db, workspaceId, site, sources } = load;
   const open = sellingVisible(site, load.env);
   try {
-    const [consents, versions, seller, needsDetails] = await Promise.all([
-      sellingRecords(db, workspaceId).consents(site.id),
-      sources.termsVersions(),
-      open ? sources.seller(workspaceId) : null,
-      open && sources.needsDetails ? sources.needsDetails(workspaceId) : false,
-    ]);
+    const [consents, versions, seller, needsDetails, feeYear] =
+      await Promise.all([
+        sellingRecords(db, workspaceId).consents(site.id),
+        sources.termsVersions(),
+        open ? sources.seller(workspaceId) : null,
+        open && sources.needsDetails
+          ? sources.needsDetails(workspaceId)
+          : false,
+        open && sources.feeYear ? sources.feeYear(workspaceId) : NO_LIMIT,
+      ]);
     if (seller?.id) load.onSeller?.(seller.id);
     const accepted = consents.filter((one) => one.kind === 'seller-terms');
     const holder = Boolean(
@@ -378,7 +410,7 @@ export async function loadStartSelling(
       await Promise.resolve(load.onTermsChanged?.(terms)).catch(
         (error: unknown) => logRead('the staff alert', error)
       );
-    return { ...steps, open, facts, terms, fee };
+    return { ...steps, open, facts, terms, fee, feeYear };
   } catch (error) {
     console.error(
       JSON.stringify({
