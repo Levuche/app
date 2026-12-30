@@ -245,7 +245,7 @@ const SALE_SPLIT = {
   minus: (amount: Money) => `−${amount}`,
   /** Under the fee lines, when there's a yearly limit (fee-year.ts). */
   yearlyLimit: (most: Money) =>
-    `Levuche never takes more than ${most} a year from your page. After that its fee is zero until your next year.`,
+    `Levuche never takes more than ${most} a year from your page. After that its fee is 0% until your next year starts.`,
   payout:
     'Stripe sets when you’re paid. Your first payout usually takes longer.',
 } as const;
@@ -1095,12 +1095,12 @@ export const CREATOR_SELLING_WORDS = {
       title: 'Levuche’s fee this year',
       paid: (paid: Money, most: Money) => `${paid} of ${most}`,
       notStarted: (most: Money) =>
-        `Levuche never takes more than ${most} a year from this page. Your year starts with your first sale.`,
+        `Levuche never takes more than ${most} a year from this page. After that its fee is 0% until your next year. Your year starts with your first sale.`,
       /** Then the day the year ends, and a full stop. */
       counting: (most: Money) =>
-        `Once you’ve paid ${most}, Levuche takes nothing more until`,
+        `Once you’ve paid ${most}, Levuche’s fee is 0% until`,
       reached:
-        'You’ve paid the most Levuche takes in a year. It takes nothing from your sales until',
+        'You’ve paid the most Levuche takes in a year. Its fee on your sales is 0% until',
       stripe: 'Stripe’s card fee isn’t part of this.',
     },
     latest: {
@@ -2250,12 +2250,18 @@ export const CREATOR_SELLING_WORDS = {
       confirmAgain:
         'Changing its tiers, a price, the perks or the trial asks you to confirm again. Members who already pay keep their price.',
     },
-    /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
-    smallPrint: (feePercent: string) => ({
+    /**
+     * "By putting this on sale … follows the [Creator rules], and Levuche’s
+     * fee is N%, up to $X a year and then 0%." No yearly limit set (`most`
+     * absent): it ends at N%.
+     */
+    smallPrint: (feePercent: string, most?: Money) => ({
       before:
         'By putting this on sale you confirm you may sell it, it follows the',
       link: 'Creator rules',
-      after: `, and Levuche’s fee is ${feePercent}%.`,
+      after: most
+        ? `, and Levuche’s fee is ${feePercent}%, up to ${most} a year and then 0%.`
+        : `, and Levuche’s fee is ${feePercent}%.`,
     }),
     /** Version B, the owner's pick: ticked before Put on sale works. */
     confirmBox: 'I confirm the above',

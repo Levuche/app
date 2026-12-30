@@ -533,7 +533,7 @@ test('the yearly limit on the fee: said before agreeing, counted in the Store', 
   await expect(card).toHaveAttribute('data-fee-year', 'counting');
   await expect(card).toContainText('$12.34 of $70');
   await expect(card).toContainText(
-    'Once you’ve paid $70, Levuche takes nothing more until 4 Mar 2030.'
+    'Once you’ve paid $70, Levuche’s fee is 0% until 4 Mar 2030.'
   );
   await expectNoA11yViolations(page, '[data-fee-year]');
 
@@ -541,7 +541,7 @@ test('the yearly limit on the fee: said before agreeing, counted in the Store', 
   await page.reload();
   await expect(card).toHaveAttribute('data-fee-year', 'reached');
   await expect(card).toContainText(
-    'It takes nothing from your sales until 4 Mar 2030.'
+    'Its fee on your sales is 0% until 4 Mar 2030.'
   );
 });
 
