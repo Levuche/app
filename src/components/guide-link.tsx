@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { HelpIcon } from '@/components/app-icons';
+import { useSay } from '@/components/app-words';
 import { useHelpPanel } from '@/components/help-panel';
 import { buttonClasses } from '@/lib/button';
 import type { GuideSlug } from '@/lib/help-guides';
@@ -26,13 +27,14 @@ export function GuideLink({
   place?: string;
   className?: string;
 }) {
+  const say = useSay();
   const help = useHelpPanel();
   const found = help?.guides.find((one) => one.slug === guide);
   if (!found) return null;
   return (
     <Link
       href={`/help/${found.slug}${place ? `#${place}` : ''}`}
-      aria-label={`Help: ${found.title}`}
+      aria-label={`${say('Help')}: ${found.title}`}
       aria-haspopup="dialog"
       data-guide-link={found.slug}
       className={buttonClasses('quiet', className)}
@@ -51,7 +53,7 @@ export function GuideLink({
       }}
     >
       <HelpIcon />
-      Help
+      {say('Help')}
     </Link>
   );
 }

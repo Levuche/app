@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { cn } from '@levuche/kit';
 import { BotIcon, CheckIcon } from '@/components/app-icons';
+import { useSay } from '@/components/app-words';
 import { CopyAddress } from '@/components/copy-address';
 import { IconButton } from '@/components/icon-button';
 import { WhoCan } from '@/components/role-notice';
@@ -109,10 +110,11 @@ export function AskAgent({
     () => readKept(workspaceId),
     () => NO_PROGRESS
   );
+  const say = useSay();
   const count = stepCount(progress);
   const label = count
-    ? `Ask an AI assistant, step ${count}`
-    : 'Ask an AI assistant';
+    ? `${say('Ask an AI assistant')}, ${count}`
+    : say('Ask an AI assistant');
   const open = () => sheet.current?.showModal();
 
   const go = (to: AskAgentStep) => keep(workspaceId, { ...progress, at: to });
@@ -138,7 +140,7 @@ export function AskAgent({
         onClick={open}
       >
         <BotIcon />
-        Ask an AI assistant
+        {say('Ask an AI assistant')}
         {count ? (
           <span data-ask-agent-count className="text-lv-text-2 font-normal">
             · {count}

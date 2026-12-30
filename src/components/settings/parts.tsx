@@ -67,8 +67,9 @@ export const partIds = (id: string) => ({
 
 /** "(needed)" after the label of a field the section can't show without. */
 function Needed({ field }: { field: SettingField }) {
+  const say = useSay();
   return field.required ? (
-    <span className="text-lv-text-2 font-normal"> (needed)</span>
+    <span className="text-lv-text-2 font-normal"> {say('(needed)')}</span>
   ) : null;
 }
 

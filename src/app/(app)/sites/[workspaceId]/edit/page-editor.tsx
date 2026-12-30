@@ -1,6 +1,7 @@
 'use client';
 
 import { Sentence, useSay } from '@/components/app-words';
+import { sayProblem } from '@/lib/app-words/problems';
 import {
   GRID_BREAKPOINTS,
   OUTSIDE_SERVICES,
@@ -2854,7 +2855,9 @@ export function PageEditor({
                   {fixes.map((fix) => (
                     <li key={fix.id} data-needs-fix>
                       <span className="font-semibold">{say(fix.label)}:</span>{' '}
-                      {fix.problems.map((one) => say(one)).join(' ')}{' '}
+                      {fix.problems
+                        .map((one) => sayProblem(one, say))
+                        .join(' ')}{' '}
                       <button
                         type="button"
                         className="text-lv-link cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold underline-offset-4 hover:underline"

@@ -13,6 +13,12 @@ import {
   wantsMade,
 } from '@/lib/quick-copy';
 
+/** The words of the link back to levuche.com, in the language they came in. */
+export function GoToSite({ host }: { host: string }) {
+  const language = appLanguage(useSearchParams().get('lang'));
+  return sayAtStart(language)('Go to {site}', { site: host });
+}
+
 /**
  * The sign-in screen for someone who pressed "Make a page like this" on an
  * example, often from an ad: it says what they get and starts them as a

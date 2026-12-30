@@ -3,6 +3,7 @@
 import type { SettingField } from '@levuche/ui';
 import { useContext, useId, useState } from 'react';
 import { ChevronDownIcon } from '@/components/app-icons';
+import { useSay } from '@/components/app-words';
 import { askedInside } from '@/lib/edit-paths';
 import { groupSummary } from '@/lib/list-summary';
 import { WhileOpen } from '../while-open';
@@ -28,6 +29,7 @@ export function GroupControl({
   disabled,
   path,
 }: ControlProps) {
+  const say = useSay();
   const id = useId();
   const ids = partIds(id);
   const group = field as GroupField;
@@ -61,7 +63,7 @@ export function GroupControl({
             {field.label}
           </span>
           <span className="text-lv-text-2 text-app-small truncate">
-            {groupSummary(group.fields, value)}
+            {groupSummary(group.fields, value, say)}
           </span>
         </span>
         <ChevronDownIcon

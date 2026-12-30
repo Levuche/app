@@ -646,4 +646,54 @@ export const gu: Words = {
   Feeds: 'આપોઆપ નવી વસ્તુઓ',
   Developer: 'ડેવલપર',
   'Places and codes': 'જગ્યા અને કોડ',
+  'A picture address has to start with https://.':
+    'ફોટાની લિંક https:// થી શરૂ થવી જોઈએ.',
+  'A picture, an icon, a photo, or up to three pictures stacked or fanned out.':
+    'એક ફોટો, એક આઇકન, અથવા ત્રણ સુધી ફોટા એકસાથે.',
+  'A price, an old price struck through with the saving worked out, and whether it repeats or is paid once.':
+    'ભાવ, કાપેલો જૂનો ભાવ અને બચત, અને એક વાર આપવાનો છે કે વારંવાર.',
+  'A row after the items, as "Or get all 13 for $49".':
+    'વસ્તુઓ પછી એક લાઇન, જેમ કે "બધું એકસાથે ₹4,900 માં".',
+  'A short label such as New, Most popular or Sold out.':
+    'નાનું લેબલ, જેમ કે નવું, સૌથી પ્રિય કે બધું વેચાઈ ગયું.',
+  'Add a page': 'પેજ ઉમેરો',
+  'Add your Privacy policy': 'પ્રાઇવસી પોલિસી ઉમેરો',
+  'Ask an AI assistant': 'AI ની મદદ લો',
+  Auto: 'આપોઆપ',
+  'Earlier versions': 'જૂનાં વર્ઝન',
+  'Fill in: {what}': 'આ ભરો: {what}',
+  'Finish or remove what’s unfinished.': 'જે અધૂરું છે એને પૂરું કરો કે કાઢો.',
+  'Its own fill, colour and shadow, so it stands out. Words stay readable.':
+    'એનો પોતાનો રંગ અને પડછાયો, જેથી એ અલગ દેખાય. શબ્દો સાફ વંચાશે.',
+  'Link to #name to open the sections set to show in the pop-up of that name.':
+    '#name લિંક કરવાથી એ નામનું પૉપ-અપ ખૂલે છે.',
+  'Not set': 'કંઈ પસંદ નથી કર્યું',
+  'Nothing is live yet, so there’s no before: this is your page once you publish.':
+    'હજી કંઈ ઓનલાઇન નથી. ઓનલાઇન મૂક્યા પછી તમારું પેજ આવું દેખાશે.',
+  'Open your policies': 'નિયમોનાં પેજ ખોલો',
+  'Screen size': 'સ્ક્રીનની સાઇઝ',
+  'Up to 24, in order. Type each one, or tie it to one of your products.':
+    '24 સુધી, આ જ ક્રમમાં દેખાશે. દરેકનું નામ અને ભાવ લખો.',
+  'Up to three, for pictures stacked or fanned out.':
+    'ત્રણ સુધી, જ્યારે ઘણા ફોટા એકસાથે બતાવવા હોય.',
+  'WebVTT (.vtt) files, from the same place as the video.':
+    '.vtt ફાઇલો, એ જ જગ્યાએથી જ્યાં વિડિયો છે.',
+  'Your page asks visitors for their details. Add your Privacy policy before it goes live, so they know how you use them.':
+    'તમારું પેજ લોકો પાસે એમની વિગત માંગે છે. ઓનલાઇન મૂકતા પહેલાં પ્રાઇવસી પોલિસી ઉમેરો, જેથી એમને ખબર હોય કે તમે એનું શું કરો છો.',
+  'Your page sells to visitors. Add your Privacy policy before it goes live, so buyers know how you use their details.':
+    'તમારું પેજ લોકોને વસ્તુઓ વેચે છે. ઓનલાઇન મૂકતા પહેલાં પ્રાઇવસી પોલિસી ઉમેરો, જેથી ખરીદનારને ખબર હોય કે તમે એમની વિગતનું શું કરો છો.',
+  'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back, and a Legal notice, if your country asks for one.':
+    'તમારા પેજ પર ભાવ છે. પૈસા પાછા આપવાનો નિયમ ઉમેરો, જેથી ગ્રાહકોને ખબર હોય કે પૈસા ક્યારે પાછા મળશે. તમારા દેશમાં જરૂરી હોય તો તમારી કાનૂની માહિતી પણ ઉમેરો.',
+  'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back.':
+    'તમારા પેજ પર ભાવ છે. પૈસા પાછા આપવાનો નિયમ ઉમેરો, જેથી ગ્રાહકોને ખબર હોય કે પૈસા ક્યારે પાછા મળશે.',
+  'Your page shows prices. If your country asks sellers for a Legal notice, add yours.':
+    'તમારા પેજ પર ભાવ છે. તમારા દેશમાં જરૂરી હોય તો તમારી કાનૂની માહિતી ઉમેરો.',
+  '{count} more set': 'બીજા {count} ભરેલા છે',
+  '{count} set': '{count} ભરેલા છે',
+  '“{link}” isn’t a full link. Start it with https://.':
+    '“{link}” પૂરી લિંક નથી. એને https:// થી શરૂ કરો.',
+  '“{link}” looks like a phone number. Use {address}.':
+    '“{link}” ફોન નંબર લાગે છે. {address} લખો.',
+  '“{link}” looks like an email address. Use {address}.':
+    '“{link}” ઈમેલ લાગે છે. {address} લખો.',
 };

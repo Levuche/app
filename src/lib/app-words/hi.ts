@@ -650,4 +650,54 @@ export const hi: Words = {
   Feeds: 'अपने आप नई चीज़ें',
   Developer: 'डेवलपर',
   'Places and codes': 'जगह और कोड',
+  'A picture address has to start with https://.':
+    'फ़ोटो का लिंक https:// से शुरू होना चाहिए।',
+  'A picture, an icon, a photo, or up to three pictures stacked or fanned out.':
+    'एक फ़ोटो, एक आइकन, या तीन तक फ़ोटो एक साथ।',
+  'A price, an old price struck through with the saving worked out, and whether it repeats or is paid once.':
+    'दाम, कटा हुआ पुराना दाम और बचत, और एक बार देना है या बार-बार।',
+  'A row after the items, as "Or get all 13 for $49".':
+    'चीज़ों के बाद एक लाइन, जैसे "सब एक साथ ₹4,900 में"।',
+  'A short label such as New, Most popular or Sold out.':
+    'छोटा लेबल, जैसे नया, सबसे पसंदीदा या सब बिक गए।',
+  'Add a page': 'पेज जोड़ें',
+  'Add your Privacy policy': 'प्राइवेसी पॉलिसी जोड़िए',
+  'Ask an AI assistant': 'AI से मदद लें',
+  Auto: 'अपने आप',
+  'Earlier versions': 'पुराने वर्शन',
+  'Fill in: {what}': 'यह भरिए: {what}',
+  'Finish or remove what’s unfinished.': 'जो अधूरा है उसे पूरा कीजिए या हटाइए।',
+  'Its own fill, colour and shadow, so it stands out. Words stay readable.':
+    'इसका अपना रंग और छाया, ताकि यह अलग दिखे। शब्द साफ़ पढ़े जाएँगे।',
+  'Link to #name to open the sections set to show in the pop-up of that name.':
+    '#name लिंक करने पर उस नाम का पॉप-अप खुलता है।',
+  'Not set': 'कुछ नहीं चुना',
+  'Nothing is live yet, so there’s no before: this is your page once you publish.':
+    'अभी कुछ ऑनलाइन नहीं है। ऑनलाइन करने पर आपका पेज ऐसा दिखेगा।',
+  'Open your policies': 'नियम वाले पेज खोलिए',
+  'Screen size': 'स्क्रीन का साइज़',
+  'Up to 24, in order. Type each one, or tie it to one of your products.':
+    '24 तक, इसी क्रम में दिखेंगी। हर एक का नाम और दाम लिखिए।',
+  'Up to three, for pictures stacked or fanned out.':
+    'तीन तक, जब कई फ़ोटो एक साथ दिखानी हों।',
+  'WebVTT (.vtt) files, from the same place as the video.':
+    '.vtt फ़ाइलें, उसी जगह से जहाँ वीडियो है।',
+  'Your page asks visitors for their details. Add your Privacy policy before it goes live, so they know how you use them.':
+    'आपका पेज लोगों से उनकी जानकारी माँगता है। ऑनलाइन करने से पहले प्राइवेसी पॉलिसी जोड़िए, ताकि उन्हें पता हो कि आप उसका क्या करते हैं।',
+  'Your page sells to visitors. Add your Privacy policy before it goes live, so buyers know how you use their details.':
+    'आपका पेज लोगों को चीज़ें बेचता है। ऑनलाइन करने से पहले प्राइवेसी पॉलिसी जोड़िए, ताकि ख़रीदने वालों को पता हो कि आप उनकी जानकारी का क्या करते हैं।',
+  'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back, and a Legal notice, if your country asks for one.':
+    'आपके पेज पर दाम हैं। पैसे वापसी का नियम जोड़िए, ताकि ग्राहकों को पता हो कि पैसे कब वापस मिलेंगे। आपके देश में ज़रूरी हो तो अपनी कानूनी जानकारी भी जोड़िए।',
+  'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back.':
+    'आपके पेज पर दाम हैं। पैसे वापसी का नियम जोड़िए, ताकि ग्राहकों को पता हो कि पैसे कब वापस मिलेंगे।',
+  'Your page shows prices. If your country asks sellers for a Legal notice, add yours.':
+    'आपके पेज पर दाम हैं। आपके देश में ज़रूरी हो तो अपनी कानूनी जानकारी जोड़िए।',
+  '{count} more set': '{count} और भरे हैं',
+  '{count} set': '{count} भरे हैं',
+  '“{link}” isn’t a full link. Start it with https://.':
+    '“{link}” पूरा लिंक नहीं है। इसे https:// से शुरू कीजिए।',
+  '“{link}” looks like a phone number. Use {address}.':
+    '“{link}” फ़ोन नंबर लगता है। {address} लिखिए।',
+  '“{link}” looks like an email address. Use {address}.':
+    '“{link}” ईमेल लगता है। {address} लिखिए।',
 };
