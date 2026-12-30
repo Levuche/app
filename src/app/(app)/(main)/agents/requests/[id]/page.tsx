@@ -14,6 +14,7 @@ import {
 } from '@/lib/agent/requests';
 import { mayApprove, maySee, waitingWords } from '@/lib/agent/routing';
 import { bb, requireUser } from '@/lib/buildbase';
+import { addOnsHere } from '@/lib/currency-here';
 import { agentsOn } from '@/lib/buildbase-config';
 import { buttonClasses } from '@/lib/button';
 import type { Actor } from '@/lib/ops/access';
@@ -158,7 +159,7 @@ export default async function AgentRequestPage({
       users: bb.users,
       invitations: bb.invitations,
     },
-    bb.addOns
+    addOnsHere
   );
   let fresh: Fresh | null = null;
   let lines: Awaited<ReturnType<typeof publishLines>> = null;

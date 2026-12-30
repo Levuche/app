@@ -18,6 +18,7 @@ import { runLiveRefresh } from '../../src/lib/live-refresh';
 import { twitchKey } from '../../src/lib/twitch';
 import { runRollup } from '../../src/lib/page-stats-rollup';
 import { loggable } from './log';
+import { paidCurrency } from '../../src/lib/notice-recipients';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
 import { runBuyerEmails } from '../../src/lib/selling/buyer-email-run';
 import { runCheckoutReminders } from '../../src/lib/selling/checkout-reminder-run';
@@ -85,13 +86,20 @@ async function nightly(env: SitesEnv) {
     error: error instanceof Error ? error.message : 'unknown',
   }));
   console.log(JSON.stringify({ message: 'Page stats rollup', ...result }));
+  const addOns = await publicAddOns(env);
   const reminders = await sendDomainReminders(env.DB, {
     config: mailConfig(env),
     soonTemplateId: env.DOMAIN_SOON_TEMPLATE_ID?.trim() || undefined,
     endedTemplateId: env.DOMAIN_ENDED_TEMPLATE_ID?.trim() || undefined,
     appUrl: env.APP_URL || 'https://app.levuche.com',
     pathHost: env.SITES_PATH_HOST?.trim().toLowerCase() || undefined,
-    price: await domainPrice(env),
+    price: domainPriceFrom(addOns),
+    // Someone who paid in another currency renews in it.
+    priceFor: async (workspaceId) => {
+      const config = mailConfig(env);
+      const currency = config && (await paidCurrency(config, workspaceId));
+      return currency ? domainPriceFrom(addOns, currency) : null;
+    },
   });
   console.log(
     JSON.stringify({ message: 'Own-domain reminders', ...reminders })
@@ -281,8 +289,8 @@ function mailConfig(env: SitesEnv) {
   };
 }
 
-/** A domain year's price from Buildbase's public add-on list, or null. */
-async function domainPrice(env: SitesEnv) {
+/** Buildbase's public add-on list, for a domain year's price, or null. */
+async function publicAddOns(env: SitesEnv): Promise<unknown> {
   const orgId = env.BUILDBASE_ORG_ID?.trim();
   if (!orgId) return null;
   try {
@@ -297,7 +305,7 @@ async function domainPrice(env: SitesEnv) {
         signal: AbortSignal.timeout(5000),
       }
     );
-    return response.ok ? domainPriceFrom(await response.json()) : null;
+    return response.ok ? await response.json() : null;
   } catch {
     return null;
   }

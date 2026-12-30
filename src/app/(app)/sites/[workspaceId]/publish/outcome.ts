@@ -1,6 +1,8 @@
 import {
   NOT_SOLD_HERE,
   NOT_SOLD_HERE_WORDS,
+  PRICE_CHANGED,
+  PRICE_CHANGED_WORDS,
   whyNoCheckout,
   whyNotForSale,
 } from '@/lib/billing';
@@ -35,6 +37,7 @@ export function outcome(
     return 'Your site is still offline: its last published version has several pages, and those aren’t bought. Buy several pages, or publish your draft with Home alone. Then put it back online.';
   if (done === 'not-for-sale') return whyNotForSale(null);
   if (done === NOT_SOLD_HERE) return NOT_SOLD_HERE_WORDS;
+  if (done === PRICE_CHANGED) return PRICE_CHANGED_WORDS;
   if (done === 'not-allowed')
     return 'Only admins of this page can buy it. Ask one of them.';
   if (done === 'not-bought') return whyNoCheckout(why);
