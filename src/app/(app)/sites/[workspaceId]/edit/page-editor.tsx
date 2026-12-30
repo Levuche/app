@@ -2442,7 +2442,7 @@ export function PageEditor({
                                 </button>
                                 <button
                                   type="button"
-                                  aria-label={`Remove ${name}`}
+                                  aria-label={say('Remove {name}', { name })}
                                   className={buttonClasses(
                                     'quiet',
                                     'hover:text-lv-danger ml-auto px-3'
@@ -2471,7 +2471,7 @@ export function PageEditor({
                             {readOnly ? null : (
                               <button
                                 type="button"
-                                aria-label={`Remove ${name}`}
+                                aria-label={say('Remove {name}', { name })}
                                 className={buttonClasses(
                                   'outline',
                                   'self-start px-3'
