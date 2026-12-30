@@ -205,8 +205,10 @@ size, run `npm run e2e:build` and add up its `entryJSFiles` in
   answer is "no session"; it is off and reads "Signing in…" only once
   signing in has started or a press is kept. Both words sit in one grid
   cell (the longer one invisible), so the button keeps one width. The
-  screen says how sign-in works (`[data-sign-in-how]`: a one-time code by
-  email, no password, as levuche.com/security says), and its logo is a
+  screen says how sign-in works (`[data-sign-in-how]`: a one-time code or
+  link by email, no password; which of the two Buildbase sends is the email
+  method's setting in its console, "Either" on dev and live since 30 Dec
+  2026), and its logo is a
   link to levuche.com (`PageShell logoHref`, `LevucheLogoLink`, #693); the
   other simple pages keep the logo with no link. Anything that waits on sign-in or loaded
   data holds its final size meanwhile (`levuche-design-system`, Components).

@@ -27,8 +27,8 @@ export default async function Unauthorized() {
   const signIn = isAuthConfigured ? (
     <>
       <p className="text-lv-text-2 m-0" data-sign-in-how>
-        You sign in with a one-time code we send to your email, so there&apos;s
-        no password to remember.
+        You sign in with a one-time code or link we send to your email, so
+        there&apos;s no password to remember.
       </p>
       <SignInButton />
       <AccountTermsNote />
