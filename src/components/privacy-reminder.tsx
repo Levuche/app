@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useSay } from '@/components/app-words';
 import { PRICE_REMINDER_WORDS, PRIVACY_REMINDER_WORDS } from '@/lib/legal';
 
 const SAY = PRIVACY_REMINDER_WORDS;
@@ -20,12 +23,13 @@ export function PrivacyReminder({
   why: keyof typeof SAY | null;
   workspaceId: string;
 }) {
+  const say = useSay();
   if (!why) return null;
   return (
     <p role="note" data-privacy-reminder={why} className={box}>
-      {SAY[why]}{' '}
+      {say(SAY[why])}{' '}
       <Link href={`/sites/${workspaceId}/policies`} className={link}>
-        Add your Privacy policy
+        {say('Add your Privacy policy')}
       </Link>
     </p>
   );
@@ -43,12 +47,13 @@ export function PriceReminder({
   missing: keyof typeof SAY_PRICES | null;
   workspaceId: string;
 }) {
+  const say = useSay();
   if (!missing) return null;
   return (
     <p role="note" data-price-reminder={missing} className={box}>
-      {SAY_PRICES[missing]}{' '}
+      {say(SAY_PRICES[missing])}{' '}
       <Link href={`/sites/${workspaceId}/policies`} className={link}>
-        Open your policies
+        {say('Open your policies')}
       </Link>
     </p>
   );

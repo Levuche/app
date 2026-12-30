@@ -1,3 +1,6 @@
+'use client';
+
+import { useSay } from '@/components/app-words';
 import { buttonClasses } from '@/lib/button';
 import { EyeIcon } from './app-icons';
 import { Tip } from './app-ui/tooltip';
@@ -22,6 +25,7 @@ export function PreviewButton({
   look?: 'button' | 'link';
   className?: string;
 }) {
+  const say = useSay();
   return (
     <form
       method="post"
@@ -37,22 +41,22 @@ export function PreviewButton({
           data-open-preview
           className={`text-lv-link cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] font-semibold underline-offset-4 hover:underline ${className ?? ''}`}
         >
-          Preview your page first
-          <span className="sr-only"> (opens in a new tab)</span>
+          {say('Preview your page first')}
+          <span className="sr-only"> {say('(opens in a new tab)')}</span>
         </button>
       ) : (
         // On phones the word hides, so the page's name keeps its room
         // beside it; the tooltip names it then.
-        <Tip label="Preview" side="bottom" whenWordsHidden>
+        <Tip label={say('Preview')} side="bottom" whenWordsHidden>
           <button
             type="submit"
             data-open-preview
-            aria-label="Preview (opens in a new tab)"
+            aria-label={`${say('Preview')} ${say('(opens in a new tab)')}`}
             className={buttonClasses('outline', 'px-2.5 sm:px-3')}
           >
             <EyeIcon />
             <span className="max-sm:sr-only" data-tip-words>
-              Preview
+              {say('Preview')}
             </span>
           </button>
         </Tip>

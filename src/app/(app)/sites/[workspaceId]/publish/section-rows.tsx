@@ -1,3 +1,4 @@
+import { sayHere } from '@/lib/app-words/here';
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { StatusChip } from '@/components/app-ui/status';
@@ -37,7 +38,7 @@ function byPage(rows: SectionRow[]) {
  * page, and a long list shows its first few and folds the rest, so a site
  * with ten full pages stays a short screen.
  */
-export function SectionRows({
+export async function SectionRows({
   rows,
   chip,
   kind,
@@ -51,6 +52,7 @@ export function SectionRows({
   workspaceId: string;
   editable: boolean;
 }) {
+  const say = await sayHere();
   const list = (some: SectionRow[]) =>
     byPage(some).map((group, at) => (
       <Fragment key={`${group.id}:${at}`}>
@@ -62,12 +64,12 @@ export function SectionRows({
         <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
           {group.rows.map((row) => (
             <li key={row.blockId ?? 'background'} data-row={kind}>
-              {chip ? <StatusChip tone="draft">{chip}</StatusChip> : null}
+              {chip ? <StatusChip tone="draft">{say(chip)}</StatusChip> : null}
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium">{row.label}</span>
+                <span className="font-medium">{say(row.label)}</span>
                 {row.what ? (
                   <span className="text-lv-text-2 text-app-small">
-                    {row.what.join(' ')}
+                    {row.what.map((one) => say(one)).join(' ')}
                   </span>
                 ) : null}
               </span>
@@ -79,7 +81,9 @@ export function SectionRows({
                     `/sites/${workspaceId}/edit?${row.blockId ? `block=${row.blockId}` : 'tab=design'}`
                   }
                 >
-                  Change {row.label.toLowerCase()}
+                  {say('Change {name}', {
+                    name: say(row.label).toLowerCase(),
+                  })}
                   {row.page ? (
                     <span className="sr-only"> on {row.page.title}</span>
                   ) : null}
@@ -99,7 +103,7 @@ export function SectionRows({
       {rest.length ? (
         <details className="border-lv-line border-t">
           <summary className="text-lv-link cursor-pointer py-3 font-semibold">
-            Show {rest.length} more
+            {say('Show {count} more', { count: rest.length })}
           </summary>
           {list(rest)}
         </details>

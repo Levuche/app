@@ -8,6 +8,7 @@ import {
   PhoneIcon,
   TabletIcon,
 } from '@/components/app-icons';
+import { useSay } from '@/components/app-words';
 import { choiceControl, offersAuto, optionName } from '@/lib/choice-control';
 import { hasOptionIcon, OptionIcon } from './option-icons';
 import {
@@ -39,8 +40,10 @@ export function ChoiceControl({
   value,
   onChange,
   disabled,
-  unsetLabel = 'Not set',
+  unsetLabel,
 }: ControlProps) {
+  const say = useSay();
+  const unset = unsetLabel ?? say('Not set');
   const id = useId();
   const choice = field as ChoiceField;
   const kind = choiceControl(choice);
@@ -71,9 +74,7 @@ export function ChoiceControl({
           aria-describedby={describedBy(id, field)}
           onChange={(e) => pick(e.target.value === '' ? AUTO : e.target.value)}
         >
-          {fallback === undefined ? (
-            <option value="">{unsetLabel}</option>
-          ) : null}
+          {fallback === undefined ? <option value="">{unset}</option> : null}
           {choice.options.map((option, i) => (
             <option key={String(option)} value={String(i)}>
               {optionName(choice, option)}
@@ -85,7 +86,7 @@ export function ChoiceControl({
 
   const segments: Segment[] = [
     ...(offersAuto(choice)
-      ? [{ key: AUTO, name: 'Auto', title: unsetLabel }]
+      ? [{ key: AUTO, name: say('Auto'), title: unset }]
       : []),
     ...choice.options.map((option, i) => {
       const name = optionName(choice, option);
@@ -106,7 +107,7 @@ export function ChoiceControl({
   ].map((segment) =>
     // Auto shows its word in a row of drawings or swatches.
     segment.key === AUTO && kind !== 'segments'
-      ? { ...segment, picture: <span className="px-1">Auto</span> }
+      ? { ...segment, picture: <span className="px-1">{say('Auto')}</span> }
       : segment
   );
   const row = (

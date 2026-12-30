@@ -4,6 +4,7 @@ import { type UseGuestUpgrade, useSaaSAuth } from '@buildbase/sdk/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AccountTermsNote } from '@/components/account-terms-note';
+import { Sentence, useSay } from '@/components/app-words';
 import { Button, TextField } from '@/components/app-ui';
 import { useTrackEvent } from '@/hooks/use-track-event';
 import {
@@ -46,6 +47,7 @@ export function GuestEmailStep({
 }) {
   const router = useRouter();
   const track = useTrackEvent();
+  const say = useSay();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sentAt, setSentAt] = useState<number | null>(null);
@@ -67,7 +69,7 @@ export function GuestEmailStep({
     return () => window.clearInterval(tick);
   }, [ownWait]);
 
-  const refusal = upgradeRefusalLine(upgrade.error, upgrade.waitSeconds);
+  const refusal = say(upgradeRefusalLine(upgrade.error, upgrade.waitSeconds));
 
   async function send(again: boolean) {
     const went = again
@@ -128,7 +130,7 @@ export function GuestEmailStep({
     return (
       <div data-guest-email-step="done" className="flex flex-col gap-2">
         <p className="m-0" role="status">
-          {words.saved}
+          {say(words.saved)}
         </p>
         <Button
           look="primary"
@@ -143,7 +145,7 @@ export function GuestEmailStep({
             }
           }}
         >
-          {continueLabel ?? words.confirm}
+          {say(continueLabel ?? words.confirm)}
         </Button>
       </div>
     );
@@ -158,12 +160,17 @@ export function GuestEmailStep({
           void confirm();
         }}
       >
-        <h4 className="text-app-body m-0 font-semibold">{words.codeTitle}</h4>
+        <h4 className="text-app-body m-0 font-semibold">
+          {say(words.codeTitle)}
+        </h4>
         <p className="m-0">
-          We sent it to <strong>{upgrade.email}</strong>. It lasts 10 minutes.
+          <Sentence
+            text={say('We sent it to {email}. It lasts 10 minutes.')}
+            slots={{ email: <strong>{upgrade.email}</strong> }}
+          />
         </p>
         <TextField
-          label={words.codeLabel}
+          label={say(words.codeLabel)}
           name="code"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -183,7 +190,7 @@ export function GuestEmailStep({
             loading={upgrade.pending === 'confirm' || going}
             disabled={code.length !== 6}
           >
-            {continueLabel ?? words.confirm}
+            {say(continueLabel ?? words.confirm)}
           </Button>
           <Button
             look="ghost"
@@ -192,7 +199,9 @@ export function GuestEmailStep({
             onClick={() => void send(true)}
             data-guest-resend
           >
-            {wait > 0 ? `${words.resend} in ${wait}s` : words.resend}
+            {wait > 0
+              ? say('{button} in {wait}s', { button: say(words.resend), wait })
+              : say(words.resend)}
           </Button>
           <Button
             look="ghost"
@@ -201,7 +210,7 @@ export function GuestEmailStep({
               upgrade.reset();
             }}
           >
-            {words.otherEmail}
+            {say(words.otherEmail)}
           </Button>
         </div>
       </form>
@@ -217,11 +226,11 @@ export function GuestEmailStep({
       }}
     >
       <h4 className="text-app-body m-0 font-semibold">
-        {title ?? words.title}
+        {say(title ?? words.title)}
       </h4>
-      <p className="m-0">{words.body}</p>
+      <p className="m-0">{say(words.body)}</p>
       <TextField
-        label={words.emailLabel}
+        label={say(words.emailLabel)}
         name="email"
         type="email"
         autoComplete="email"
@@ -246,11 +255,11 @@ export function GuestEmailStep({
             onClick={() => void keepBySigningIn()}
             data-guest-keep
           >
-            {moving ? words.keeping : words.keep}
+            {say(moving ? words.keeping : words.keep)}
           </Button>
           {moveRefused ? (
             <p role="alert" className="m-0">
-              {moveRefused}
+              {say(moveRefused)}
             </p>
           ) : null}
         </div>
@@ -262,10 +271,12 @@ export function GuestEmailStep({
           loading={upgrade.pending === 'send'}
           disabled={wait > 0}
         >
-          {wait > 0 ? `${words.send} in ${wait}s` : words.send}
+          {wait > 0
+            ? say('{button} in {wait}s', { button: say(words.send), wait })
+            : say(words.send)}
         </Button>
       )}
-      <AccountTermsNote />
+      <AccountTermsNote say={say} />
     </form>
   );
 }
