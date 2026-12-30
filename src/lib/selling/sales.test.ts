@@ -4,6 +4,7 @@ import {
   readSale,
   readSaleDetail,
   readSalesPage,
+  paymentRefunds,
   refundSteps,
   salesPageOf,
 } from './sales.ts';
@@ -459,6 +460,34 @@ test('of a membership, the latest month goes back, never the first', () => {
     { paymentId: id(33) },
   ]);
   assert.equal(moved.refundable, 1500);
+  // Each can go back on its own (#386), and says what that does.
+  assert.deepEqual(
+    paymentRefunds(moved).map(({ id: one, left, ends }) => [one, left, ends]),
+    [
+      [id(31), 1200, 'first'],
+      [id(32), 1200, 'no'],
+      [id(33), 1200, 'latest'],
+      [id(34), 200, 'no'],
+      [id(35), 300, 'no'],
+    ]
+  );
+  // With one payment, Refund is that already; with the latest given back,
+  // the older ones still can.
+  assert.deepEqual(paymentRefunds(member([three[0]])), []);
+  assert.deepEqual(
+    paymentRefunds(
+      member([
+        three[0],
+        { ...three[1], refunded: 200 },
+        { ...three[2], refunded: 1200 },
+      ])
+    ).map(({ id: one, left }) => [one, left]),
+    [
+      [id(31), 1200],
+      [id(32), 1000],
+    ]
+  );
+  assert.deepEqual(paymentRefunds({ ...moved, renews: false }), []);
   // Refunded already, or never paid as in a free trial: nothing to give.
   const back = member([three[0], { ...three[1], refunded: 1200 }], {
     refunded: 1200,

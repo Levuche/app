@@ -101,7 +101,8 @@
 //   publish checks' product-empty (#357). Another workspace's is 404.
 // - PUT on the same address (workspaces.items.update): the item's content,
 //   whole, as Buildbase saves it: a benefit left out is gone (#1597).
-// - POST its /publish: a draft goes out, published from now (#1597).
+// - POST its /publish: a draft goes out, published from now (#1597); and
+//   its /archive takes it off sale (#386).
 // - GET /api/v1/public/workspaces/:id/releases (workspaces.releases.list):
 //   the releases of the workspace's file series, by `seriesId` and
 //   `status`. A file item has one release, published unless its content is
@@ -228,6 +229,10 @@
 //   'raised', the two MADE_UP_FEE_RULES below (#198). Buildbase keeps one
 //   rule per app; it's kept per workspace here so tests running side by
 //   side don't see each other's.
+// - POST /e2e/fee-year { workspaceId, limit, paid?, endsAt? }: a yearly limit
+//   on the fee (`selling.feeYearlyLimit`) for that workspace, in cents, and its
+//   year so far (`seller.feeYear`); with no endsAt it hasn't sold yet. None
+//   until asked, as from an older Buildbase. Every amount is made up.
 // - GET /e2e/reads?workspaceId=: every seller and item read (items.get,
 //   workspaces.selling.list), oldest first, so a test can show a page of
 //   free sections asks Buildbase nothing about selling (#192).
@@ -604,6 +609,8 @@ export function createSelling({
   const taken = new Map();
   /** Workspace id -> the name of its fee rule in MADE_UP_FEE_RULES. */
   const feeRules = new Map();
+  /** Workspace id -> its made-up yearly limit on the fee and year so far. */
+  const feeYears = new Map();
   const iso = () => now().toISOString();
 
   const sellerId = (workspaceId) => hex24(`seller:${workspaceId}`);
@@ -1863,6 +1870,19 @@ export function createSelling({
       feeRules.set(workspaceId, rule);
       return { status: 200, body: { success: true } };
     }
+    if (method === 'POST' && path === '/e2e/fee-year') {
+      const { workspaceId, limit, paid = 0, endsAt = null } = await read();
+      if (!workspaceId || !Number.isInteger(limit))
+        return { status: 400, body: { message: 'workspaceId and limit' } };
+      feeYears.set(workspaceId, {
+        currency: 'usd',
+        limit,
+        paid,
+        startsAt: endsAt ? '2026-01-02T00:00:00.000Z' : null,
+        endsAt,
+      });
+      return { status: 200, body: { success: true } };
+    }
     if (method === 'POST' && path === '/e2e/rate-limit') {
       const { on = true, workspaceId, buyerIp } = await read();
       if (typeof buyerIp === 'string' && buyerIp) {
@@ -2266,14 +2286,19 @@ export function createSelling({
       reads.push({ at: iso(), kind: 'seller', workspaceId: sellingWorkspace });
       const refused = member?.(sellingWorkspace);
       if (refused) return refused;
+      const account = sellerAccount(sellingWorkspace);
+      const feeYear = feeYears.get(sellingWorkspace);
       return {
         status: 200,
         body: {
-          seller: sellerAccount(sellingWorkspace),
+          seller: account && feeYear ? { ...account, feeYear } : account,
           selling: {
             enabled: !scoped(off, sellingWorkspace),
             shape,
             feeRule: MADE_UP_FEE_RULES[feeRules.get(sellingWorkspace) ?? 'now'],
+            ...(feeYear
+              ? { feeYearlyLimit: { currency: 'usd', amount: feeYear.limit } }
+              : {}),
             ...(scoped(askDetails, sellingWorkspace)
               ? { needsSellerDetails: true }
               : {}),
@@ -2521,9 +2546,9 @@ export function createSelling({
       return { status: 200, body: ownItemView(entry) };
     }
 
-    const [, publishWorkspace, publishItem] =
+    const [, publishWorkspace, publishItem, move] =
       path.match(
-        /^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)\/publish$/
+        /^\/api\/v1\/public\/workspaces\/([^/]+)\/items\/([^/]+)\/(publish|archive)$/
       ) ?? [];
     if (publishWorkspace && method === 'POST') {
       const refused = member?.(publishWorkspace);
@@ -2531,8 +2556,13 @@ export function createSelling({
       const entry = items.get(publishItem);
       if (!entry || entry.workspaceId !== publishWorkspace)
         return refusal(404, 'ITEM_NOT_FOUND', 'No such item');
-      entry.item.status = 'published';
-      entry.item.publishedAt = iso();
+      if (move === 'archive') {
+        entry.item.status = 'archived';
+        entry.item.archivedAt = iso();
+      } else {
+        entry.item.status = 'published';
+        entry.item.publishedAt = iso();
+      }
       return { status: 200, body: ownItemView(entry) };
     }
 
@@ -2821,12 +2851,21 @@ export function createSelling({
       // Each payment toward the order, the deposit and the rest apart.
       const paidParts = order.parts?.filter((one) => one.status === 'paid');
       // A membership joined with a free trial has paid nothing (#346).
-      const free = memberships.of(saleId)?.status === 'trialing';
+      const joined = memberships.of(saleId);
+      const free = joined?.status === 'trialing';
       const payments = (
-        paidParts ?? (free ? [] : [{ index: 0, amount: order.total }])
+        paidParts ??
+        // Months paid since, as POST /e2e/membership gave them.
+        joined?.paid ??
+        (free ? [] : [{ index: 0, amount: order.total }])
       ).map((one) => ({
         id: hex24(`payment:${saleId}:${one.index}`),
-        ...(paidParts ? {} : { kind: 'full', paidAt: order.paidAt }),
+        ...(paidParts
+          ? {}
+          : {
+              kind: one.kind ?? 'full',
+              paidAt: one.paidAt ?? order.paidAt,
+            }),
         amount: one.amount,
         refunded: kept.refunds?.includes(one.index) ? one.amount : 0,
       }));

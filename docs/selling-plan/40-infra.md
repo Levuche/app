@@ -1119,7 +1119,7 @@ Place: Billing > Selling > Settings. "Policies" is the card "Buyers, payouts and
 | Setting | Development | Production | Phase | Why, or what breaks |
 |---|---|---|---|---|
 | Seller is, shape, seller's Stripe dashboard (full), who pays Stripe | leave | leave | never | locked after the first seller |
-| Fee 5%, given back on refund | leave | leave | | the Seller terms name it |
+| Fee 5%, given back on refund, never more than $149 a year from one seller | leave | leave | | the Seller terms name it |
 | **Order page: the address printed in every receipt (M91)** | `https://dev.levuche.com/order` | `https://levuche.com/order` | **0** (I0-38) | our own plain door, which sends on to where the order page stands (30-api C63, 2.2). Never `levuche.page` itself again: strangers publish there, and a marked domain would end every old receipt. Without any address no receipt is sent (os/docs/content/billing/orders.mdx, "The receipt"). Set it only when the door answers. Undo: the old address; both open |
 | Buyer terms link | **`/pack-terms` → `/buying-from-a-creator`** | right already | 0 | dev shows the wrong page |
 | Payout hold after a new address | **0 → 72 hours** | 72 | after the payout test, 2 | |

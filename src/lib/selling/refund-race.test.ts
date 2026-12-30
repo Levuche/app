@@ -4,7 +4,11 @@
 // is made up.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type RefundAsk, refundWhatIsLeft } from './refund-race.ts';
+import {
+  type RefundAsk,
+  refundOnePayment,
+  refundWhatIsLeft,
+} from './refund-race.ts';
 import { readSaleDetail, type SaleDetail } from './sales.ts';
 
 const id = (n: number) => n.toString(16).padStart(24, '0');
@@ -275,4 +279,71 @@ test('a membership gives back the payment the sheet showed, or none', async () =
     { paymentId: id(22), seenRefunded: 300 },
   ]);
   assert.equal(all.done, true);
+});
+
+test('one payment of a membership goes back alone, as the sheet showed it', async () => {
+  const pay = (n: number, kind: string, at: string, refunded = 0) => ({
+    id: id(n),
+    kind,
+    amount: 1200,
+    refunded,
+    paidAt: `2027-0${at}-08T04:00:00.000Z`,
+  });
+  const [jan, feb, mar] = [
+    pay(21, 'full', '1'),
+    pay(22, 'renewal', '2'),
+    pay(23, 'renewal', '3'),
+  ];
+  const member = (payments: object[], refunded = 0) =>
+    sale({ subscriptionId: id(9), payments, refunded });
+  const seen = member([jan, feb, mar]);
+  const ask = (
+    bb: ReturnType<typeof buildbase>,
+    paymentId: string,
+    now = seen
+  ) =>
+    refundOnePayment({
+      shown: shown(now),
+      paymentId,
+      reason: 'Asked for it',
+      ...bb,
+    });
+  const after = member([jan, pay(22, 'renewal', '2', 1200), mar], 1200);
+  const bb = buildbase([after], [seen]);
+  assert.deepEqual(await ask(bb, id(22)), {
+    last: after,
+    raced: null,
+    done: true,
+  });
+  assert.deepEqual(bb.asked, [
+    { paymentId: id(22), reason: 'Asked for it', seenRefunded: 0 },
+  ]);
+  // Somebody refunded meanwhile: nothing more, and what's left now.
+  const raced = buildbase([after], [after]);
+  const told = await ask(raced, id(22));
+  assert.deepEqual(raced.asked, []);
+  assert.deepEqual([told.done, told.raced?.refunded], [false, 1200]);
+  // It renewed meanwhile: March no longer is what keeps it open.
+  const later = buildbase(
+    [after],
+    [member([jan, feb, mar, pay(24, 'renewal', '4')])]
+  );
+  assert.equal((await ask(later, id(23))).done, false);
+  assert.deepEqual(later.asked, []);
+  // Refused, can't be read, or no payment of it: said, and nothing sent twice.
+  const refused = buildbase([null], [seen, seen]);
+  assert.deepEqual(await ask(refused, id(22)), {
+    last: seen,
+    raced: null,
+    done: false,
+  });
+  assert.equal(refused.asked.length, 1);
+  for (const [reads, one] of [
+    [[null], id(22)],
+    [[seen], id(77)],
+  ] as const) {
+    const none = buildbase([after], [...reads]);
+    assert.equal((await ask(none, one)).done, false);
+    assert.deepEqual(none.asked, []);
+  }
 });

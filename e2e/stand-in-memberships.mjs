@@ -8,6 +8,7 @@
 //
 // - GET /api/v1/public/workspaces/:id/sales/subscriptions, newest first, and
 //   POST its /:id/cancel { mode }: the seller's, as its member.
+// - GET /api/v1/server/commerce/subscriptions?status=&itemId=, every one sold
 // - GET /api/v1/server/commerce/subscriptions/:id and POST its /cancel
 //   { mode }, /resume and /change { variantId }, with GET /change-preview:
 //   with the org key.
@@ -234,6 +235,30 @@ export function createMemberships({ now, apiToken, refusal, itemOf }) {
           page,
           limit,
           hasNextPage: sold.length > page * limit,
+        },
+      };
+    }
+
+    if (path === '/api/v1/server/commerce/subscriptions' && method === 'GET') {
+      if (headers.authorization !== `Bearer ${apiToken}`)
+        return { status: 401, body: 'Unauthorized' };
+      const [status, itemId] = ['status', 'itemId'].map((name) =>
+        query.get(name)
+      );
+      const page = Number(query.get('page') ?? 1);
+      const limit = Number(query.get('limit') ?? 20);
+      const found = [...subs.values()].filter(
+        (one) =>
+          (!status || one.status === status) &&
+          (!itemId || one.itemId === itemId)
+      );
+      return {
+        status: 200,
+        body: {
+          docs: found.slice((page - 1) * limit, page * limit).map(view),
+          totalDocs: found.length,
+          page,
+          limit,
         },
       };
     }

@@ -243,6 +243,9 @@ const SALE_SPLIT = {
   youGet: 'You get about',
   /** A fee line's amount, taken off the price. */
   minus: (amount: Money) => `−${amount}`,
+  /** Under the fee lines, when there's a yearly limit (fee-year.ts). */
+  yearlyLimit: (most: Money) =>
+    `Levuche never takes more than ${most} a year from your page. After that its fee is zero until your next year.`,
   payout:
     'Stripe sets when you’re paid. Your first payout usually takes longer.',
 } as const;
@@ -1087,6 +1090,19 @@ export const CREATOR_SELLING_WORDS = {
       documents:
         'Only the page’s owner can see the payments account’s documents.',
     },
+    /** The yearly limit on Levuche's fee, on Overview (fee-year.ts). */
+    feeYear: {
+      title: 'Levuche’s fee this year',
+      paid: (paid: Money, most: Money) => `${paid} of ${most}`,
+      notStarted: (most: Money) =>
+        `Levuche never takes more than ${most} a year from this page. Your year starts with your first sale.`,
+      /** Then the day the year ends, and a full stop. */
+      counting: (most: Money) =>
+        `Once you’ve paid ${most}, Levuche takes nothing more until`,
+      reached:
+        'You’ve paid the most Levuche takes in a year. It takes nothing from your sales until',
+      stripe: 'Stripe’s card fee isn’t part of this.',
+    },
     latest: {
       title: 'Latest orders',
       all: 'See all orders',
@@ -1662,7 +1678,35 @@ export const CREATOR_SELLING_WORDS = {
           'Then add a Membership section to your page and pick it there. Fans see it once you publish your page.',
         unpublish: 'Take off sale',
         unpublishHint:
-          'Nobody new can join. Members keep their membership and go on paying.',
+          'Nobody new can join. You choose what happens to the people who are members now.',
+        /** Take off sale while it has members (#386). */
+        off: {
+          title: 'Take it off sale?',
+          count: (members: number) =>
+            members === 1
+              ? '1 person is a member and pays for it.'
+              : `${members.toLocaleString('en')} people are members and pay for it.`,
+          /** When the number couldn’t be read. */
+          some: 'People may be members and pay for it.',
+          new: 'Nobody new can join.',
+          end: 'End their memberships too',
+          endHint:
+            'Each keeps what they paid for until that month or year ends, and isn’t charged again. Someone whose last payment was refused loses it now.',
+          stay: 'They stay members and go on paying, until they cancel or you end them in Members. You still owe them what you promised.',
+          keep: 'Keep it on sale',
+          go: 'Take off sale',
+          going: 'Taking it off sale…',
+          ending: 'Ending memberships…',
+          again: 'End their memberships',
+          /** It's off sale, but the rest didn't happen. */
+          failed:
+            'It’s off sale, but their memberships didn’t end. Try again, or end them in Members.',
+          ended: (count: number) =>
+            count === 1
+              ? '1 membership is ending'
+              : `${count.toLocaleString('en')} memberships are ending`,
+          rest: 'The memberships will be ended within a day',
+        },
         deleteDraft: 'Delete draft',
         /** Followed by Buildbase's own reason. */
         failed: 'Couldn’t save that.',
@@ -1983,6 +2027,15 @@ export const CREATOR_SELLING_WORDS = {
         all: 'All they paid for the latest month or year is refunded.',
         refund: (amount: Money) =>
           `This sends ${amount} back to the member’s card: all they paid for the latest month or year. Their membership ends at once and their card isn’t charged again. It can’t be undone.`,
+        /** One payment on its own (#386), from the list of payments. */
+        one: 'Refund',
+        oneOf: (amount: Money, day: string) => `Refund ${amount} of ${day}`,
+        oneStays: (amount: Money) =>
+          `This sends ${amount} back to the member’s card. It doesn’t end their membership. It can’t be undone.`,
+        oneEnds: (amount: Money) =>
+          `This sends ${amount} back to the member’s card, and nothing else they paid. Their membership ends at once and their card isn’t charged again. It can’t be undone.`,
+        oneFirst: (amount: Money) =>
+          `This sends ${amount} back to the member’s card, and nothing else they paid. It’s the payment they joined with, so their membership ends at once and their card isn’t charged again. It can’t be undone.`,
       },
       notYours: 'Only the owner and admins can refund orders.',
       platformRefunds:
@@ -3132,6 +3185,25 @@ export const STAFF_SELLING_WORDS = {
     allowed: 'Selling is back on for that page.',
     disallowed: 'Selling is off for that page.',
     'no-page': 'No page has that address.',
+    'paused-ended':
+      'The site is paused, and its memberships are ended. Its creator sees why it’s paused.',
+    'paused-ending':
+      'The site is paused. Some of its memberships aren’t ended yet: the daily job goes on with them.',
+    'members-ended': 'The memberships are ended.',
+    'members-ending':
+      'Some memberships aren’t ended yet: the daily job goes on with them.',
+  },
+  /** Ending a taken down page's memberships (#386). */
+  members: {
+    withPause: 'End its memberships now too',
+    about:
+      'Every member loses it at once and isn’t charged again. They get an email. Nothing is refunded by this, and unpausing doesn’t bring them back.',
+    title: 'Memberships',
+    left: 'Members can still open what they pay for, and go on paying for up to 7 days after a pause. For abuse, end them now.',
+    sure: 'I know this can’t be undone',
+    end: 'End its memberships now',
+    ending: 'Ending…',
+    ended: (when: string) => `Ended by the team, ${when}.`,
   },
   // words-ok: Selling. Only the Levuche team reads it: the switch for all sales.
   heading: 'Selling',

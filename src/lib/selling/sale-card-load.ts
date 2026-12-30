@@ -46,7 +46,7 @@ export interface SaleCardLoad {
   block: { id: string; type: string; props: Record<string, unknown> };
   sources: Pick<
     SellingSources,
-    'item' | 'feeRule' | 'termsVersions' | 'shipping'
+    'item' | 'feeRule' | 'feeLimit' | 'termsVersions' | 'shipping'
   >;
   /**
    * Whether the workspace's item is still a draft, read as its seller
@@ -99,12 +99,13 @@ export async function loadSaleCard(
   const modes =
     SECTION_PRICE_MODES[block.type as keyof typeof SECTION_PRICE_MODES];
   if (!sell || !types || !modes) return { missing: 'no-product' };
-  let item, rule, versions;
+  let item, rule, versions, feeLimit;
   try {
-    [item, rule, versions] = await Promise.all([
+    [item, rule, versions, feeLimit] = await Promise.all([
       load.sources.item(sell.itemId),
       load.sources.feeRule(workspaceId),
       load.sources.termsVersions(),
+      load.sources.feeLimit?.(workspaceId),
     ]);
   } catch {
     return { missing: 'cant-check' };
@@ -223,6 +224,7 @@ export async function loadSaleCard(
       ...(splits.length ? { splits } : {}),
       ...(ships ? { ships } : {}),
       feePercent: feePercentWords(rule),
+      ...(feeLimit ? { feeLimit } : {}),
       ...(item.call ? { call: item.call } : {}),
       ...(staleByLength(latest, card) ? { lengthChanged: true as const } : {}),
       ...(item.service && packages

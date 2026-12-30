@@ -23,6 +23,7 @@ import {
 import type { SaleDetail } from '@/lib/selling/sales';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { getSite } from '@/lib/sites';
+import { FeeYearCard } from './fee-year';
 import { CantCheck, SellingFrame, SetupPending, sellingScreen } from './screen';
 import { SellerFigures } from './seller-screens';
 
@@ -96,6 +97,7 @@ export default async function SellingOverview({ params }: Props) {
         </section>
       ) : null}
       <SellerFigures workspaceId={workspaceId} />
+      {start?.feeYear.year ? <FeeYearCard year={start.feeYear.year} /> : null}
       <section data-selling-latest className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-app-heading m-0 font-semibold">

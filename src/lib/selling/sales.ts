@@ -234,6 +234,40 @@ export function refundSteps(
     .map((one) => ({ paymentId: one.id }));
 }
 
+/** One payment of a membership that can go back on its own. */
+export interface PaymentRefund {
+  id: string;
+  /** What is left of it. */
+  left: number;
+  /**
+   * What it does to the membership: nothing; ends it, as the payment that
+   * keeps it open; or ends it as the one they joined with, which Buildbase
+   * takes the access back with (#386).
+   */
+  ends: 'no' | 'latest' | 'first';
+}
+
+/**
+ * The payments of a membership a creator can give back one at a time (#386):
+ * an older month, or the price of a move, without ending it. None when
+ * Refund would give back exactly the only one left.
+ */
+export function paymentRefunds(
+  sale: Pick<SaleDetail, 'inParts' | 'payments' | 'renews'>
+): PaymentRefund[] {
+  if (!sale.renews) return [];
+  const some = sale.payments.filter((one) => one.amount > one.refunded);
+  const all = refundSteps(sale);
+  if (some.length === 1 && all.length === 1 && all[0].paymentId === some[0].id)
+    return [];
+  const latest = latestPeriod(sale.payments)?.id;
+  return some.map((one) => ({
+    id: one.id,
+    left: one.amount - one.refunded,
+    ends: one.kind === 'full' ? 'first' : one.id === latest ? 'latest' : 'no',
+  }));
+}
+
 /** An order as its sheet shows it (#1036): the row, then the money. */
 export interface SaleDetail extends SaleRow {
   /** The seller's name as the buyer saw it; null when not given. */

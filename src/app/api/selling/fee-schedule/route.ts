@@ -1,4 +1,5 @@
-// Levuche's fee schedule (#250): Buildbase's fee rule, Stripe's estimate
+// Levuche's fee schedule (#250): Buildbase's fee rule and the most it takes
+// in a year, Stripe's estimate
 // and the example prices, which levuche.com/fees draws its worked examples
 // from (src/lib/selling/fee-schedule.ts). It holds nothing about any
 // creator, so anyone may read it, from any site, without signing in. When
@@ -7,7 +8,7 @@
 import {
   feeRuleConfig,
   feeSchedule,
-  loadFeeRule,
+  loadFeeSettings,
   SCHEDULE_EXAMPLES,
 } from '@/lib/selling/fee-schedule';
 import { stripeEstimateFor } from '@/lib/selling/fees';
@@ -18,8 +19,13 @@ const CORS = { 'Access-Control-Allow-Origin': '*' };
 
 export async function GET() {
   const estimate = stripeEstimateFor(process.env.STRIPE_FEE_ESTIMATE);
-  const rule = await loadFeeRule(feeRuleConfig());
-  const schedule = feeSchedule(rule, estimate, SCHEDULE_EXAMPLES);
+  const fee = await loadFeeSettings(feeRuleConfig());
+  const schedule = feeSchedule(
+    fee?.rule,
+    estimate,
+    SCHEDULE_EXAMPLES,
+    fee?.limit
+  );
   if (!schedule)
     return Response.json(
       { error: 'The fee schedule is not available right now.' },

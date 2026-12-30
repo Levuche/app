@@ -18,7 +18,7 @@ import {
   onlyServiceChanged,
   type SaleCard,
 } from './current.ts';
-import type { BuildbaseFeeRule, FeeSplit } from './fees.ts';
+import type { BuildbaseFeeRule, FeeSplit, MinorAmount } from './fees.ts';
 import type { LiveItem } from './gates.ts';
 import { cardFor, priceTerms, type PriceMode } from './price-terms.ts';
 import {
@@ -73,6 +73,11 @@ export interface SaleCardView {
   };
   /** Levuche's fee as a percent, in words: "5", "4.5". */
   feePercent: string;
+  /**
+   * The most that fee takes from the page in a year (fee-year.ts), when
+   * there's a limit: a line under the split, no part of what's confirmed.
+   */
+  feeLimit?: MinorAmount;
   /** A call's zone, seats and rules (#369), for the card's own lines. */
   call?: CallTimes;
   /** Stale only because the call's length changed, not its price. */

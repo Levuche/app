@@ -40,10 +40,12 @@ import {
 import { pageTermsCurrent, pressedCard } from './selling/current.ts';
 import {
   type BuildbaseFeeRule,
+  type MinorAmount,
   feeRuleHash,
   readFeeRule,
   stripeEstimateFor,
 } from './selling/fees.ts';
+import { readFeeLimit } from './selling/fee-year.ts';
 import {
   type SellerTermsVersion,
   sellerTermsVersions,
@@ -130,6 +132,11 @@ export interface SellingSources {
    * seller), null when it takes no fee (#198).
    */
   feeRule(workspaceId: string): Promise<BuildbaseFeeRule | null>;
+  /**
+   * The most the fee takes from a page in a year (fee-year.ts), null for no
+   * limit. Only ever a line under the fee, so it never fails a check.
+   */
+  feeLimit?(workspaceId: string): Promise<MinorAmount | null>;
   /** The Seller terms versions published (#187 reads them for Start selling). */
   termsVersions():
     readonly SellerTermsVersion[] | Promise<readonly SellerTermsVersion[]>;
@@ -329,6 +336,7 @@ export function buildbaseSelling({
   | 'item'
   | 'items'
   | 'feeRule'
+  | 'feeLimit'
   | 'contents'
   | 'shipping'
   | 'callLinks'
@@ -361,6 +369,19 @@ export function buildbaseSelling({
         return readFeeRule(body.selling.feeRule ?? null);
       } catch {
         throw new SellingUnreadable('the fee', 'shape');
+      }
+    },
+    async feeLimit(workspaceId) {
+      try {
+        const answer = await get(
+          `/api/v1/public/workspaces/${encodeURIComponent(workspaceId)}/selling`
+        );
+        const body: unknown = answer.ok ? await answer.json() : null;
+        return isRecord(body) && isRecord(body.selling)
+          ? readFeeLimit(body.selling.feeYearlyLimit)
+          : null;
+      } catch {
+        return null;
       }
     },
     async item(itemId) {

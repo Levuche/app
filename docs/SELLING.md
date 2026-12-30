@@ -148,6 +148,27 @@ nothing here changes.
   save logs only Buildbase's status, and the stand-in logs only the
   workspace.
 
+## The most the fee takes in a year
+
+Buildbase holds a yearly limit on Levuche's fee (Billing, Selling, Money:
+`feeYearlyLimit`) and works each sale's fee out under it before the buyer
+pays: the whole fee while the page's year has room, what's left on the sale
+that would pass the limit, then nothing until the page's next year. Nothing
+is collected over it, so nothing is given back for it. The app only shows it
+(`src/lib/selling/fee-year.ts`), and never writes the amount:
+
+- **Start selling** and **the sale card** say the limit under the fee
+  lines (`selling.feeYearlyLimit`).
+- **Overview** shows what the page has paid of it and the day the count
+  starts again (`seller.feeYear`).
+- **levuche.com/fees** gets it as `yearlyLimitMinor` from
+  `/api/selling/fee-schedule`.
+
+A year is a page's own: it starts with its first sale with a fee after the
+limit is turned on. With no limit, or an older Buildbase, none of these say
+anything. The limit isn't part of the fee rule's hash (`feeRuleHash`): it can
+only make the fee smaller, so turning it on asks nobody to agree again.
+
 ## Setup (owner)
 
 The owner adds the events to the existing webhook endpoint in the
@@ -450,19 +471,21 @@ payment that failed (with `itemSubscriptionDunningEmails` on) and sends the
 receipt of the first payment. The rest is `src/lib/selling/member-notices.ts`,
 from the webhook's `onMemberEvent` and the sites Worker's daily job.
 
-| When                                                   | What happens                                                                                                                                                                                                          |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A free trial starts                                    | Email: free until when, then how much                                                                                                                                                                                 |
-| 3 days before a trial is charged                       | Email (7 days for a trial longer than 14)                                                                                                                                                                             |
-| 30 days before a yearly membership renews              | Email: the day and the price                                                                                                                                                                                          |
-| Each year after someone who pays by the month joined   | Email: what they pay, until when, and how to cancel                                                                                                                                                                   |
-| A renewal is paid                                      | Email. After a refused card too, once it went through                                                                                                                                                                 |
-| Cancelled, kept, moved to another tier, ended          | Email. None for an end Buildbase already told them about                                                                                                                                                              |
-| The latest payment is given back in full, or the first | The membership ends at once: Buildbase stops the access, but would go on charging. While the refund is still on its way, only the next payment is stopped. A part, an older renewal or a move's price changes nothing |
-| A dispute opens, or is lost                            | It ends with the period, or at once                                                                                                                                                                                   |
-| The page isn't live for 7 days, or is deleted          | Its members' memberships end when the period they paid for does. A deleted page counts at once: nobody can open their membership there to cancel it                                                                   |
-| Someone finished two checkouts on one page             | All but the one they joined last end with their period, once                                                                                                                                                          |
-| Any of these while a payment is refused                | It ends at once: waiting would let the card be tried again                                                                                                                                                            |
+| When                                                                     | What happens                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A free trial starts                                                      | Email: free until when, then how much                                                                                                                                                                                 |
+| 3 days before a trial is charged                                         | Email (7 days for a trial longer than 14)                                                                                                                                                                             |
+| 30 days before a yearly membership renews                                | Email: the day and the price                                                                                                                                                                                          |
+| Each year after someone who pays by the month joined                     | Email: what they pay, until when, and how to cancel                                                                                                                                                                   |
+| A renewal is paid                                                        | Email. After a refused card too, once it went through                                                                                                                                                                 |
+| Cancelled, kept, moved to another tier, ended                            | Email. None for an end Buildbase already told them about                                                                                                                                                              |
+| The latest payment is given back in full, or the first                   | The membership ends at once: Buildbase stops the access, but would go on charging. While the refund is still on its way, only the next payment is stopped. A part, an older renewal or a move's price changes nothing |
+| A dispute opens, or is lost                                              | It ends with the period, or at once                                                                                                                                                                                   |
+| The page isn't live for 7 days, or is deleted                            | Its members' memberships end when the period they paid for does. A deleted page counts at once: nobody can open their membership there to cancel it                                                                   |
+| The creator takes a membership off sale and ends its members' too (#386) | Each ends with the period paid for (`endTogether`), someone who paid on a page still open at that moment included. Back on sale, nobody else is ended                                                                 |
+| The team ends a paused page's memberships, for abuse (#386)              | They end at once, and nothing is refunded by it: refunds stay the creator's. Unpausing brings none back                                                                                                               |
+| Someone finished two checkouts on one page                               | All but the one they joined last end with their period, once                                                                                                                                                          |
+| Any of these while a payment is refused                                  | It ends at once: waiting would let the card be tried again                                                                                                                                                            |
 
 - Each is one row of `member_notices` (0108), written first: an event sent
   again does nothing. The membership is read again before anything is done,
@@ -476,6 +499,16 @@ from the webhook's `onMemberEvent` and the sites Worker's daily job.
 - **Refund** in Orders gives back a membership's latest payment, by name
   (`refundSteps`). Without a name Buildbase gives back the first one ever
   made. The order's sheet reads the payments first; the list leaves them out.
+- Beside each payment in the order's sheet is its own **Refund**
+  (`paymentRefunds`, `refundOnePayment`), once there's more than one to give
+  back. The first payment ends the membership too: Buildbase takes the access
+  back with it.
+- Ending many at once is one row of the kind `item-gone` (about the
+  workspace and the item) or `taken-down` (the site), written before the
+  first is asked for (`member-stops.ts`). The press ends up to 200, and the
+  daily job the rest. While the row stands it also ends one a member kept
+  after all. It goes when the membership is back on sale, or the page is
+  unpaused.
 - An address that unsubscribed from Levuche's emails gets none of these:
   Buildbase refuses them (`refused` in the daily job's line), unless
   `MEMBERSHIP_EXTRAS` is `on` ([DEPLOY.md](DEPLOY.md)). It has to be before
@@ -486,6 +519,6 @@ from the webhook's `onMemberEvent` and the sites Worker's daily job.
   is never kept or logged.
 - The emails are from "{creator} via Levuche", replies go to the page's
   contact email, and each links to `/account` on the page.
-- **Before this is on for the live site:** a lawyer looks at the days before
-  a charge and at `MEMBER_EMAIL_WORDS`, and the owner adds the events to
-  the production webhook.
+- The live webhook has the six events since 2026-12-30. The owner chose to go
+  live before a lawyer has read the days before a charge and
+  `MEMBER_EMAIL_WORDS`. The order of the steps: [DEPLOY.md](DEPLOY.md).

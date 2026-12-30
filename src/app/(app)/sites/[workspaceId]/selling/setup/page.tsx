@@ -311,6 +311,11 @@ export default async function StartSellingPage({
                 free: SALE_SPLIT_LABELS.free,
               }}
             />
+            {start.feeYear.limit ? (
+              <p data-fee-yearly-limit className="m-0">
+                {SPLIT.yearlyLimit(formatPrice(start.feeYear.limit))}
+              </p>
+            ) : null}
             <p className={hint}>{SPLIT.payout}</p>
           </div>
         ) : (

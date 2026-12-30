@@ -138,8 +138,13 @@ year and pay until they cancel. Choose **New membership**, then:
 
 **Put on sale** saves it and lets a section sell it. If you change or
 remove a tier or a price later, members who already pay keep theirs, and
-new members get the new one. **Take off sale** stops new members joining;
-the ones you have stay and go on paying.
+new members get the new one.
+
+**Take off sale** stops new members joining. If it has members, you're asked
+what happens to them. **End their memberships too** is ticked: each keeps
+what they paid for until that month or year ends, and isn't charged again.
+Untick it and they stay members and go on paying, so you still owe them what
+you promised.
 
 Once it's been on sale, sections of your page have **Who sees it**. Set one
 to **All members**, or to a tier and the higher ones, and it leaves your
@@ -348,6 +353,11 @@ right away. Ending it gives no money back: to do that, refund their order in
 month or year, a move to another tier included, and their membership then
 ends by itself. In a free trial nothing was paid, so
 there's nothing to refund.
+
+To give back an earlier month, or only the price of a move, choose **Refund**
+beside that payment in the order. It says whether their membership ends with
+it: an earlier month or a move doesn't end it, and the payment they joined with
+does.
 
 Members get an email when a free trial starts and before it's charged, when
 their membership renews, changes or ends, and a month before a yearly one

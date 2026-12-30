@@ -225,6 +225,8 @@ test("Buildbase's seller, fee and products are read as the creator, once each", 
     'https://bb.example/api/v1/public/workspaces/w1/selling',
     'https://bb.example/api/v1/public/workspaces/w1/items?limit=1',
   ]);
+  // Nor a yearly limit on the fee: none is shown.
+  assert.deepEqual(await read.feeYear?.('w1'), { limit: null, year: null });
   const refused = buildbaseStartSelling({
     serverUrl: 'https://bb.example',
     sessionId: 'session-1',
@@ -240,6 +242,34 @@ test("Buildbase's seller, fee and products are read as the creator, once each", 
   );
 });
 
+test('the yearly limit and the page’s year come with the seller, in one read', async () => {
+  let reads = 0;
+  const year = {
+    currency: 'usd',
+    limit: 7000,
+    paid: 1234,
+    startsAt: '2027-02-03T10:00:00.000Z',
+    endsAt: '2028-02-03T10:00:00.000Z',
+  };
+  const read = buildbaseStartSelling({
+    serverUrl: 'https://bb.example',
+    sessionId: 'session-1',
+    fetchFn: (async () => {
+      reads += 1;
+      return Response.json({
+        seller: { feeYear: year },
+        selling: { feeYearlyLimit: { currency: 'usd', amount: 7000 } },
+      });
+    }) as unknown as typeof fetch,
+  });
+  assert.deepEqual(await read.feeYear?.('w1'), {
+    limit: { currency: 'usd', amount: 7000 },
+    year,
+  });
+  await read.feeRule('w1');
+  assert.equal(reads, 1);
+});
+
 const HASH = 'a'.repeat(64);
 const FEE = { rule: null, hash: 'b'.repeat(64), text: '{}' };
 const READY: StartSelling = {
@@ -248,6 +278,7 @@ const READY: StartSelling = {
   facts: { ...NOTHING, paid: true },
   terms: { state: 'ready', version: 't-1', textHash: HASH, body: 'Terms.' },
   fee: FEE,
+  feeYear: { limit: null, year: null },
 };
 const PERSON = { userId: 'u1', via: 'dashboard' } as const;
 const GIVEN = {
