@@ -100,6 +100,10 @@ can't delete your Levuche account: delete the page or remove them first.
   cancelled.
 - **The owner** gets an email when someone leaves the page.
 - **Each person** gets their own invitation by email.
+- **Everyone else on the team** hears when a teammate publishes the page,
+  takes it offline or changes its address. You can also get short summary
+  emails. [Know what happens on your page](notifications.md) says what comes
+  and how to choose.
 
 ## AI assistants
 

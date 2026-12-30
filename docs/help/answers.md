@@ -65,7 +65,9 @@ Import only people who signed up for your newsletter. Someone who used your
 contact form asked you a question, not for emails.
 
 To send each new answer on by itself instead, set a Form to send them to another app in
-[Editing your page](editing.md).
+[Editing your page](editing.md). To send new sign-ups to a spreadsheet or a
+newsletter tool as they come, see
+[Send events to other apps](other-apps.md).
 
 ## Delete answers
 
