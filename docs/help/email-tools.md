@@ -118,7 +118,11 @@ Each tool has a card that says how it's doing:
 - **Needs connecting again**: your tool no longer accepts the key.
 
 **Check the connection** asks your tool if the key and the list are still good.
-It adds nobody. To see a sign-up arrive, sign up on your own page.
+It adds nobody.
+
+**Add my email** puts your own address in the list, so you see one arrive. It
+works before your page is live, so you can try your tool before you buy
+anything.
 
 **Lately sent** lists the last 20 and how each one went. It never shows who
 they were. That's under [Answers](answers.md).

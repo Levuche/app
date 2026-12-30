@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { requireUser } from '@/lib/buildbase';
 import type { ToolList } from '@/lib/email-tool-calls';
 import {
   againWords,
@@ -15,6 +16,7 @@ import {
   isEmailTool,
 } from '@/lib/email-tool-words';
 import { emailTools, sendSignups } from '@/lib/email-tools';
+import { shownEmail } from '@/lib/guest';
 import { fromForm } from '@/lib/site-action';
 import { database, siteAction } from '@/lib/sites';
 
@@ -177,7 +179,7 @@ export const checkTool = siteAction(
       return {
         open: null,
         said: `${name} answers, and your ${TOOL_HELP[tool].list} is there.`,
-        detail: 'To see a sign-up arrive, sign up on your own page.',
+        detail: 'To see one arrive, choose Add my email.',
       };
     return {
       open: null,
@@ -186,6 +188,51 @@ export const checkTool = siteAction(
           ? `The ${TOOL_HELP[tool].list} you picked isn’t in ${name} any more. Choose another.`
           : keyWords(tool, answer.why),
     };
+  }
+);
+
+/** Adds the address of whoever presses it, to see one arrive. */
+export const addMyEmail = siteAction(
+  'connectEmailTools',
+  guard,
+  async (access: Site, _: ToolState, form: FormData): Promise<ToolState> => {
+    const tool = toolOf(form);
+    const { name } = emailTool(tool);
+    const { list } = TOOL_HELP[tool];
+    // Their own account's address: never one the form gives.
+    const email = shownEmail(await requireUser());
+    if (!email)
+      return { open: null, failed: 'Your account has no email address yet.' };
+    const outcome = await (await toolsOf(access)).addMe(idOf(form), email);
+    redraw(access);
+    switch (outcome) {
+      case 'added':
+        return {
+          open: null,
+          said: `It works: ${name} has ${email}.`,
+          detail: `Look for it in your ${list}. If you’re asked to confirm, check your inbox.`,
+        };
+      case 'left':
+        return {
+          open: null,
+          failed: `${name} says ${email} has left your emails, so it isn’t added again. The connection works.`,
+        };
+      case 'refused':
+        return { open: null, failed: `${name} doesn’t take ${email}.` };
+      case 'wait':
+      case 'down':
+        return {
+          open: null,
+          failed: `${name} is busy or didn’t answer. Try again in a few minutes.`,
+        };
+      case 'list':
+        return {
+          open: null,
+          failed: `The ${list} you picked isn’t in ${name} any more. Choose another.`,
+        };
+      default:
+        return { open: null, failed: keyWords(tool, outcome) };
+    }
   }
 );
 

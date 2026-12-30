@@ -262,6 +262,48 @@ export function emailTools(
     lists: async (id: string): Promise<Asked> => (await askWith(id)).answer,
 
     /**
+     * Adds the owner's or admin's own address to the list, on their press,
+     * so they see one arrive before anyone signs up, or before the page is
+     * live. `gone` when the connection isn't there or has no list yet.
+     */
+    async addMe(id: string, email: string): Promise<Outcome | 'gone'> {
+      const row = await db
+        .prepare(
+          `SELECT tool, key_sealed AS sealed, list_id AS listId,
+             ask_to_confirm AS askToConfirm
+           FROM email_tools
+           WHERE id = ?1 AND site_id = ?2 AND list_id IS NOT NULL`
+        )
+        .bind(id, siteId)
+        .first<{
+          tool: EmailToolId;
+          sealed: string;
+          listId: string;
+          askToConfirm: 0 | 1;
+        }>();
+      if (!row) return 'gone';
+      const { tool, sealed, listId } = row;
+      const key =
+        settings.secret &&
+        (await openKey(settings.secret, { id, siteId }, sealed));
+      const { outcome } = key
+        ? await addPerson(
+            tool,
+            key,
+            { listId, askToConfirm: row.askToConfirm === 1 },
+            { email, confirmedAt: null },
+            settings.fetchFn
+          )
+        : { outcome: 'key' as const };
+      if (outcome === 'key' || outcome === 'access' || outcome === 'list')
+        await stop(db, id, outcome, clock(settings), {
+          sealed,
+          ...(outcome === 'list' ? { listId } : {}),
+        }).run();
+      return outcome;
+    },
+
+    /**
      * Asks the tool whether the connection works: reads only. One that had
      * stopped goes on when it does, but for a key that may not add people:
      * reading can't show that it may now, so that takes a new key.

@@ -173,6 +173,21 @@ test('a key that’s refused, or can’t be kept safely, saves nothing', async (
   assert.equal((await store().check(id)).ok, true);
 });
 
+test('the owner can add their own address to see one arrive', async () => {
+  // It needs no live page, but a list.
+  await db.prepare("UPDATE sites SET status = 'unpublished'").run();
+  const saved = await store().saveKey('kit', KEYS.kit, 'u1');
+  assert.ok(saved.ok);
+  assert.equal(await store().addMe(saved.id, 'maya@example.com'), 'gone');
+  const id = await connect();
+  tools.calls.length = 0;
+  assert.equal(await store().addMe(id, 'maya@example.com'), 'added');
+  assert.ok(JSON.stringify(tools.calls).includes('maya@example.com'));
+  // Only their own page's connection, and it isn't a sign-up.
+  assert.equal(await store(T0, other).addMe(id, 'leo@example.com'), 'gone');
+  assert.deepEqual(await store().sends(), []);
+});
+
 test('only a list the account has can be picked', async () => {
   const saved = await store().saveKey('beehiiv', KEYS.beehiiv, 'u1');
   assert.ok(saved.ok);

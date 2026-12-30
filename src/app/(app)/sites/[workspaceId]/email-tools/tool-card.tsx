@@ -23,6 +23,7 @@ import {
 import { emailTool, type EmailToolId } from '@/lib/email-tool-words';
 import type { EmailConnection } from '@/lib/email-tools';
 import {
+  addMyEmail,
   checkTool,
   disconnectTool,
   loadToolLists,
@@ -41,6 +42,7 @@ const PRESSES = {
   lists: loadToolLists,
   pick: pickToolList,
   check: checkTool,
+  me: addMyEmail,
   again: sendAllAgain,
   disconnect: disconnectTool,
 } as const;
@@ -415,7 +417,7 @@ export function ToolCard({
   useEffect(() => {
     // What the check found stays beside its button; the rest leaves nothing
     // in place, so a toast says it, and the focus goes back to the card.
-    if (!state.said || state.press === 'check') return;
+    if (!state.said || state.press === 'check' || state.press === 'me') return;
     toast.show(state.said, { detail: state.detail });
     heading.current?.focus();
   }, [state, toast]);
@@ -478,6 +480,24 @@ export function ToolCard({
                       aria-label={`Check the connection to ${name}`}
                     >
                       Check the connection
+                    </Button>
+                  </form>
+                ) : null}
+                {connection.listId && !connection.stoppedFor ? (
+                  <form action={send}>
+                    <Hidden
+                      workspaceId={workspaceId}
+                      tool={tool}
+                      id={connection.id}
+                      press="me"
+                    />
+                    <Button
+                      type="submit"
+                      loading={busy('me')}
+                      disabled={pending}
+                      aria-label={`Add my email to ${name} as a test`}
+                    >
+                      Add my email
                     </Button>
                   </form>
                 ) : null}
@@ -576,7 +596,10 @@ export function ToolCard({
           {pending || shownElsewhere ? null : (
             <Said
               state={
-                state.failed || state.press === 'check' || open === 'list'
+                state.failed ||
+                state.press === 'check' ||
+                state.press === 'me' ||
+                open === 'list'
                   ? state
                   : EMPTY
               }
