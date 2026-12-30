@@ -540,7 +540,7 @@ export function ToolCard({
                       disabled={pending}
                       aria-label={
                         connection.listId
-                          ? `Change the ${list} in ${name}`
+                          ? `Change ${list} in ${name}`
                           : `Choose ${aList} in ${name}`
                       }
                     >
@@ -558,7 +558,7 @@ export function ToolCard({
                 standing === null
                   ? `Connect ${name}`
                   : standing === 'needs-key'
-                    ? `Connect ${name} again`
+                    ? `Connect again to ${name}`
                     : `Use a new key for ${name}`
               }
               disabled={pending}

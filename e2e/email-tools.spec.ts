@@ -99,7 +99,9 @@ test('an owner connects an email tool: key, list, and what it says', async ({
     .selectOption('Market days');
   await lists.getByText('Ask people to confirm in Mailchimp').click();
   await lists.getByRole('button', { name: 'Start sending' }).click();
-  await expect(toast(page)).toContainText('New sign-ups go to Market days');
+  await expect(
+    toast(page).filter({ hasText: 'New sign-ups go to Market days' })
+  ).toBeVisible();
   await expect(chip(page, 'mailchimp')).toHaveText('Not tried yet');
   await expect(mailchimp.locator('[data-tool-goes]')).toHaveText(
     'New sign-ups go to the audience Market days, in Clay studio. They’re asked to confirm first.'
@@ -190,7 +192,7 @@ test('what went is listed without who, and a refused key asks for a new one', as
   await picture(page, info, 'email-9-needs-key', true);
   await expectNoA11yViolations(page);
   await card(page, 'kit')
-    .getByRole('button', { name: 'Connect Kit again' })
+    .getByRole('button', { name: 'Connect again to Kit' })
     .click();
   await paste(page, 'kit', `${KEY}-two`);
   await expect(
@@ -229,7 +231,9 @@ test('sign-ups that were given up on are sent again together', async ({
   await expectNoA11yViolations(page);
   expect(await findLayoutProblems(page)).toEqual([]);
   await again.click();
-  await expect(toast(page)).toContainText('2 sign-ups are on their way again');
+  await expect(
+    toast(page).filter({ hasText: '2 sign-ups are on their way again' })
+  ).toBeVisible();
   await expect(again).toHaveCount(0);
 });
 
@@ -242,7 +246,7 @@ test('the form is changed, and disconnecting asks first', async ({
   await connectKit(page);
   const kit = card(page, 'kit');
 
-  await kit.getByRole('button', { name: 'Change the form in Kit' }).click();
+  await kit.getByRole('button', { name: 'Change form in Kit' }).click();
   const lists = kit.locator('[data-tool-list]');
   await expect(lists.getByLabel('Which form in Kit')).toHaveValue('101');
   await lists.getByLabel('Which form in Kit').selectOption('Market days');
