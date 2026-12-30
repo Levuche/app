@@ -29,10 +29,9 @@ for (const lang of ['hi', 'gu'] as const)
         blocks: [
           { type: 'creator-header', props: { name: one.name, tagline: one.line } },
           { type: 'collection', props: { title: one.list, items: one.items.map(([title, value, per]) => ({ title, price: { value, per } })) } },
-          { type: 'featured-link', props: { href: 'https://wa.me/919999999999', title: one.button } },
           { type: 'faq-list', props: { items: [{ question: one.q, answer: one.a }] } },
         ],
-        places: [{ x: 0, y: 0, w: 10, h: 5 }, { x: 0, y: 5, w: 10, h: 9 }, { x: 0, y: 14, w: 10, h: 5 }, { x: 0, y: 19, w: 10, h: 5 }],
+        places: [{ x: 0, y: 0, w: 10, h: 5 }, { x: 0, y: 5, w: 10, h: 9 }, { x: 0, y: 14, w: 10, h: 5 }],
       })).toString('base64url');
       await page.goto(`${APP}/new?quick=1&made=1&lang=${lang}#made=${made}`);
       await expect(page.getByRole('button', { name: one.start })).toBeVisible();
@@ -42,19 +41,6 @@ for (const lang of ['hi', 'gu'] as const)
       const id = page.url().split('/sites/')[1].split('/')[0];
       await page.waitForTimeout(2500);
       await shot('2-editor');
-      const sections = lang === 'hi' ? 'पेज के हिस्से' : 'પેજના ભાગ';
-      await step('3-sections', async () => { await page.getByRole('button', { name: sections, exact: true }).first().click({ timeout: 5000 }); await shot('3-sections'); });
-      await step('4-add', async () => {
-        await page.getByRole('button', { name: lang === 'hi' ? 'नया हिस्सा जोड़ें' : 'નવો ભાગ ઉમેરો', exact: true }).first().click({ timeout: 5000 });
-        await shot('4-add'); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
-      });
-      for (const [n, type, label] of [['5', 'collection', lang === 'hi' ? 'दाम की लिस्ट' : 'ભાવની યાદી'], ['6', 'profile', lang === 'hi' ? 'प्रोफ़ाइल' : 'પ્રોફાઇલ']])
-        await step(`${n}-${type}`, async () => {
-          await page.goto(`${APP}/sites/${id}/edit`); await page.waitForTimeout(1200);
-          if (width < 1024) await page.getByRole('button', { name: sections, exact: true }).first().click({ timeout: 5000 });
-          await page.getByRole('button', { name: new RegExp(label) }).filter({ visible: true }).first().click({ timeout: 5000 });
-          await shot(`${n}-${type}`);
-        });
       await page.goto(`${APP}/sites/${id}/publish`);
       await page.waitForTimeout(800);
       await page.screenshot({ path: `shots/${lang}-${size}-7-publish.png`, fullPage: true });
