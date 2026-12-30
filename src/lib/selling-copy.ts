@@ -2250,12 +2250,18 @@ export const CREATOR_SELLING_WORDS = {
       confirmAgain:
         'Changing its tiers, a price, the perks or the trial asks you to confirm again. Members who already pay keep their price.',
     },
-    /** "By putting this on sale … follows the [Creator rules], and Levuche’s fee is N%." */
-    smallPrint: (feePercent: string) => ({
+    /**
+     * "By putting this on sale … follows the [Creator rules], and Levuche’s
+     * fee is N%, never more than $X a year." No yearly limit set (`most`
+     * absent): it ends at N%.
+     */
+    smallPrint: (feePercent: string, most?: Money) => ({
       before:
         'By putting this on sale you confirm you may sell it, it follows the',
       link: 'Creator rules',
-      after: `, and Levuche’s fee is ${feePercent}%.`,
+      after: most
+        ? `, and Levuche’s fee is ${feePercent}%, never more than ${most} a year.`
+        : `, and Levuche’s fee is ${feePercent}%.`,
     }),
     /** Version B, the owner's pick: ticked before Put on sale works. */
     confirmBox: 'I confirm the above',

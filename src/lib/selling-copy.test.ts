@@ -112,6 +112,11 @@ test('no price, fee or percent is written in the words', () => {
     CREATOR_SELLING_WORDS.saleCard.smallPrint('[FEE]').after,
     ', and Levuche’s fee is [FEE]%.'
   );
+  // With a yearly limit set in Buildbase, the line names it too.
+  assert.equal(
+    CREATOR_SELLING_WORDS.saleCard.smallPrint('[FEE]', '[MOST]').after,
+    ', and Levuche’s fee is [FEE]%, never more than [MOST] a year.'
+  );
 });
 
 test('every sell state on the page has its words', () => {
