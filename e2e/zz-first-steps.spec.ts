@@ -12,6 +12,7 @@ for (const lang of ['hi', 'gu'] as const)
       test.setTimeout(150_000);
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: size !== 'computer', isMobile: size !== 'computer', deviceScaleFactor: size === 'computer' ? 1 : 2 });
       const page = await context.newPage();
+      page.setDefaultTimeout(8000);
       const one = PAGES[lang];
       const shot = async (name: string) => {
         await page.waitForTimeout(700);
@@ -28,8 +29,8 @@ for (const lang of ['hi', 'gu'] as const)
         blocks: [
           { type: 'creator-header', props: { name: one.name, tagline: one.line } },
           { type: 'collection', props: { title: one.list, items: one.items.map(([title, value, per]) => ({ title, price: { value, per } })) } },
-          { type: 'featured-link', props: { href: 'https://wa.me/', title: one.button } },
-          { type: 'faq', props: { items: [{ question: one.q, answer: one.a }] } },
+          { type: 'featured-link', props: { href: 'https://wa.me/919999999999', title: one.button } },
+          { type: 'faq-list', props: { items: [{ question: one.q, answer: one.a }] } },
         ],
         places: [{ x: 0, y: 0, w: 10, h: 5 }, { x: 0, y: 5, w: 10, h: 9 }, { x: 0, y: 14, w: 10, h: 5 }, { x: 0, y: 19, w: 10, h: 5 }],
       })).toString('base64url');
@@ -58,6 +59,8 @@ for (const lang of ['hi', 'gu'] as const)
       await page.waitForTimeout(800);
       await page.screenshot({ path: `shots/${lang}-${size}-7-publish.png`, fullPage: true });
       await step('8-code', async () => {
+        await page.getByRole('button', { name: lang === 'hi' ? /में ख़रीदें/ : /માં ખરીદો/ }).filter({ visible: true }).first().click();
+        await page.waitForTimeout(700);
         await page.locator('input[type=email]').filter({ visible: true }).first().fill(`e2e-${Date.now()}@example.com`);
         await page.getByRole('button', { name: lang === 'hi' ? 'कोड भेजें' : 'કોડ મોકલો' }).first().click({ timeout: 5000 });
         await page.waitForTimeout(1500);
