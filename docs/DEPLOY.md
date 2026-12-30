@@ -637,6 +637,23 @@ takes both in that environment, dev first: before that, Buildbase refuses an
 order or an email that carries them. Off, someone who had a free trial gets
 another, and an unsubscribed member gets no notice.
 
+Memberships go live in this order. Buildbase has the type, the six
+`item_subscription.*` events and `itemSubscriptionDunningEmails` first; none
+of them shows anything by itself.
+
+1. Release the version of the app with the Seller terms row for the
+   **Memberships** section (1.5). Its deploy needs both texts in the website's
+   `content/legal-drafts/` on its `dev` or `main`.
+2. Right after it, publish `legal/seller-terms` and
+   `legal/buying-from-a-creator`. Until then nobody can agree to the Seller
+   terms.
+3. Publish the cookie policy that names the buyer's sign-in cookie, and the
+   privacy policy with the lines about members.
+4. `MEMBERSHIP_EXTRAS` on both Workers, then `BUYER_ACCESS_SECRET` and
+   `BUYER_ACCOUNTS` on the sites Worker. Without the sign-in nobody can join,
+   since nobody could cancel.
+5. `MEMBERSHIPS` on the app Worker, last.
+
 `OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
 affiliate programs: set it to `on` on both Workers, dev first. On the sites
 Worker, a `?ref=` code on a creator's page then rides to the buy page and

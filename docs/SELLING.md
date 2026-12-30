@@ -519,6 +519,6 @@ from the webhook's `onMemberEvent` and the sites Worker's daily job.
   is never kept or logged.
 - The emails are from "{creator} via Levuche", replies go to the page's
   contact email, and each links to `/account` on the page.
-- **Before this is on for the live site:** a lawyer looks at the days before
-  a charge and at `MEMBER_EMAIL_WORDS`, and the owner adds the events to
-  the production webhook.
+- The live webhook has the six events since 2026-12-30. The owner chose to go
+  live before a lawyer has read the days before a charge and
+  `MEMBER_EMAIL_WORDS`. The order of the steps: [DEPLOY.md](DEPLOY.md).
