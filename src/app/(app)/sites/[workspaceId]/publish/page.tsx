@@ -13,6 +13,7 @@ import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { Sentence } from '@/components/app-words';
 import { sayHere } from '@/lib/app-words/here';
+import { sayProblem } from '@/lib/app-words/problems';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { StatusChip } from '@/components/app-ui/status';
 import { PressOnce } from '@/components/press-once';
@@ -290,7 +291,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           ) : null}
         </span>
         <span className="text-lv-text-2 text-app-small">
-          {fix.problems.map((one) => say(one)).join(' ')}
+          {fix.problems.map((one) => sayProblem(one, say)).join(' ')}
         </span>
       </span>
       <Link
@@ -826,19 +827,23 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   id="before-after"
                   className="text-app-heading text-lv-text m-0"
                 >
-                  {site.liveVersion === null ? 'Your page' : 'Before and after'}
+                  {say(
+                    site.liveVersion === null ? 'Your page' : 'Before and after'
+                  )}
                 </h2>
                 <a
                   href={viewPath(workspaceId)}
                   data-publish-view
                   className="text-lv-link text-app-small font-semibold underline-offset-4 hover:underline"
                 >
-                  Earlier versions
+                  {say('Earlier versions')}
                 </a>
               </div>
               <p className="text-lv-text-2 text-app-small m-0">
                 {site.liveVersion === null ? (
-                  'Nothing is live yet, so there’s no before: this is your page once you publish.'
+                  say(
+                    'Nothing is live yet, so there’s no before: this is your page once you publish.'
+                  )
                 ) : changed ? (
                   // Side by side from sm; below it, one at a time with
                   // the Before / After switch (before-after.tsx).

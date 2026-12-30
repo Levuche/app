@@ -131,7 +131,7 @@ export function SiteSwitcher({
         'flex min-w-0 [&>*]:min-w-0',
         variant === 'side'
           ? 'rail:mb-0 rail:justify-center rail:[&>*]:flex-none mb-2 [&>*]:flex-1'
-          : 'flex-1 md:hidden',
+          : '@container flex-1 md:hidden',
         !known && '[&>*]:invisible'
       )}
     >
@@ -159,7 +159,14 @@ export function SiteSwitcher({
                 >
                   {open ? initials(open) : <PagesIcon size={16} />}
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col" data-rail-hide>
+                <span
+                  className={cn(
+                    'flex min-w-0 flex-1 flex-col',
+                    // Two letters and a cut word say less than none.
+                    variant !== 'side' && '@max-[7rem]:sr-only'
+                  )}
+                  data-rail-hide
+                >
                   <span className="text-app-label truncate font-semibold">
                     {name}
                   </span>

@@ -9,6 +9,7 @@ import ts from 'typescript';
 import '../../test/load-ui.ts';
 import { gu } from './gu.ts';
 import { hi } from './hi.ts';
+import { sayProblem } from './problems.ts';
 import {
   APP_LANGUAGES,
   appLanguage,
@@ -24,6 +25,8 @@ const { PANEL_LABELS, splitByPanel } = await import('../setting-panels.ts');
 const { findSections, shownGroups } = await import('../section-menu.ts');
 const { sayFields } = await import('./fields.ts');
 const { CANCEL_LINE } = await import('../cancel.ts');
+const { PRICE_REMINDER_WORDS, PRIVACY_REMINDER_WORDS } =
+  await import('../legal.ts');
 const { GUEST_NAME, GUEST_WORDS } = await import('../guest.ts');
 const { EMAIL_STEP_WORDS, upgradeRefusalLine } =
   await import('../guest-upgrade.ts');
@@ -102,13 +105,17 @@ function settingNames(): string[] {
   return names;
 }
 type Fields = Parameters<typeof sayFields>[0];
-/** Without the lines under each: a pack may leave those in English. */
+/** Without the lines behind a "?": a pack may leave those in English. */
 const withoutHelp = (fields: Fields): Fields =>
   fields.map((field) => {
     const { help, ...rest } = field as Fields[number] & { fields?: Fields };
     void help;
     return {
       ...rest,
+      // A list's or a group's line always shows, so it's said too.
+      ...(help && (field.type === 'list' || field.type === 'group')
+        ? { help }
+        : {}),
       ...(rest.fields ? { fields: withoutHelp(rest.fields) } : {}),
     } as Fields[number];
   });
@@ -119,6 +126,14 @@ const LISTED = [
   ...shownGroups().map(({ label }) => label),
   ...Object.values(PANEL_LABELS),
   CANCEL_LINE,
+  ...Object.values(PRICE_REMINDER_WORDS),
+  ...Object.values(PRIVACY_REMINDER_WORDS),
+  // What a section still needs (problems.ts).
+  ...['Fill in: {what}', 'Finish or remove what’s unfinished.'],
+  'A picture address has to start with https://.',
+  '“{link}” isn’t a full link. Start it with https://.',
+  '“{link}” looks like a phone number. Use {address}.',
+  '“{link}” looks like an email address. Use {address}.',
   GUEST_NAME,
   GUEST_WORDS.banner.title,
   GUEST_WORDS.banner.body,
@@ -217,4 +232,25 @@ test('settings keep their names and choices for saving', () => {
     said.map(({ name, type }) => [name, type]),
     settings.map(({ name, type }) => [name, type])
   );
+});
+
+test('what a section still needs is said in the language, or as it was written', () => {
+  const say = sayFrom(hi);
+  assert.equal(sayProblem('Fill in link.', say), 'यह भरिए: लिंक');
+  assert.equal(
+    sayProblem('Finish or remove 2 unfinished links.', say),
+    'जो अधूरा है उसे पूरा कीजिए या हटाइए।'
+  );
+  assert.match(
+    sayProblem('“wa.me” isn’t a full link. Start it with https://.', say),
+    /^“wa\.me”.*https:/
+  );
+  for (const one of [
+    'Fill in link.',
+    'Finish or remove the unfinished link.',
+    '“9 8 7” looks like a phone number. Use tel:987.',
+    'Something else is wrong.',
+  ])
+    assert.equal(sayProblem(one, sayFrom(null)), one);
+  assert.equal(sayProblem('Something else.', say), 'Something else.');
 });

@@ -17,6 +17,7 @@ export const START = {
     'Signing in…': 'साइन इन हो रहा है…',
     "By continuing, you confirm you're 18 or over and agree to Levuche's {terms}. Our {privacy} says how we use your details.":
       'आगे बढ़कर आप बताते हैं कि आपकी उम्र 18 साल या ज़्यादा है और आप Levuche के {terms} मानते हैं। हम आपकी जानकारी कैसे इस्तेमाल करते हैं, यह {privacy} में लिखा है।',
+    'Go to {site}': '{site} पर जाएँ',
     Terms: 'नियम (अंग्रेज़ी में)',
     'Privacy policy': 'प्राइवेसी पॉलिसी (अंग्रेज़ी में)',
   },
@@ -33,6 +34,7 @@ export const START = {
     'Signing in…': 'સાઇન ઇન થાય છે…',
     "By continuing, you confirm you're 18 or over and agree to Levuche's {terms}. Our {privacy} says how we use your details.":
       'આગળ વધીને તમે જણાવો છો કે તમારી ઉંમર 18 વર્ષ કે વધુ છે અને તમે Levuche ના {terms} સ્વીકારો છો. અમે તમારી માહિતી કેવી રીતે વાપરીએ છીએ એ {privacy} માં લખ્યું છે.',
+    'Go to {site}': '{site} પર જાઓ',
     Terms: 'નિયમો (અંગ્રેજીમાં)',
     'Privacy policy': 'પ્રાઇવસી પોલિસી (અંગ્રેજીમાં)',
   },
