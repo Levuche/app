@@ -54,7 +54,7 @@ const numbersIn = (body: string) => [
 
 test('the selling guide names only the fee and its yearly limit, and no payout date', () => {
   const { body } = guide('selling');
-  assert.deepEqual(numbersIn(body), ['5%', '$149', '$140', '$15', '$9']);
+  assert.deepEqual(numbersIn(body), ['5%', '$149', '0%', '$140', '$15', '$9']);
   assert.doesNotMatch(body, /within \d+ (business )?days?/i);
   // Words selling copy never uses.
   for (const banned of [
@@ -70,7 +70,7 @@ test('the selling guide names only the fee and its yearly limit, and no payout d
 test('the download guide links the fees and names only the fee and its limit (website#184)', () => {
   const { body, blocks } = guide('selling-downloads');
   assert.ok(JSON.stringify(blocks).includes('https://levuche.com/fees'));
-  assert.deepEqual(numbersIn(body), ['5%', '$149']);
+  assert.deepEqual(numbersIn(body), ['5%', '$149', '0%']);
   for (const banned of [
     /build ?base/i,
     /stripe connect/i,
