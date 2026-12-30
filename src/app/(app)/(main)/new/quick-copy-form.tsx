@@ -2,6 +2,7 @@
 
 import { useTracking } from '@buildbase/sdk/tracking';
 import { useActionState, useEffect, useRef } from 'react';
+import { useSay } from '@/components/app-words';
 import { useTrackOnce } from '@/hooks/use-track-event';
 import { buttonClasses } from '@/lib/button';
 import { madePage, markMadePage } from '@/lib/home-start-tab';
@@ -23,6 +24,7 @@ export function QuickCopyForm({
   token,
   name,
   made = false,
+  language,
   guest,
   userId,
 }: {
@@ -30,10 +32,13 @@ export function QuickCopyForm({
   token?: string;
   name: string;
   made?: boolean;
+  /** The language they came in, for the editor to keep (app-words). */
+  language?: string;
   guest: boolean;
   userId: string;
 }) {
   const { track } = useTracking();
+  const say = useSay();
   const [state, action, pending] = useActionState(quickCopy, {});
   const form = useRef<HTMLFormElement>(null);
   const page = useRef<HTMLInputElement>(null);
@@ -75,17 +80,21 @@ export function QuickCopyForm({
           <input ref={again} type="hidden" name="again" defaultValue="" />
         </>
       ) : null}
+      {language ? <input type="hidden" name="lang" value={language} /> : null}
       <ReferralFields />
       <p className="m-0" role="status">
-        {state.error ??
-          (made ? 'Making your page…' : `Making your copy of ${name}…`)}
+        {state.error
+          ? say(state.error)
+          : made
+            ? say('Making your page…')
+            : say('Making your copy of {name}…', { name })}
       </p>
       <button
         type="submit"
         disabled={pending}
         className={buttonClasses('primary')}
       >
-        {state.error ? 'Try again' : 'Make my page'}
+        {say(state.error ? 'Try again' : 'Make my page')}
       </button>
     </form>
   );

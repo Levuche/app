@@ -9,6 +9,7 @@ import {
   CopyIcon,
   TrashIcon,
 } from '@/components/app-icons';
+import { useSay } from '@/components/app-words';
 import { buttonClasses } from '@/lib/button';
 import { askedItem } from '@/lib/edit-paths';
 import { listItemSummary, moveItem, openAfterMove } from '@/lib/list-summary';
@@ -46,7 +47,8 @@ export function ListControl({
   const id = useId();
   const list = field as ListField;
   const items = Array.isArray(value) ? (value as unknown[]) : [];
-  const itemLabel = list.itemLabel ?? 'Item';
+  const say = useSay();
+  const itemLabel = list.itemLabel ?? say('Item');
   const named = itemLabel.toLowerCase();
   // Amounts of money, typed as people read them (#1280).
   const moneyFields = useContext(MoneyFields);
@@ -87,7 +89,11 @@ export function ListControl({
     onChange(moveItem(items, from, to));
     setOpen((was) => openAfterMove(was, from, to));
     setSaid(
-      `${itemLabel} ${from + 1} moved to place ${to + 1} of ${items.length}.`
+      say('{name} moved to place {place} of {all}.', {
+        name: `${itemLabel} ${from + 1}`,
+        place: to + 1,
+        all: items.length,
+      })
     );
   };
   const remove = (i: number) => {
@@ -95,7 +101,7 @@ export function ListControl({
     setOpen((was) =>
       was === null || was < i ? was : was === i ? null : was - 1
     );
-    setSaid(`${itemLabel} ${i + 1} removed.`);
+    setSaid(say('{name} removed.', { name: `${itemLabel} ${i + 1}` }));
   };
   const add = (item: unknown, at: number) => {
     const next = [...items];
@@ -130,7 +136,7 @@ export function ListControl({
       <legend className="mb-1.5 p-0 font-semibold">
         {field.label}
         {field.required ? (
-          <span className="text-lv-text-2 font-normal"> (needed)</span>
+          <span className="text-lv-text-2 font-normal"> {say('(needed)')}</span>
         ) : null}
       </legend>
       {help ? (
@@ -139,7 +145,7 @@ export function ListControl({
         </p>
       ) : null}
       {items.length === 0 ? (
-        <p className="text-lv-text-2 text-app-small m-0">None yet.</p>
+        <p className="text-lv-text-2 text-app-small m-0">{say('None yet.')}</p>
       ) : null}
       <ol
         ref={listRef}
@@ -176,12 +182,14 @@ export function ListControl({
                     />
                   )}
                 </div>
-                <Tip label="Remove">
+                <Tip label={say('Remove')}>
                   <button
                     type="button"
                     className={tool}
                     disabled={disabled}
-                    aria-label={`Remove ${named} ${i + 1}`}
+                    aria-label={say('Remove {name}', {
+                      name: `${named} ${i + 1}`,
+                    })}
                     onClick={() => remove(i)}
                   >
                     <TrashIcon size={18} />
@@ -223,7 +231,7 @@ export function ListControl({
                   }}
                 >
                   {!disabled && items.length > 1 ? (
-                    <Tip label="Drag to move">
+                    <Tip label={say('Drag to move')}>
                       <span
                         aria-hidden
                         data-drag-handle
@@ -288,34 +296,40 @@ export function ListControl({
                         aria-label={`${itemLabel} ${i + 1}`}
                         className="flex flex-wrap gap-1"
                       >
-                        <Tip label="Up">
+                        <Tip label={say('Up')}>
                           <button
                             type="button"
                             className={tool}
                             disabled={i === 0}
-                            aria-label={`Move ${named} ${i + 1} up`}
+                            aria-label={say('Move {name} up', {
+                              name: `${named} ${i + 1}`,
+                            })}
                             onClick={() => move(i, i - 1)}
                           >
                             <ArrowUpIcon size={18} />
                           </button>
                         </Tip>
-                        <Tip label="Down">
+                        <Tip label={say('Down')}>
                           <button
                             type="button"
                             className={tool}
                             disabled={i === items.length - 1}
-                            aria-label={`Move ${named} ${i + 1} down`}
+                            aria-label={say('Move {name} down', {
+                              name: `${named} ${i + 1}`,
+                            })}
                             onClick={() => move(i, i + 1)}
                           >
                             <ArrowDownIcon size={18} />
                           </button>
                         </Tip>
-                        <Tip label="Copy">
+                        <Tip label={say('Copy')}>
                           <button
                             type="button"
                             className={tool}
                             disabled={full}
-                            aria-label={`Copy ${named} ${i + 1}`}
+                            aria-label={say('Copy {name}', {
+                              name: `${named} ${i + 1}`,
+                            })}
                             onClick={() => add(structuredClone(item), i + 1)}
                           >
                             <CopyIcon size={18} />
@@ -324,11 +338,13 @@ export function ListControl({
                         <button
                           type="button"
                           className={`${tool} ml-auto`}
-                          aria-label={`Remove ${named} ${i + 1}`}
+                          aria-label={say('Remove {name}', {
+                            name: `${named} ${i + 1}`,
+                          })}
                           onClick={() => remove(i)}
                         >
                           <TrashIcon size={18} />
-                          Remove
+                          {say('Remove')}
                         </button>
                       </div>
                     ) : null}
@@ -350,7 +366,7 @@ export function ListControl({
           list.fields ? add(blank, items.length) : onChange([...items, blank])
         }
       >
-        Add {named}
+        {say('Add {name}', { name: named })}
       </button>
     </fieldset>
   );

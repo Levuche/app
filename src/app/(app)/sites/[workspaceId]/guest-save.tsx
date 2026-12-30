@@ -1,6 +1,7 @@
 'use client';
 
 import { useGuestUpgrade } from '@buildbase/sdk/react';
+import { useSay } from '@/components/app-words';
 import { isAuthConfigured } from '@/lib/buildbase-config';
 import { GUEST_WORDS } from '@/lib/guest';
 import { EMAIL_STEP_WORDS as words } from '@/lib/guest-upgrade';
@@ -19,6 +20,7 @@ export function GuestSave({ workspaceId }: { workspaceId: string }) {
 
 function SdkGuestSave({ workspaceId }: { workspaceId: string }) {
   const upgrade = useGuestUpgrade();
+  const say = useSay();
   // Stays for the "saved" line once the guest is an account.
   if (!upgrade.isGuest && upgrade.step !== 'done') return null;
   return (
@@ -28,11 +30,11 @@ function SdkGuestSave({ workspaceId }: { workspaceId: string }) {
       className="bg-lv-surface border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
     >
       <h2 id="save-page" className="text-app-heading m-0 font-semibold">
-        {GUEST_WORDS.save}
+        {say(GUEST_WORDS.save)}
       </h2>
       {upgrade.step === 'done' ? (
         <p className="m-0" role="status">
-          {words.saved}
+          {say(words.saved)}
         </p>
       ) : (
         <GuestEmailStep

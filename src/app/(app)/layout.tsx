@@ -1,5 +1,7 @@
+import { AppWords } from '@/components/app-words';
 import { ToastProvider } from '@/components/app-ui/toast';
 import { HelpPanelProvider } from '@/components/help-panel';
+import { languageHere, wordsOf } from '@/lib/app-words/here';
 import { requireUser } from '@/lib/buildbase';
 import { GUIDE_TITLES } from '@/lib/help-guides';
 
@@ -17,11 +19,14 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   await requireUser();
+  const language = await languageHere();
   return (
-    <HelpPanelProvider guides={GUIDE_TITLES}>
-      <ToastProvider>
-        <div className="text-body flex min-h-dvh flex-col">{children}</div>
-      </ToastProvider>
-    </HelpPanelProvider>
+    <AppWords language={language} words={wordsOf(language)}>
+      <HelpPanelProvider guides={GUIDE_TITLES}>
+        <ToastProvider>
+          <div className="text-body flex min-h-dvh flex-col">{children}</div>
+        </ToastProvider>
+      </HelpPanelProvider>
+    </AppWords>
   );
 }

@@ -29,6 +29,7 @@ import {
   TextField,
   useToast,
 } from '@/components/app-ui';
+import { useSay } from '@/components/app-words';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
 import { LinkPending } from '@/components/link-pending';
@@ -121,6 +122,7 @@ export function PageStrip({
   cost: string | null;
 }) {
   const router = useRouter();
+  const say = useSay();
   const toast = useToast();
   const [busy, startBusy] = useTransition();
   const [said, setSaid] = useState('');
@@ -337,7 +339,7 @@ export function PageStrip({
                       </span>
                     ) : null}
                     <span className="max-w-40 truncate" title={page.title}>
-                      {page.title}
+                      {page.isHome ? say(page.title) : page.title}
                     </span>
                     {page.isHome && state === 'Draft' ? null : (
                       <StatusChip tone={TONES[state]}>{state}</StatusChip>
@@ -364,7 +366,7 @@ export function PageStrip({
             data-add-page
             onClick={() => show(adding)}
           >
-            Add a page
+            {say('Add a page')}
           </Button>
         ) : null}
       </div>

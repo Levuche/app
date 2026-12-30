@@ -1255,6 +1255,129 @@ test('a page made on levuche.com’s home page is still there after signing in, 
   ).toBe(1);
 });
 
+// People come from an ad and a home page in their own language, and the app
+// goes on in it (src/lib/app-words). A new language only needs its row here.
+for (const one of [
+  {
+    lang: 'hi',
+    title: 'आपका बनाया पेज रखिए',
+    start: 'मेरा पेज शुरू करें',
+    sections: 'पेज के हिस्से',
+    guest: 'आप Levuche बिना अकाउंट के आज़मा रहे हैं',
+    buy: 'ऑनलाइन करने के लिए अपना पेज ख़रीदें',
+    price: '₹900, एक बार',
+  },
+  {
+    lang: 'gu',
+    title: 'તમે બનાવેલું પેજ રાખો',
+    start: 'મારું પેજ શરૂ કરો',
+    sections: 'પેજના ભાગ',
+    guest: 'તમે Levuche એકાઉન્ટ વગર અજમાવી રહ્યા છો',
+    buy: 'ઓનલાઇન મૂકવા તમારું પેજ ખરીદો',
+    price: '₹900, એક વાર',
+  },
+  {
+    lang: 'mr',
+    title: 'तुम्ही बनवलेलं पेज ठेवा',
+    start: 'माझं पेज सुरू करा',
+    sections: 'पेजचे भाग',
+    guest: 'तुम्ही Levuche अकाउंटशिवाय वापरून बघताय',
+    buy: 'ऑनलाइन टाकण्यासाठी तुमचं पेज विकत घ्या',
+    price: '₹900, एकदाच',
+  },
+  {
+    lang: 'bn',
+    title: 'আপনার বানানো পেজটা রাখুন',
+    start: 'আমার পেজ শুরু করুন',
+    sections: 'পেজের অংশ',
+    guest: 'আপনি অ্যাকাউন্ট ছাড়াই Levuche চেষ্টা করে দেখছেন',
+    buy: 'অনলাইনে দিতে আপনার পেজ কিনুন',
+    price: '₹900, একবার',
+  },
+  {
+    lang: 'ta',
+    title: 'நீங்கள் உருவாக்கிய பக்கத்தை வைத்துக்கொள்ளுங்கள்',
+    start: 'என் பக்கத்தைத் தொடங்கு',
+    sections: 'பக்கத்தின் பகுதிகள்',
+    guest: 'கணக்கு இல்லாமல் Levuche ஐ முயற்சி செய்கிறீர்கள்',
+    buy: 'ஆன்லைனில் போட உங்கள் பக்கத்தை வாங்குங்கள்',
+    price: '₹900, ஒரே முறை',
+  },
+])
+  test(`a page made on a home page in another language goes on in it, and can be put in English (${one.lang})`, async ({
+    page,
+  }) => {
+    const ending = newHandle().slice(-6);
+    const made = Buffer.from(
+      JSON.stringify({
+        v: 1,
+        name: `Asha Tuition ${ending}`,
+        named: true,
+        address: `asha-tuition-${ending}`,
+        blocks: [
+          {
+            type: 'creator-header',
+            props: {
+              name: `Asha Tuition ${ending}`,
+              tagline: 'Class 8 to 10.',
+            },
+          },
+          {
+            type: 'collection',
+            props: { items: [{ title: 'Maths', price: { value: '₹900' } }] },
+          },
+        ],
+        places: [
+          { x: 0, y: 0, w: 10, h: 5 },
+          { x: 0, y: 5, w: 10, h: 8 },
+        ],
+      })
+    ).toString('base64url');
+    // In India, so the price is in rupees (currency.spec.ts).
+    await page
+      .context()
+      .addCookies([{ name: 'lv-test-country', value: 'IN', url: APP }]);
+    await page.goto(`${APP}/new?quick=1&made=1&lang=${one.lang}#made=${made}`);
+    await expect(page.getByRole('heading', { name: one.title })).toBeVisible();
+    await expectNoA11yViolations(page, 'main');
+    await page.screenshot({ path: test.info().outputPath('start.png') });
+    await page.getByRole('button', { name: one.start }).click();
+
+    // The editor, its sections and a section's settings.
+    await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?made=1$/);
+    const id = page.url().split('/sites/')[1].split('/')[0];
+    await expect(page.getByText(one.guest).first()).toBeAttached();
+    await expect(page.getByText(one.sections).first()).toBeAttached();
+    await expectNoA11yViolations(page);
+    await page.screenshot({ path: test.info().outputPath('editor.png') });
+
+    // The step that puts the page online, and its email step.
+    await page.goto(`${APP}/sites/${id}/publish`);
+    await expect(page.getByText(one.buy).first()).toBeVisible();
+    await expect(page.locator('[data-buy]')).toContainText(one.price);
+    await expect(page.locator('[data-buy]')).not.toContainText('$');
+    await expectNoA11yViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('publish.png'),
+      fullPage: true,
+    });
+
+    // Back to English with one choice, kept on the next screen.
+    const language = page
+      .locator('[data-language-switch]')
+      .filter({ visible: true })
+      .first();
+    await expect(language).toHaveValue(one.lang);
+    await language.selectOption('en');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Publish', exact: true })
+    ).toBeVisible();
+    await page.goto(`${APP}/sites/${id}/edit`);
+    await expect(
+      page.getByText('You’re trying Levuche as a guest').first()
+    ).toBeAttached();
+  });
+
 test('making a showcase of an address with no page makes the page too', async ({
   page,
 }) => {

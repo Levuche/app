@@ -1,8 +1,10 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { GRID_SCREENS } from '@levuche/ui';
 import { referralFrom } from '@/lib/affiliate-referral';
+import { appLanguage, LANGUAGE_COOKIE } from '@/lib/app-words/say';
 import { bbWrites, requireUser } from '@/lib/buildbase';
 import { logWorkspaceRefusal } from '@/lib/workspace-refusal';
 import { isGuest } from '@/lib/guest';
@@ -248,6 +250,14 @@ export async function quickCopy(
   form: FormData
 ): Promise<QuickCopyState> {
   const user = await requireUser();
+  // They came in another language (app-words): the editor keeps to it.
+  const language = appLanguage(form.get('lang'));
+  if (language)
+    (await cookies()).set(LANGUAGE_COOKIE, language, {
+      path: '/',
+      maxAge: 31_536_000,
+      sameSite: 'lax',
+    });
   const token = form.get('showcase');
   const db = await database();
   const showcase = await copyableShowcase(db, token);
