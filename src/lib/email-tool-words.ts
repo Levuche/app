@@ -89,3 +89,22 @@ export async function connectedEmailTools(
   const there = new Set(results.map(({ tool }) => tool));
   return EMAIL_TOOLS.filter(({ id }) => there.has(id)).map(({ id }) => id);
 }
+
+/** Those tools from one column of ids (findSite), known ones only, in order. */
+export const readEmailTools = (ids: string | null | undefined) => {
+  const there = new Set((ids ?? '').split(','));
+  return EMAIL_TOOLS.filter(({ id }) => there.has(id)).map(({ id }) => id);
+};
+
+/**
+ * What a page's visitors read about them under the Privacy policy its owner
+ * wrote in Levuche, in the policies' own text format.
+ */
+export const emailToolsPolicy = (ids: readonly EmailToolId[]) =>
+  [
+    '## Where newsletter sign-ups go',
+    ...ids.map((id) => {
+      const { sentence, privacyUrl } = emailTool(id);
+      return `${sentence} [Its privacy policy](${privacyUrl}).`;
+    }),
+  ].join('\n\n');

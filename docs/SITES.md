@@ -1633,8 +1633,9 @@ cost.
 - **What visitors read.** `/levuche/cookies` ("Cookies and tools", linked in
   the footer's small print) says what each tool gets, keeps and who runs it,
   and has the choice in it. The same text goes under the Privacy policy the
-  creator wrote in Levuche, as it's drawn: their own text and its versions
-  aren't changed. The question is in the six languages visitors' words come
+  creator wrote in Levuche, as it's drawn, with the page's
+  [email tools](#email-tools) (`withAdded` in `sites/src/serve.ts`): their own
+  text and its versions aren't changed. The question is in the six languages visitors' words come
   in; the longer text is in English for now.
 - **Crisp** is a link that opens its chat in a new tab: no script and no
   cookie on the page.

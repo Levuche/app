@@ -99,14 +99,9 @@ export default async function EmailToolsPage({ params }: Props) {
               Tell your visitors
             </h2>
             <p className="m-0">
-              Your privacy policy should say where sign-ups go. Copy this into{' '}
-              <Link
-                href={`/sites/${workspaceId}/settings?open=policies`}
-                className="text-lv-link underline underline-offset-4"
-              >
-                your policies
-              </Link>
-              .
+              Levuche adds these words to the end of the Privacy policy you
+              wrote here, and takes them out when you disconnect. If your policy
+              is on another site, copy them there.
             </p>
             {inUse.map((tool) => (
               <PolicySentence key={tool.id} tool={tool.id} />

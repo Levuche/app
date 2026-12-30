@@ -83,6 +83,11 @@ import {
   toolsTag,
 } from '../../src/lib/page-tools.ts';
 import {
+  type EmailToolId,
+  emailToolsPolicy,
+  readEmailTools,
+} from '../../src/lib/email-tool-words.ts';
+import {
   toolsPageTitle,
   toolsPolicyHeader,
   toolsScript,
@@ -585,6 +590,8 @@ type SiteState =
       hasProgram: boolean;
       /** When what a live section shows last changed by itself (#253). */
       liveReadAt: string | null;
+      /** The email tools its newsletter sign-ups go to (#1936). */
+      emailTools: EmailToolId[];
       /** Its own domain, when it's ready and its year is paid (#593). */
       domain: string | null;
       /**
@@ -660,6 +667,8 @@ export async function findSite(
           AND s.showcase_removed_at IS NULL) AS example,
          (SELECT max(l.changed_at) FROM live_reads l
           WHERE l.site_id = s.id) AS liveReadAt,
+         (SELECT group_concat(e.tool) FROM email_tools e
+          WHERE e.site_id = s.id AND e.connected_at IS NOT NULL) AS emailTools,
          s.draft_changed_at || '_' || s.updated_at AS draftAt,
          (SELECT c.handle FROM handles c WHERE c.site_id = h.site_id
           AND c.kind = 'site') AS current,
@@ -683,6 +692,7 @@ export async function findSite(
       badgeRef: string | null;
       hasProgram: 0 | 1;
       liveReadAt: string | null;
+      emailTools: string | null;
       domain: string | null;
       example: 0 | 1 | null;
       draftAt: string | null;
@@ -715,6 +725,7 @@ export async function findSite(
     badgeRef: row.badgeRef ? refCode(row.badgeRef) : null,
     hasProgram: row.hasProgram === 1,
     liveReadAt: row.liveReadAt ?? null,
+    emailTools: readEmailTools(row.emailTools),
     domain: row.domain ?? null,
     example: row.example === 1,
     draftAt: row.draftAt ?? '',
@@ -2434,7 +2445,11 @@ export async function serve(
   const readTag = live.liveReadAt ? `${Date.parse(live.liveReadAt)}` : '';
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
   const toolTag = tools.length ? toolsTag(tools) : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${searchConsoleCode ? `-g${searchConsoleCode}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}${readTag ? `-l${readTag}` : ''}${toolTag ? `-t${toolTag}` : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  // The email tools its sign-ups go to, told under its Privacy policy, which
+  // is never Home.
+  const emailTools = site.path ? live.emailTools : [];
+  const mailTag = emailTools.join('.');
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${searchConsoleCode ? `-g${searchConsoleCode}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}${readTag ? `-l${readTag}` : ''}${toolTag ? `-t${toolTag}` : ''}${mailTag ? `-m${mailTag}` : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': forVisitor
       ? 'private, no-store'
@@ -2555,7 +2570,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${searchConsoleCode ? `&g=${searchConsoleCode}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}${toolTag ? `&t=${toolTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${searchConsoleCode ? `&g=${searchConsoleCode}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}${toolTag ? `&t=${toolTag}` : ''}${mailTag ? `&m=${mailTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const held = fresh ? undefined : await cache?.match(key);
   // A page with a clock is kept only until the clock needs it drawn again
@@ -2596,6 +2611,7 @@ export async function serve(
     states: keptStates,
     liveReadAt: live.liveReadAt,
     tools,
+    emailTools,
   });
   if (!drawn) return missing('no-page');
   if ('moved' in drawn)
@@ -2677,19 +2693,27 @@ const toolsPage = (
 });
 
 /**
- * The owner's Privacy policy with what Levuche knows runs on the page,
- * whether or not they remembered to write it. It goes under their own words,
- * which stay as they are.
+ * The owner's Privacy policy with what Levuche knows runs on the page or
+ * gets its sign-ups, whether or not they remembered to write it. It goes
+ * under their own words, which stay as they are.
  */
 function withAdded(
   policy: ShownPolicy,
-  tools: readonly ToolOn[] = []
+  {
+    tools = [],
+    emailTools = [],
+  }: { tools?: readonly ToolOn[]; emailTools?: readonly EmailToolId[] }
 ): ShownPolicy {
-  if (policy.kind !== 'privacy' || !tools.length) return policy;
-  return {
-    ...policy,
-    body: `${policy.body}\n\n## ${TOOLS_POLICY_TITLE}\n\n${toolsPolicy(tools, '###')}`,
-  };
+  if (policy.kind !== 'privacy') return policy;
+  const added = [
+    ...(emailTools.length ? [emailToolsPolicy(emailTools)] : []),
+    ...(tools.length
+      ? [`## ${TOOLS_POLICY_TITLE}\n\n${toolsPolicy(tools, '###')}`]
+      : []),
+  ];
+  return added.length
+    ? { ...policy, body: [policy.body, ...added].join('\n\n') }
+    : policy;
 }
 
 /**
@@ -2844,6 +2868,8 @@ async function draw(
     liveReadAt?: string | null;
     /** The tools on the page's own domain, told under its Privacy policy. */
     tools?: readonly ToolOn[];
+    /** The email tools its sign-ups go to, told there too. */
+    emailTools?: readonly EmailToolId[];
   }
 ): Promise<
   | {
@@ -2933,7 +2959,7 @@ async function draw(
       })
     : await render.policy({
         ...common,
-        policy: withAdded(policy!, how.tools),
+        policy: withAdded(policy!, how),
       });
   // Uploaded pictures get their size and smaller copies (pictures.ts).
   const sized = page ? await withPictureSizes(drawn, how.app, env.DB) : drawn;
@@ -3069,7 +3095,7 @@ async function drawPreview(
         how.app,
         env.DB
       )
-    : await render.policy({ ...common, policy: withAdded(policy!, tools) });
+    : await render.policy({ ...common, policy: withAdded(policy!, { tools }) });
   return { html, status: 200 };
 }
 

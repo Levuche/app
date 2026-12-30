@@ -1446,6 +1446,42 @@ test('production hands a domain it does not know to the dev Worker', async () =>
   assert.equal(handed.length, 1);
 });
 
+test('the owner’s Privacy policy tells what runs and who gets sign-ups by itself', async () => {
+  const { store, site } = await liveSite('ws-told', 'told');
+  await writtenPolicy('ws-told', site.id, 'privacy', 'My own words');
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  await readyDomain(site.id, 'www.told-example.com');
+  const cache = memoryCache();
+  const read = async () =>
+    (await get('https://www.told-example.com/privacy', {}, cache)).text();
+  const before = await read();
+  assert.match(before, /My own words noindex/);
+
+  // Straight away, though its copy was kept without them.
+  await env.DB.prepare(
+    `INSERT INTO email_tools (id, site_id, tool, key_sealed, key_end, key_at,
+       list_id, made_by, made_at, connected_at)
+     VALUES (?2, ?1, 'kit', ?3, 'abcd', ?4, '101', 'u1', ?4, ?4)`
+  )
+    .bind(site.id, crypto.randomUUID(), 's'.repeat(60), '2026-12-30T00:00:00Z')
+    .run();
+  assert.match(
+    await read(),
+    /My own words\s+## Where newsletter sign-ups go\s+[^#]*Kit Inc\./
+  );
+  await pageTools(env.DB, site.id).save('clarity', 'ab12cd34ef', 'u1');
+  assert.match(
+    await read(),
+    /Kit Inc\.[^#]*## Cookies and tools on this page[^#]*### Microsoft Clarity/
+  );
+  // Gone again with them, and never in the kept version.
+  await pageTools(env.DB, site.id).remove('clarity', 'u1');
+  await env.DB.prepare('DELETE FROM email_tools WHERE site_id = ?1')
+    .bind(site.id)
+    .run();
+  assert.equal(await read(), before);
+});
+
 /** Connects `hostname` to a site, ready and paid for most of a year. */
 async function readyDomain(siteId: string, hostname: string) {
   const domains = domainStore(env.DB, siteId);

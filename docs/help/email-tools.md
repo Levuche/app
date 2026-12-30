@@ -100,9 +100,12 @@ beehiiv counts.
 
 ## Tell your visitors
 
-Your privacy policy should say which company gets the email addresses. The
-**Email tools** screen has the words ready for each tool you connected. Copy
-them into [your policies](policies.md).
+Your privacy policy should say which company gets the email addresses. If you
+wrote it in Levuche, that's done for you: the words are added at its end when
+you connect a tool, and taken out when you disconnect it.
+
+If [your policy](policies.md) is on another site, copy the words from the
+**Email tools** screen into it.
 
 ## See how it's going
 
