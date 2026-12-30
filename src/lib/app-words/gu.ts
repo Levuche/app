@@ -626,8 +626,8 @@ export const gu: Words = {
   Repositories: 'GitHub ના ઘણા પ્રોજેક્ટ',
   'Your GitHub repositories with the most stars':
     'સૌથી વધુ સ્ટારવાળા તમારા GitHub પ્રોજેક્ટ',
-  'Package stats': 'npm પેકેજના આંકડા',
-  'An npm package’s version and downloads': 'એક npm પેકેજનું વર્ઝન અને ડાઉનલોડ',
+  'Package stats': 'કોડ પેકેજના આંકડા',
+  'An npm package’s version and downloads': 'એક કોડ પેકેજનું વર્ઝન અને ડાઉનલોડ',
   Contributions: 'GitHub પર તમારું વર્ષ',
   'Your year on GitHub, day by day, with your streaks':
     'GitHub પર તમારું વર્ષ, દિવસ પ્રમાણે',

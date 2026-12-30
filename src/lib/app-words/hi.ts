@@ -630,8 +630,8 @@ export const hi: Words = {
   Repositories: 'GitHub के कई प्रोजेक्ट',
   'Your GitHub repositories with the most stars':
     'सबसे ज़्यादा स्टार वाले आपके GitHub प्रोजेक्ट',
-  'Package stats': 'npm पैकेज के आँकड़े',
-  'An npm package’s version and downloads': 'एक npm पैकेज का वर्शन और डाउनलोड',
+  'Package stats': 'कोड पैकेज के आँकड़े',
+  'An npm package’s version and downloads': 'एक कोड पैकेज का वर्शन और डाउनलोड',
   Contributions: 'GitHub पर आपका साल',
   'Your year on GitHub, day by day, with your streaks':
     'GitHub पर आपका साल, दिन के हिसाब से',
