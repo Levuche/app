@@ -2,7 +2,11 @@
 // when a notice goes out. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_RECIPIENTS, noticeRecipients } from './notice-recipients.ts';
+import {
+  MAX_RECIPIENTS,
+  noticeRecipients,
+  paidCurrency,
+} from './notice-recipients.ts';
 
 const CONFIG = { serverUrl: 'https://api.example.com', token: 'org:secret' };
 
@@ -26,6 +30,19 @@ const quietly = async (run: () => Promise<void>) => {
     console.error = error;
   }
 };
+
+test('the currency a workspace pays in, null when it has none or can’t be read', async () => {
+  const read = (body: object, status = 200) =>
+    paidCurrency(CONFIG, 'ws 1', answering(body, status).fetchFn);
+  assert.equal(await read({ billingCurrency: 'INR' }), 'inr');
+  assert.equal(await read({ billingCurrency: null }), null);
+  assert.equal(await read({}), null);
+  assert.equal(await read({ billingCurrency: 'inr' }, 403), null);
+  const down = (async () => {
+    throw new Error('network');
+  }) as typeof fetch;
+  assert.equal(await paidCurrency(CONFIG, 'ws 1', down), null);
+});
 
 test('the owner first, then each admin, once, read with the org key', async () => {
   const { asked, fetchFn } = answering({

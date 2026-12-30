@@ -29,7 +29,6 @@ import {
   formatPrice,
   mustBuyFor,
   PAGES_FEATURE,
-  priceValue,
   priceWords,
   whyNotForSale,
 } from '@/lib/billing';
@@ -368,8 +367,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
           {hidden}
           <BuyButton
             className={buttonClasses('primary', 'self-start')}
-            value={priceValue(offer.price)}
-            currency={offer.price.currency}
+            price={offer.price}
           >
             Buy for {cost}
           </BuyButton>

@@ -16,6 +16,7 @@ import {
   paidWords,
   paymentHref,
   priceWords,
+  shownPrice,
   refusalTag,
   siteOffer,
   whyNoCheckout,
@@ -227,6 +228,11 @@ test('the page says why the checkout did not open', () => {
     whyNoCheckout('<script>'),
     'The checkout didn’t open. Reload the page and try again.'
   );
+});
+
+test('a button sends the price it shows, amount and currency', () => {
+  assert.equal(shownPrice({ amount: 900, currency: 'usd' }), 'usd 900');
+  assert.equal(shownPrice({ amount: 90000, currency: 'INR' }), 'inr 90000');
 });
 
 test('priceValue gives major units for analytics', () => {

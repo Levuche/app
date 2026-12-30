@@ -150,6 +150,21 @@ const remindedOf = (siteId: string) =>
     .bind(siteId)
     .first<{ reminded: string | null; remindedFor: string | null }>();
 
+test('a page that pays in another currency reads its own price', async () => {
+  await domainSite('remind-inr', inDays(29));
+  await domainSite('remind-usd', inDays(29));
+  const bb = fakeBuildbase();
+  await sendDomainReminders(db, {
+    ...settings(bb.fetchFn),
+    priceFor: async (id) => (id === 'ws-remind-inr' ? '₹1,200' : null),
+  });
+  const priceOf = (handle: string) =>
+    bb.sends.find((one) => one.body.data.domain === `www.${handle}.example`)
+      ?.body.data.price;
+  assert.equal(priceOf('remind-inr'), '₹1,200');
+  assert.equal(priceOf('remind-usd'), '$12');
+});
+
 test('the nightly run emails the owner and admins once, from the template', async () => {
   const paidUntil = inDays(20);
   const siteId = await domainSite('remind-a', paidUntil);

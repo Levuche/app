@@ -74,7 +74,14 @@ export async function freshRequest(
     return { ok: false, message: 'Levuche can’t do this kind of request.' };
   try {
     const prepared = await action.prepare(actor, env, request.args);
+    // The agent was told the price in dollars and the creator sees their own
+    // currency: another currency isn't a price that changed.
+    const { currency } = prepared.basis;
+    const sameMoney =
+      request.basis.currency === undefined ||
+      request.basis.currency === currency;
     const changed = Object.keys(request.basis)
+      .filter((key) => key !== 'currency' && (sameMoney || key !== 'price'))
       .filter(
         (key) =>
           JSON.stringify(request.basis[key]) !==

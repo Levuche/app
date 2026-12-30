@@ -16,6 +16,7 @@ import { hasDraftChanges, type Page } from '../db.ts';
 import type { FileBucket } from '../files.ts';
 import type { FontQueue } from '../font-uploads.ts';
 import { siteAddress } from '../handle.ts';
+import { addOnsPricedIn, DEFAULT_CURRENCY } from '../place-currency.ts';
 import { buildbase } from '../buildbase-config.ts';
 import { domainsOf } from '../domain-store.ts';
 import { type DomainRow, domainState } from '../domains.ts';
@@ -100,7 +101,9 @@ export function agentActor(ctx: McpToolContext<AgentContext>): Actor {
     clientId: typeof clientId === 'string' ? clientId : undefined,
     workspace: ctx.bb.workspace,
     team: { users: ctx.bb.users, invitations: ctx.bb.invitations },
-    addOns: ctx.bb.addOns,
+    // An agent's call comes from its own servers, not from where the creator
+    // is, so it reads dollars; the creator confirms in their own currency.
+    addOns: addOnsPricedIn(ctx.bb.addOns, () => DEFAULT_CURRENCY),
     stopUnsold: (workspaceId) =>
       askStopUnsold(workspaceId, {
         serverUrl: buildbase.serverUrl,

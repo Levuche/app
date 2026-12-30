@@ -165,6 +165,21 @@ export const NOT_SOLD_HERE = 'not-sold-here';
 export const NOT_SOLD_HERE_WORDS =
   'Levuche doesn’t sell in your country or region, so nothing was charged.';
 
+/** The outcome of a buy whose price isn't the one its button showed. */
+export const PRICE_CHANGED = 'price-changed';
+/** What the creator reads then, above the price as it is now. */
+export const PRICE_CHANGED_WORDS =
+  'The price is different now, so nothing was charged. Check it below, then buy when you’re ready.';
+
+/**
+ * A price as its buy button sends it with the press ("inr 90000"), so the
+ * server never opens a checkout for another amount or currency than the
+ * creator saw: someone may have the page open while a price is changed, or
+ * travel with it.
+ */
+export const shownPrice = (price: { amount: number; currency: string }) =>
+  `${price.currency.toLowerCase()} ${price.amount}`;
+
 /** Why an add-on can't be bought now, in words for the creator. */
 export function whyNotForSale(
   offer: Pick<IAddOnOffer, 'reason'> | null,
