@@ -331,6 +331,24 @@ const ALL_OFFERS = [
   DOMAIN_OFFER,
   NO_BADGE_OFFER,
 ];
+/**
+ * What each add-on costs in rupees, a hundred times its dollars: made-up
+ * test amounts. No other currency has a price.
+ */
+const priceIn = (offer, currency) =>
+  currency === 'usd'
+    ? offer.price
+    : currency === 'inr'
+      ? { currency, amount: offer.price.amount * 100 }
+      : null;
+/** Workspace id -> the currency of its first payment, which it keeps. */
+const paidIn = new Map();
+/**
+ * As Buildbase chooses: the workspace's own, else the one asked for, else
+ * the first by letter, rupees here, so a call that names none is caught.
+ */
+const currencyFor = (id, asked) =>
+  paidIn.get(id) ?? (asked ? asked.toLowerCase() : 'inr');
 /** What tells an offer apart: the last feature it grants. */
 const featureOf = (offer) => offer.items.at(-1).itemSlug;
 const isPaid = (id, feature = 'site') =>
@@ -380,10 +398,26 @@ const yearlyOffer = (id, feature) => {
     : { ...offer, held, purchasable: true };
 };
 const domainOffer = (id) => yearlyOffer(id, 'domain');
-const offers = (id) => ({
-  currency: 'usd',
-  locked: false,
-  offers: ALL_OFFERS.map((offer) =>
+const offers = (id, asked) => {
+  const currency = currencyFor(id, asked);
+  return {
+    currency,
+    locked: paidIn.has(id),
+    offers: offersOf(id).map((offer) => {
+      const price = priceIn(offer, currency);
+      return price
+        ? { ...offer, price }
+        : {
+            ...offer,
+            price,
+            purchasable: false,
+            reason: offer.reason ?? 'currency_unpriced',
+          };
+    }),
+  };
+};
+const offersOf = (id) =>
+  ALL_OFFERS.map((offer) =>
     YEARLY.has(featureOf(offer))
       ? yearlyOffer(id, featureOf(offer))
       : isPaid(id, featureOf(offer))
@@ -406,8 +440,7 @@ const offers = (id) => ({
             reason: 'max_per_subject_reached',
           }
         : { ...offer, held: [], purchasable: true }
-  ),
-});
+  );
 
 const cors = {
   'Access-Control-Allow-Origin': 'http://localhost:3100',
@@ -670,7 +703,9 @@ createServer(async (req, res) => {
     const offer = ALL_OFFERS.find(
       (one) => one.slug === searchParams.get('offer')
     );
-    const amount = `$${((offer?.price.amount ?? 0) / 100).toFixed(2)}`;
+    const rupees = searchParams.get('currency') === 'inr';
+    const asked = offer && priceIn(offer, rupees ? 'inr' : 'usd').amount;
+    const amount = `${rupees ? '₹' : '$'}${((asked ?? 0) / 100).toFixed(2)}`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(
       `<!doctype html><html lang="en"><title>Test checkout</title><main><h1>Pay ${amount}</h1>` +
@@ -684,8 +719,11 @@ createServer(async (req, res) => {
     const bought = ALL_OFFERS.find(
       (one) => one.slug === searchParams.get('offer')
     );
-    if (workspaces.has(workspaceId) && bought)
+    if (workspaces.has(workspaceId) && bought) {
       for (const { itemSlug } of bought.items) grant(workspaceId, itemSlug);
+      if (!paidIn.has(workspaceId))
+        paidIn.set(workspaceId, searchParams.get('currency') ?? 'usd');
+    }
     res.writeHead(303, { Location: searchParams.get('success') ?? '/' });
     return res.end();
   }
@@ -891,11 +929,19 @@ createServer(async (req, res) => {
     const given = role(billingId, user);
     if (!given) return send(res, 403, { message: 'Not a member' });
     if (billing === 'offers' && req.method === 'GET')
-      return send(res, 200, offers(billingId));
+      return send(
+        res,
+        200,
+        offers(
+          billingId,
+          new URL(req.url, 'http://localhost').searchParams.get('currency')
+        )
+      );
     if (billing === 'checkout' && req.method === 'POST') {
       if (!PERMISSIONS[given].includes('workspace:billing:manage'))
         return send(res, 403, { message: 'Not allowed' });
-      const { offerSlug, successUrl, cancelUrl } = await readJson(req);
+      const { offerSlug, currency, successUrl, cancelUrl } =
+        await readJson(req);
       const offer = ALL_OFFERS.find((one) => one.slug === offerSlug);
       const full =
         offer && YEARLY.has(featureOf(offer))
@@ -903,10 +949,16 @@ createServer(async (req, res) => {
           : isPaid(billingId, featureOf(offer));
       if (!offer || full)
         return send(res, 409, { reason: 'max_per_subject_reached' });
+      const paysIn = currencyFor(billingId, currency);
+      if (currency && currency.toLowerCase() !== paysIn)
+        return send(res, 400, { code: 'SUBSCRIPTION_CURRENCY_MISMATCH' });
+      if (!priceIn(offer, paysIn))
+        return send(res, 400, { reason: 'currency_unpriced' });
       const page = new URL('/checkout', 'http://localhost:3101');
       page.search = new URLSearchParams({
         workspace: billingId,
         offer: offer.slug,
+        currency: paysIn,
         success: successUrl,
         cancel: cancelUrl,
       }).toString();

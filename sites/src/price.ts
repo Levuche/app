@@ -1,6 +1,29 @@
 // The fetch lives with the parsing in the app's lib, so /claim reads the
 // same price (#566).
-export { sitePrice, type PriceConfig } from '../../src/lib/site-price.ts';
+import { currencyOf } from '../../src/lib/place-currency.ts';
+import {
+  type PriceConfig,
+  sitePrice,
+  sitePriceFrom,
+} from '../../src/lib/site-price.ts';
+
+export { sitePrice, type PriceConfig };
+
+/**
+ * The page's price in the currency of the country Cloudflare says the
+ * visitor is in, or in dollars (place-currency.ts).
+ */
+export const sitePriceHere = (
+  env: PriceConfig,
+  request: Request,
+  fetcher: typeof fetch = fetch
+) =>
+  sitePrice(
+    env,
+    fetcher,
+    sitePriceFrom,
+    currencyOf((request as { cf?: { country?: unknown } }).cf?.country)
+  );
 
 /**
  * The intro's "Pay once." line: the price when it's known, else none

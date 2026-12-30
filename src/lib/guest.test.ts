@@ -79,6 +79,7 @@ test('a guest gives an email before anything that spends, reaches people or goes
     'buy',
     'cancelPurchase',
     'changeRole',
+    'connectEmailTools',
     'connectPayouts',
     'invite',
     'manageAudience',

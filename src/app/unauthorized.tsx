@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { AccountTermsNote } from '@/components/account-terms-note';
-import { CopySignIn } from '@/components/copy-sign-in';
+import { CopySignIn, GoToSite } from '@/components/copy-sign-in';
 import { PageShell } from '@/components/page-shell';
 import { SignInButton } from '@/components/sign-in';
 import { isAuthConfigured } from '@/lib/buildbase-config';
@@ -24,11 +24,12 @@ export const metadata: Metadata = { title: 'Sign in' };
  */
 export default async function Unauthorized() {
   const claiming = await pendingClaim();
+  const { host } = new URL(site.websiteUrl);
   const signIn = isAuthConfigured ? (
     <>
       <p className="text-lv-text-2 m-0" data-sign-in-how>
-        You sign in with a one-time code we send to your email, so there&apos;s
-        no password to remember.
+        You sign in with a one-time code or link we send to your email, so
+        there&apos;s no password to remember.
       </p>
       <SignInButton />
       <AccountTermsNote />
@@ -89,7 +90,9 @@ export default async function Unauthorized() {
             href={site.websiteUrl}
             className="text-lv-link font-semibold underline-offset-4 hover:underline"
           >
-            Go to {new URL(site.websiteUrl).host}
+            <Suspense fallback={`Go to ${host}`}>
+              <GoToSite host={host} />
+            </Suspense>
           </a>
         </p>
       </section>

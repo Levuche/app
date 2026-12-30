@@ -61,11 +61,16 @@ such as Mailchimp and Kit can read the file.
    **Import**. Choose the file.
 4. When it asks which column is which, match **Email** to the email address.
 
+To have new sign-ups go to your list by themselves from now on, connect
+[your email tool](email-tools.md).
+
 Import only people who signed up for your newsletter. Someone who used your
 contact form asked you a question, not for emails.
 
 To send each new answer on by itself instead, set a Form to send them to another app in
-[Editing your page](editing.md).
+[Editing your page](editing.md). To send new sign-ups to a spreadsheet or a
+newsletter tool as they come, see
+[Send events to other apps](other-apps.md).
 
 ## Delete answers
 

@@ -88,7 +88,13 @@ export const buySite: HeldAction = {
       workspaceId: site.workspaceId,
       args: { site_id: site.workspaceId },
       summary: `Buy ${address(site.handle)}${what} so it can go live${price ? `: ${price}` : ''}. You pay on the checkout page; nothing is charged until you do.`,
-      basis: { paid: false, price, handle: site.handle, feature },
+      basis: {
+        paid: false,
+        price,
+        currency: offer.price?.currency ?? null,
+        handle: site.handle,
+        feature,
+      },
     };
   },
   async run(actor, env, args) {

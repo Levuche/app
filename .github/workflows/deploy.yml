@@ -199,9 +199,6 @@ jobs:
       # AI agents (docs/AGENTS.md): always on for dev. Production follows the
       # PRODUCTION_AGENTS variable (below).
       NEXT_PUBLIC_AGENTS: 'on'
-      # The guides on notices and events to other apps (docs/DEPLOY.md,
-      # TEAM_NOTICES): always on for dev. Production follows PRODUCTION_NOTICES.
-      NEXT_PUBLIC_NOTICES: 'on'
       # New Relic Browser (docs/DEPLOY.md): public ids, repository
       # variables. Unset, the agent stays off. Production reads its own
       # PRODUCTION_* variables (below), so these never reach it.
@@ -410,9 +407,6 @@ jobs:
       # PRODUCTION_AGENTS is "on". Set it only after production's agent client
       # and both Worker secrets are in place, then re-run this deploy.
       NEXT_PUBLIC_AGENTS: ${{ vars.PRODUCTION_AGENTS }}
-      # The guides on notices and events to other apps: off until the repository
-      # variable PRODUCTION_NOTICES is "on" (docs/DEPLOY.md, TEAM_NOTICES).
-      NEXT_PUBLIC_NOTICES: ${{ vars.PRODUCTION_NOTICES }}
       # New Relic Browser and Crisp chat (docs/DEPLOY.md): the same public
       # ids as dev, from production's own variables, so a value set for dev
       # never turns a tool on here. Unset, nothing loads. The owner sets
@@ -583,7 +577,6 @@ jobs:
       BUILDBASE_API_TOKEN: ${{ secrets.BUILDBASE_API_TOKEN }}
       APP_URL: https://app-dev.levuche.com
       NEXT_PUBLIC_AGENTS: 'on'
-      NEXT_PUBLIC_NOTICES: 'on'
       SYNC_MODE: ${{ vars.HELP_DOCS_SYNC == 'write' && 'write' || 'dry-run' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -619,7 +612,6 @@ jobs:
       BUILDBASE_API_TOKEN: ${{ secrets.BUILDBASE_API_TOKEN }}
       APP_URL: https://app.levuche.com
       NEXT_PUBLIC_AGENTS: ${{ vars.PRODUCTION_AGENTS }}
-      NEXT_PUBLIC_NOTICES: ${{ vars.PRODUCTION_NOTICES }}
       SYNC_MODE: ${{ vars.PRODUCTION_HELP_DOCS_SYNC == 'write' && 'write' || 'dry-run' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

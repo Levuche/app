@@ -22,6 +22,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useAppLanguage, useSay } from '@/components/app-words';
 import { CreatorPage } from '@/components/creator-page';
 import { pageBlocks } from '@/components/page-blocks';
 import {
@@ -171,6 +172,16 @@ export const EditorPreview = memo(function EditorPreview({
   zoom?: number;
   actions: RefObject<PreviewActions | null>;
 }) {
+  const say = useSay();
+  const language = useAppLanguage();
+  const spoken = language !== null && language !== 'en';
+  const frameLabels = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(FRAME_LABELS).map(([key, label]) => [key, say(label)])
+      ) as typeof FRAME_LABELS,
+    [say]
+  );
   const later = useDeferredValue(blocks);
   const theme = useDeferredValue(themeNow);
   const shown = blocksToDraw(blocks, later, atOnce);
@@ -230,14 +241,16 @@ export const EditorPreview = memo(function EditorPreview({
               className="border-site-border text-site-text-2 rounded-tile w-full cursor-pointer border-2 border-dashed bg-transparent p-4 text-start font-[inherit]"
             >
               <span className="text-site-text block font-semibold">
-                {blockPanel(block?.type ?? '')?.label}
+                {say(blockPanel(block?.type ?? '')?.label ?? '')}
               </span>
-              Add {missingInWords(missing)} to show this section.
+              {spoken
+                ? say('Fill this section in to show it.')
+                : `Add ${missingInWords(missing)} to show this section.`}
             </button>
           );
         }
       ),
-    [shown, stylePreviews, productsPicked, items, actions]
+    [shown, stylePreviews, productsPicked, items, actions, say, spoken]
   );
 
   // Each block in the frame that gives it its buttons on the page. The
@@ -287,7 +300,7 @@ export const EditorPreview = memo(function EditorPreview({
       const block = shown[i];
       if (!block || !showsInView(block.props, viewing)) return [];
       const { id } = block;
-      const name = blockPanel(block.type)?.label ?? block.type;
+      const name = say(blockPanel(block.type)?.label ?? block.type);
       const limits = limitsFor(section.kind, gridScreen, section.size, rows);
       const here = placesNow.find((place) => place.i === id);
       const arrange =
@@ -295,7 +308,7 @@ export const EditorPreview = memo(function EditorPreview({
           ? {
               sizes: tileSizes(gridScreen, limits).map((one) => ({
                 id: one.size,
-                label: SIZE_NAMES[one.size],
+                label: say(SIZE_NAMES[one.size]),
                 pressed: here.w === one.w && here.h === one.h,
               })),
               onSize: (size: string) => {
@@ -358,7 +371,7 @@ export const EditorPreview = memo(function EditorPreview({
               last={i === shown.length - 1}
               className={AS_ON_THE_PAGE}
               onSelect={(at) => actions.current?.select(at)}
-              labels={FRAME_LABELS}
+              labels={frameLabels}
               {...(readOnly
                 ? {}
                 : {
@@ -389,6 +402,8 @@ export const EditorPreview = memo(function EditorPreview({
     selected,
     readOnly,
     actions,
+    say,
+    frameLabels,
   ]);
   const layoutsNow = useMemo(
     () => (dragging ? { ...layouts, [gridScreen]: dragging } : layouts),

@@ -324,6 +324,11 @@ npx wrangler secret put BUILDBASE_API_TOKEN --env dev
 npx wrangler secret put BUILDBASE_API_TOKEN
 ```
 
+Keep the two Workers of one environment on the same key. The keys creators
+paste for their email tools are sealed with it ([SITES.md](SITES.md#email-tools)),
+so a new Buildbase key asks every one of them to connect again, and emails them
+so. A database copied to the other environment can't open them.
+
 The key's API role needs everything below; an `admin` role covers it all.
 API roles are per environment, so give the dev key's role the same.
 
@@ -604,12 +609,7 @@ Custom, with these exact names: `page_published`, `page_version_live`,
 `page_deleted`, `page_restored`. Then set it to `on`, dev first. Off unless
 set; then nobody is told, as before. The log line `Team notice` says what
 came of each one; `NOTIFICATION_EVENT_NOT_SET_UP` there means the console
-lacks that name. Once this and `TEAM_SUMMARIES` are on in production, set the
-repository variable `PRODUCTION_NOTICES` to `on` and deploy: it shows the help
-guides `notifications` and `other-apps`, in the app and on levuche.com
-(`noticesOn` in `src/lib/buildbase-config.ts`). Until then the first would
-promise what nobody gets. Events to other apps need no switch; their guide
-waits for the same variable. The dev app always shows both.
+lacks that name. Events to other apps need no switch.
 
 `TEAM_SUMMARIES` (a plain variable) sends a page's team a daily email of what
 teammates changed and a weekly and monthly one of its visits
@@ -770,6 +770,29 @@ goes, while news still does.
 The dev app is behind Cloudflare Access, so a stop or confirm link from a dev
 email opens only for the team: on dev, email only the team's own addresses. In
 production `/stop-emails/*` and `/confirm-news/*` must stay open to everyone.
+
+## Prices in another currency
+
+Levuche's own prices show in the visitor's currency, by the country
+Cloudflare names (`src/lib/place-currency.ts` holds the countries;
+levuche.com keeps the same table). A currency is used only when **every**
+add-on has a price in it. Until then, and in every other country, people see
+and pay US dollars. A page keeps the currency of its first payment.
+
+To add one, on development first and then on production:
+
+1. Have the code that names a currency live there. Buildbase answers a call
+   that names none in the org's first currency by letter, so older code would
+   ask everyone for rupees once they are on sale.
+2. In Buildbase, Settings > General > Billing currencies, tick it. **It can't
+   be unticked.** From then on an add-on on sale can't be edited until it has
+   a price in it.
+3. Give every add-on on sale a price in it, keeping its dollar price.
+4. A country that isn't in the table needs a line in both repos. A currency
+   Buildbase doesn't offer yet (dirhams) has to be added there first.
+
+On the test site, the cookie `lv-test-country` stands in for the country
+(`IN`). Production never reads it.
 
 ## Several pages on one site
 

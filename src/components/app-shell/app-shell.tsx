@@ -20,6 +20,7 @@ import { database } from '@/lib/sites';
 import { isGuest, shownEmail, shownName } from '@/lib/guest';
 import { guestSaveHref } from '@/lib/guest-save-href';
 import { isStaff } from '@/lib/staff';
+import { sayHere } from '@/lib/app-words/here';
 import { MENU_COOKIE } from './menu-cookie';
 import { type ShellItem, ShellFrame } from './shell-frame';
 import { shellSite } from './shell-site';
@@ -66,10 +67,11 @@ export async function AppShell({
             : {}),
         }));
 
+  const say = await sayHere();
   const app: ShellItem[] = [
     {
       key: 'pages',
-      label: 'Your pages',
+      label: say('Your pages'),
       href: '/',
       exact: true,
       icon: <PagesIcon />,
@@ -78,7 +80,7 @@ export async function AppShell({
       ? [
           {
             key: 'agents',
-            label: 'AI assistants',
+            label: say('AI assistants'),
             href: '/agents',
             icon: <BotIcon />,
           },
@@ -90,13 +92,13 @@ export async function AppShell({
       ? [
           {
             key: 'affiliates',
-            label: 'Affiliate program',
+            label: say('Affiliate program'),
             href: '/affiliates',
             icon: <GiftIcon />,
           },
         ]
       : []),
-    { key: 'help', label: 'Help', href: '/help', icon: <HelpIcon /> },
+    { key: 'help', label: say('Help'), href: '/help', icon: <HelpIcon /> },
   ];
 
   // Folded on this device (#904): a cookie, so the first paint is right.

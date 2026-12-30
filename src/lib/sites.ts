@@ -17,6 +17,7 @@ import { agentRequests } from '@/lib/agent/requests';
 import { addOnOffer, hasPages, isPaid } from '@/lib/billing';
 import { bb, bbWrites, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
+import { addOnsHere } from '@/lib/currency-here';
 import { emailFirst, isGuest } from '@/lib/guest';
 import { type Site, sitesByWorkspace, siteStore } from '@/lib/db';
 import type { SellingEnv } from '@/lib/selling/db';
@@ -341,12 +342,13 @@ export const sitePolicies = cache(async (workspaceId: string, siteId: string) =>
 
 /**
  * The add-ons Buildbase offers the workspace now (#19), such as the page,
- * priced in the workspace's currency. Null when
+ * priced for the place the person is in, or in the currency the page already
+ * paid in (place-currency.ts). Null when
  * Buildbase couldn't say, so nothing is shown for sale.
  */
 export async function listAddOns(workspaceId: string) {
   try {
-    return (await bb.addOns.list(workspaceId)).offers ?? [];
+    return (await addOnsHere.list(workspaceId)).offers ?? [];
   } catch (error) {
     console.error('Buildbase did not list the add-ons', error);
     return null;

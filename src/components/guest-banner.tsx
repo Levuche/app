@@ -1,5 +1,9 @@
+'use client';
+
 import Link from 'next/link';
+import { useSay } from '@/components/app-words';
 import { Banner } from '@/components/app-ui/banner';
+import { LanguageSwitch } from '@/components/language-switch';
 import { buttonClasses } from '@/lib/button';
 import { GUEST_WORDS } from '@/lib/guest';
 
@@ -13,25 +17,29 @@ import { GUEST_WORDS } from '@/lib/guest';
  * to make one and has no button.
  */
 export function GuestBanner({ saveHref }: { saveHref: string | null }) {
+  const say = useSay();
   return (
     <Banner
       tone="info"
-      title={GUEST_WORDS.banner.title}
+      title={say(GUEST_WORDS.banner.title)}
       className="m-4 mb-0 md:mx-6"
       action={
-        saveHref ? (
-          <Link
-            href={saveHref}
-            data-guest-save
-            className={buttonClasses('secondary', undefined, 'sm')}
-          >
-            {GUEST_WORDS.save}
-          </Link>
-        ) : null
+        <>
+          <LanguageSwitch />
+          {saveHref ? (
+            <Link
+              href={saveHref}
+              data-guest-save
+              className={buttonClasses('secondary', undefined, 'sm')}
+            >
+              {say(GUEST_WORDS.save)}
+            </Link>
+          ) : null}
+        </>
       }
     >
       <span data-guest-banner>
-        {saveHref ? GUEST_WORDS.banner.body : GUEST_WORDS.noPage}
+        {say(saveHref ? GUEST_WORDS.banner.body : GUEST_WORDS.noPage)}
       </span>
     </Banner>
   );

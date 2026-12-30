@@ -11,6 +11,10 @@ import { TrackOutcome } from '@/components/track-outcome';
 import { AffiliateLine } from '@/components/affiliate-line';
 import { CopyAddress } from '@/components/copy-address';
 import { GuideLink } from '@/components/guide-link';
+import { Sentence } from '@/components/app-words';
+import { sayHere } from '@/lib/app-words/here';
+import { sayProblem } from '@/lib/app-words/problems';
+import { sayPrice } from '@/lib/app-words/say';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { StatusChip } from '@/components/app-ui/status';
 import { PressOnce } from '@/components/press-once';
@@ -29,7 +33,6 @@ import {
   formatPrice,
   mustBuyFor,
   PAGES_FEATURE,
-  priceValue,
   priceWords,
   whyNotForSale,
 } from '@/lib/billing';
@@ -274,12 +277,13 @@ export default async function PublishPage({ params, searchParams }: Props) {
   const held = sellingBlocks(check);
   const hidden = <input type="hidden" name="workspaceId" value={workspaceId} />;
   const address = siteAddress(site.handle);
+  const say = await sayHere();
   const fixList = fixes.map((fix) => (
     <li key={fix.blockId ?? fix.page?.id ?? fix.label} data-needs-fix>
-      <StatusChip tone="fix">Needs a fix</StatusChip>
+      <StatusChip tone="fix">{say('Needs a fix')}</StatusChip>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium">
-          {fix.label}
+          {say(fix.label)}
           {fix.page && fix.blockId ? (
             <span className="text-lv-text-2 font-normal">
               {' '}
@@ -288,17 +292,16 @@ export default async function PublishPage({ params, searchParams }: Props) {
           ) : null}
         </span>
         <span className="text-lv-text-2 text-app-small">
-          {fix.problems.join(' ')}
+          {fix.problems.map((one) => sayProblem(one, say)).join(' ')}
         </span>
       </span>
       <Link
         className={buttonClasses('outline', 'h-8 px-3')}
         href={`/sites/${workspaceId}/edit${fix.blockId ? `?block=${fix.blockId}` : fix.page ? `?page=${fix.page.id}` : fix.label === DESIGN_FIX ? '?tab=design' : ''}`}
       >
-        Fix{' '}
         {fix.blockId || fix.label === DESIGN_FIX
-          ? fix.label.toLowerCase()
-          : 'it'}
+          ? say('Fix {name}', { name: say(fix.label).toLowerCase() })
+          : say('Fix it')}
       </Link>
     </li>
   ));
@@ -309,22 +312,31 @@ export default async function PublishPage({ params, searchParams }: Props) {
       className="border-lv-line rounded-app-lg p-card flex flex-col gap-3 border"
     >
       <h3 className="text-app-heading m-0 font-semibold">
-        {step === 'confirming'
-          ? 'Your payment is being confirmed'
-          : several
-            ? 'Buy your pages to publish them'
-            : 'Buy your page to publish it'}
+        {say(
+          step === 'confirming'
+            ? 'Your payment is being confirmed'
+            : several
+              ? 'Buy your pages to publish them'
+              : 'Buy your page to publish it'
+        )}
       </h3>
       {step === 'confirming' ? (
         <p className="m-0">
-          There’s nothing more to pay.{' '}
-          <Link
-            href={`/sites/${workspaceId}/publish?done=paid`}
-            className={link}
-          >
-            Reload
-          </Link>{' '}
-          in a moment, then publish.
+          <Sentence
+            text={say(
+              'There’s nothing more to pay. {reload} in a moment, then publish.'
+            )}
+            slots={{
+              reload: (
+                <Link
+                  href={`/sites/${workspaceId}/publish?done=paid`}
+                  className={link}
+                >
+                  {say('Reload')}
+                </Link>
+              ),
+            }}
+          />
         </p>
       ) : several ? (
         <p className="m-0">
@@ -336,9 +348,18 @@ export default async function PublishPage({ params, searchParams }: Props) {
         </p>
       ) : (
         <p className="m-0">
-          Building and the preview link are free. Putting your page at{' '}
-          {siteAddress(site.handle)} for everyone to see takes buying it
-          {price ? `: ${price}` : ''}.
+          {price
+            ? say(
+                'Building and the preview link are free. Putting your page at {address} for everyone to see takes buying it: {price}.',
+                {
+                  address: siteAddress(site.handle),
+                  price: sayPrice(price, say),
+                }
+              )
+            : say(
+                'Building and the preview link are free. Putting your page at {address} for everyone to see takes buying it.',
+                { address: siteAddress(site.handle) }
+              )}
         </p>
       )}
       {/* The free preview, one press away before anything is paid. */}
@@ -368,14 +389,14 @@ export default async function PublishPage({ params, searchParams }: Props) {
           {hidden}
           <BuyButton
             className={buttonClasses('primary', 'self-start')}
-            value={priceValue(offer.price)}
-            currency={offer.price.currency}
+            price={offer.price}
           >
-            Buy for {cost}
+            {say('Buy for {price}', { price: cost })}
           </BuyButton>
           <p className="text-lv-text-2 text-app-small m-0">
-            You pay on a secure checkout page, then come back here to publish.
-            Your receipt is kept in Settings, under Payment.
+            {say(
+              'You pay on a secure checkout page, then come back here to publish. Your receipt is kept in Settings, under Payment.'
+            )}
           </p>
           <CancelLine />
         </BuyForm>
@@ -424,7 +445,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
         )}
       >
         <ScreenHeader
-          title="Publish"
+          title={say('Publish')}
           actions={<GuideLink guide="publishing" />}
         />
 
@@ -436,7 +457,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
         >
           <div className="flex min-w-0 flex-col gap-4">
             <p role="status" className="m-0 font-semibold empty:hidden">
-              {said}
+              {said ? say(said) : null}
             </p>
             {leftOut.length ? (
               <section
@@ -474,7 +495,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   id="live-link"
                   className="text-app-heading m-0 font-semibold"
                 >
-                  Your page is live
+                  {say('Your page is live')}
                 </h2>
                 <p className="text-app-heading m-0 font-semibold break-all">
                   <a
@@ -553,7 +574,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                 id="publish-now"
                 className="text-app-heading m-0 font-semibold"
               >
-                {fixes.length || held ? 'Needs a fix' : 'Your draft'}
+                {say(fixes.length || held ? 'Needs a fix' : 'Your draft')}
               </h2>
               {editable && canPublish ? (
                 <>
@@ -585,8 +606,9 @@ export default async function PublishPage({ params, searchParams }: Props) {
               ) : fixes.length || held ? (
                 <>
                   <p className="m-0">
-                    Fix these, then come back to publish. Nothing changes for
-                    visitors until you do.
+                    {say(
+                      'Fix these, then come back to publish. Nothing changes for visitors until you do.'
+                    )}
                   </p>
                   <ul className="[&>li+li]:border-lv-line m-0 flex list-none flex-col p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2 [&>li]:py-3 [&>li+li]:border-t">
                     {fixList}
@@ -611,12 +633,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
                         id="broken-page-links"
                         className="text-app-body m-0 font-semibold"
                       >
-                        Links to a page that isn’t there
+                        {say('Links to a page that isn’t there')}
                       </h3>
                       <p className="m-0">
-                        Someone who presses one of these gets “page not found”.
-                        You can publish anyway, but change the link or add the
-                        page first if you can.
+                        {say(
+                          'Someone who presses one of these gets “page not found”. You can publish anyway, but change the link or add the page first if you can.'
+                        )}
                       </p>
                       <SectionRows
                         rows={broken}
@@ -637,12 +659,12 @@ export default async function PublishPage({ params, searchParams }: Props) {
                         id="example-leftovers"
                         className="text-app-body m-0 font-semibold"
                       >
-                        Still from an example
+                        {say('Still from an example')}
                       </h3>
                       <p className="m-0">
-                        These sections still hold an example&apos;s made-up
-                        links or sample pictures. You can publish anyway, but
-                        visitors will see them.
+                        {say(
+                          "These sections still hold an example's made-up links or sample pictures. You can publish anyway, but visitors will see them."
+                        )}
                       </p>
                       <SectionRows
                         rows={leftovers}
@@ -655,10 +677,15 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   ) : null}
                   <p className="m-0">
                     {site.liveVersion === null
-                      ? 'Your page isn’t live yet. Publishing puts it at your link for anyone to see.'
-                      : changed
-                        ? `Your draft has changes that visitors don’t see yet. Version ${site.liveVersion} is live.`
-                        : `Nothing has changed since version ${site.liveVersion}.`}
+                      ? say(
+                          'Your page isn’t live yet. Publishing puts it at your link for anyone to see.'
+                        )
+                      : say(
+                          changed
+                            ? 'Your draft has changes that visitors don’t see yet. Version {version} is live.'
+                            : 'Nothing has changed since version {version}.',
+                          { version: site.liveVersion }
+                        )}
                   </p>
                   {mustBuy ? (
                     buyBox
@@ -695,7 +722,7 @@ export default async function PublishPage({ params, searchParams }: Props) {
                       />
                       <div className="flex flex-col gap-1.5">
                         <label htmlFor="publish-note" className="font-semibold">
-                          Note (optional)
+                          {say('Note (optional)')}
                         </label>
                         <input
                           id="publish-note"
@@ -708,14 +735,14 @@ export default async function PublishPage({ params, searchParams }: Props) {
                           id="publish-note-help"
                           className="text-lv-text-2 text-app-small m-0"
                         >
-                          What changed, for your version history.
+                          {say('What changed, for your version history.')}
                         </p>
                       </div>
                       <PressOnce
                         className={buttonClasses('primary', 'self-start')}
-                        busy="Publishing…"
+                        busy={say('Publishing…')}
                       >
-                        {publishLabel(check, 'Publish')}
+                        {say(publishLabel(check, 'Publish'))}
                       </PressOnce>
                     </form>
                   ) : null}
@@ -804,19 +831,23 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   id="before-after"
                   className="text-app-heading text-lv-text m-0"
                 >
-                  {site.liveVersion === null ? 'Your page' : 'Before and after'}
+                  {say(
+                    site.liveVersion === null ? 'Your page' : 'Before and after'
+                  )}
                 </h2>
                 <a
                   href={viewPath(workspaceId)}
                   data-publish-view
                   className="text-lv-link text-app-small font-semibold underline-offset-4 hover:underline"
                 >
-                  Earlier versions
+                  {say('Earlier versions')}
                 </a>
               </div>
               <p className="text-lv-text-2 text-app-small m-0">
                 {site.liveVersion === null ? (
-                  'Nothing is live yet, so there’s no before: this is your page once you publish.'
+                  say(
+                    'Nothing is live yet, so there’s no before: this is your page once you publish.'
+                  )
                 ) : changed ? (
                   // Side by side from sm; below it, one at a time with
                   // the Before / After switch (before-after.tsx).

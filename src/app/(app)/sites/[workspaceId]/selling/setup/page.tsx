@@ -8,7 +8,7 @@ import { CancelLine } from '@/components/cancel-line';
 import { CheckIcon } from '@/components/app-icons';
 import { GuideLink } from '@/components/guide-link';
 import { emailFirst, savePageHref } from '@/lib/guest';
-import { formatPrice, priceValue, SITE_FEATURE } from '@/lib/billing';
+import { formatPrice, SITE_FEATURE } from '@/lib/billing';
 import { buttonClasses } from '@/lib/button';
 import { CREATOR_AGREEMENTS } from '@/lib/selling/decisions';
 import { exampleSaleFor, feeExample } from '@/lib/selling/fee-example';
@@ -267,8 +267,7 @@ export default async function StartSellingPage({
             <input type="hidden" name="workspaceId" value={workspaceId} />
             <BuyButton
               className={buttonClasses('primary', 'self-start')}
-              value={priceValue(offer.price)}
-              currency={offer.price.currency}
+              price={offer.price}
             >
               {STEP.buyPage.button(formatPrice(offer.price))}
             </BuyButton>

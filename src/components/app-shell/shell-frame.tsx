@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useSay } from '@/components/app-words';
 import { AccountMenu } from '@/components/account-menu';
 import { OfflineBanner } from '@/components/app-ui/offline';
 import { GuestBanner } from '@/components/guest-banner';
@@ -130,14 +131,15 @@ export function ShellFrame({
   children,
 }: Props) {
   const pathname = usePathname();
+  const say = useSay();
   const places = page
     ? [...page.places, ...(page.salesPlace ? [page.salesPlace] : [])]
     : [];
   const title = page
     ? isHere(pathname, { href: `/sites/${page.workspaceId}/publish` })
-      ? 'Publish'
+      ? say('Publish')
       : (places.find((one) => isHere(pathname, one))?.label ?? '')
-    : screenTitle(pathname);
+    : say(screenTitle(pathname));
   // The editor and the publish screen have their own Publish until the
   // editor moves into the shell (app#845).
   const inEditor =
@@ -228,9 +230,9 @@ export function ShellFrame({
               ) : (
                 <PublishIcon size={16} />
               )}
-              Publish
+              {say('Publish')}
               {publish.changes ? (
-                <span className="sr-only">, changes not live yet</span>
+                <span className="sr-only">, {say('changes not live yet')}</span>
               ) : null}
               <LinkPending />
             </Link>
@@ -282,6 +284,7 @@ function SideMenu({
   account,
   pathname,
 }: MenuProps & { folded: boolean }) {
+  const say = useSay();
   const [open, setOpen] = useState(false);
   const [folded, setFolded] = useState(foldedAtFirst);
   const fold = () => saveFold(!folded, setFolded);
@@ -357,7 +360,7 @@ function SideMenu({
           )}
         >
           <div className="rail:flex-col rail:gap-1 rail:px-0 rail:pb-2 rail:mb-2 rail:border-b rail:border-lv-line flex items-center gap-1 px-1 pb-2.5">
-            <Tip label="Home" side="right" whenWordsHidden>
+            <Tip label={say('Home')} side="right" whenWordsHidden>
               <Link
                 href="/"
                 className={cn(
@@ -377,7 +380,7 @@ function SideMenu({
                 ref={toggle}
                 type="button"
                 aria-expanded={open}
-                aria-label={open ? 'Close menu' : 'Open menu'}
+                aria-label={say(open ? 'Close menu' : 'Open menu')}
                 onClick={() => {
                   setOpenedOn(pathname);
                   setOpen((now) => !now);
@@ -392,14 +395,14 @@ function SideMenu({
               </button>
             </Tip>
             <Tip
-              label={folded ? 'Unfold menu' : 'Fold menu'}
+              label={say(folded ? 'Unfold menu' : 'Fold menu')}
               side="right"
               keys="["
             >
               <button
                 type="button"
                 data-fold-menu
-                aria-label={folded ? 'Unfold menu' : 'Fold menu'}
+                aria-label={say(folded ? 'Unfold menu' : 'Fold menu')}
                 aria-keyshortcuts="["
                 onClick={fold}
                 className={cn(
@@ -414,7 +417,11 @@ function SideMenu({
           </div>
           <SiteSwitcher page={page} variant="side" />
           {page ? (
-            <nav aria-label="Your page" data-site-places className={railGroup}>
+            <nav
+              aria-label={say('Your page')}
+              data-site-places
+              className={railGroup}
+            >
               <PlaceList items={sitePlaces} pathname={pathname} look="side" />
             </nav>
           ) : null}
@@ -452,6 +459,7 @@ function SideMenu({
  */
 function TabBar({ page, sitePlaces, team, app, account, pathname }: MenuProps) {
   const more = useId();
+  const say = useSay();
   const tabs = page
     ? sitePlaces.filter((one) => PHONE_TABS.includes(one.key))
     : app.filter((one) => PHONE_APP_TABS.includes(one.key));
@@ -472,7 +480,7 @@ function TabBar({ page, sitePlaces, team, app, account, pathname }: MenuProps) {
 
   return (
     <nav
-      aria-label={page ? 'Your page' : 'Levuche'}
+      aria-label={page ? say('Your page') : 'Levuche'}
       data-tab-bar
       className="font-app bg-lv-surface border-lv-line fixed inset-x-0 bottom-0 z-[var(--lv-z-sheet)] border-t px-1 pt-1.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:hidden"
     >
@@ -492,7 +500,7 @@ function TabBar({ page, sitePlaces, team, app, account, pathname }: MenuProps) {
             )}
           >
             <DotsIcon size={20} />
-            More
+            {say('More')}
           </button>
         </li>
       </ul>
@@ -516,7 +524,7 @@ function TabBar({ page, sitePlaces, team, app, account, pathname }: MenuProps) {
           </nav>
         ) : null}
         <nav
-          aria-label={page ? 'Levuche' : 'More'}
+          aria-label={page ? 'Levuche' : say('More')}
           data-app-places
           className="border-lv-line mt-1 border-t pt-1"
         >

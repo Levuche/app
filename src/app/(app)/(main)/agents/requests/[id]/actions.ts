@@ -13,6 +13,7 @@ import { mayDecline } from '@/lib/agent/routing';
 import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { closedHere } from '@/lib/closed-here';
+import { addOnsHere } from '@/lib/currency-here';
 import { isGuest, savePageHref } from '@/lib/guest';
 import { agentRequestNeedsEmail } from '@/lib/guest-upgrade';
 import { database, fileBucket } from '@/lib/sites';
@@ -59,7 +60,7 @@ export async function confirmAgentRequest(form: FormData) {
       users: bb.users,
       invitations: bb.invitations,
     },
-    bb.addOns,
+    addOnsHere,
     async (workspaceId) =>
       askStopUnsold(workspaceId, {
         serverUrl: buildbase.serverUrl,

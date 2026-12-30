@@ -6,6 +6,7 @@ import { cn } from '@levuche/kit';
 import { fieldBox } from '@/components/app-ui/field';
 import { HelpIcon } from '@/components/app-icons';
 import { countWords, showsCount } from '@/lib/field-limits';
+import { useSay } from '@/components/app-words';
 import { Tip } from '@/components/app-ui/tooltip';
 
 /*
@@ -66,8 +67,9 @@ export const partIds = (id: string) => ({
 
 /** "(needed)" after the label of a field the section can't show without. */
 function Needed({ field }: { field: SettingField }) {
+  const say = useSay();
   return field.required ? (
-    <span className="text-lv-text-2 font-normal"> (needed)</span>
+    <span className="text-lv-text-2 font-normal"> {say('(needed)')}</span>
   ) : null;
 }
 
@@ -99,6 +101,7 @@ export function FieldRow({
   after?: ReactNode;
 }) {
   const ids = partIds(id);
+  const say = useSay();
   const [open, setOpen] = useState(false);
   const shown = Boolean(field.help) && (open || Boolean(field.required));
   const label = labelFor ? (
@@ -126,7 +129,7 @@ export function FieldRow({
       <div className="flex min-w-0 items-center gap-1">
         {label}
         {field.help && !field.required ? (
-          <Tip label={`About ${field.label.toLowerCase()}`}>
+          <Tip label={say('About {name}', { name: field.label.toLowerCase() })}>
             <button
               type="button"
               data-help
@@ -136,7 +139,7 @@ export function FieldRow({
               aria-controls={ids.help}
               // Named "Help", not "About …", so the field's label names only
               // the field (getByLabel and voice control find the box).
-              aria-label="Help"
+              aria-label={say('Help')}
               className="text-lv-text-2 hover:text-lv-link grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-transparent transition-colors motion-reduce:transition-none"
               onClick={() => setOpen((was) => !was)}
             >
@@ -188,9 +191,13 @@ export function LengthCount({
   /** Show it from the first letter, as custom style does (#728). */
   always?: boolean;
 }) {
+  const say = useSay();
   return always || showsCount(length, limit) ? (
     <p id={partIds(id).count} className="text-lv-text-2 text-app-small m-0">
-      {countWords(length)} of {countWords(limit)} characters
+      {say('{count} of {limit} characters', {
+        count: countWords(length),
+        limit: countWords(limit),
+      })}
     </p>
   ) : null;
 }

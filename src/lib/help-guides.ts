@@ -10,6 +10,7 @@
 import aiAgents from '../../docs/help/ai-agents.md';
 import answers from '../../docs/help/answers.md';
 import brand from '../../docs/help/brand.md';
+import emailTools from '../../docs/help/email-tools.md';
 import editing from '../../docs/help/editing.md';
 import freeDownloads from '../../docs/help/free-downloads.md';
 import gettingStarted from '../../docs/help/getting-started.md';
@@ -33,7 +34,7 @@ import sites from '../../docs/help/sites.md';
 import stats from '../../docs/help/stats.md';
 import team from '../../docs/help/team.md';
 import versions from '../../docs/help/versions.md';
-import { agentsOn, noticesOn } from './buildbase-config';
+import { agentsOn } from './buildbase-config';
 import { guideShown } from './help-docs';
 import {
   readGuide,
@@ -50,7 +51,6 @@ const SOURCES = {
   sites,
   'more-pages': morePages,
   team,
-  // This one and other-apps only where a page's team hears (noticesOn).
   notifications,
   editing,
   brand,
@@ -66,6 +66,7 @@ const SOURCES = {
   stats,
   answers,
   'page-tools': pageTools,
+  'email-tools': emailTools,
   'other-apps': otherApps,
   'preview-link': previewLink,
   versions,
@@ -76,7 +77,7 @@ const SOURCES = {
 export type GuideSlug = keyof typeof SOURCES;
 
 export const GUIDES: readonly Guide[] = Object.entries(SOURCES)
-  .filter(([slug]) => guideShown(slug, { agentsOn, noticesOn }))
+  .filter(([slug]) => guideShown(slug, { agentsOn }))
   .map(([slug, source]) => readGuide(slug, source));
 
 /**

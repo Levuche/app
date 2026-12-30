@@ -207,8 +207,10 @@ size, run `npm run e2e:build` and add up its `entryJSFiles` in
   answer is "no session"; it is off and reads "Signing in…" only once
   signing in has started or a press is kept. Both words sit in one grid
   cell (the longer one invisible), so the button keeps one width. The
-  screen says how sign-in works (`[data-sign-in-how]`: a one-time code by
-  email, no password, as levuche.com/security says), and its logo is a
+  screen says how sign-in works (`[data-sign-in-how]`: a one-time code or
+  link by email, no password; which of the two Buildbase sends is the email
+  method's setting in its console, "Either" on dev and live since 30 Dec
+  2026), and its logo is a
   link to levuche.com (`PageShell logoHref`, `LevucheLogoLink`, #693); the
   other simple pages keep the logo with no link. Anything that waits on sign-in or loaded
   data holds its final size meanwhile (`levuche-design-system`, Components).
@@ -267,6 +269,33 @@ size, run `npm run e2e:build` and add up its `entryJSFiles` in
   `src/lib/policies.ts` names the headings, `savePolicy` saves and answers
   the body error "Still to write: …", and `publish_policy` refuses the
   agent too. Tests that publish a policy fill the text first.
+
+## The app in another language (`src/lib/app-words`)
+
+People who come from a home page in their own language (`&lang=hi` or
+`&lang=gu` on `/new?quick=1&made=1`) get the first steps in it: the start
+screen, the editor with the settings of a kept page's sections, the email
+step, and Publish with its Buy card. Everyone else sees English as before, and
+no switch. Other screens, help, emails and Buildbase's payment page are still
+in English.
+
+- The English words are the key: `say('Saved')`, with `{name}` for a part.
+  In a client component take `say` from `useSay()`, on the server from
+  `sayHere()`. A word with no translation shows in English, never blank.
+- Say a whole sentence, with a `Sentence` slot for a link inside it, never
+  pieces joined in code: the order of words differs.
+- A setting's name and choices come from its field as data (`sayFields`).
+  Only what people read changes, never the value that is saved.
+- `app-words.test.ts` reads the code and fails when a language lacks a word
+  that these screens show, so new words here need every language in the same
+  pull request. `LIST_WORDS=1` prints them all.
+- **To add a language:** a row in `APP_LANGUAGES`, its start words in
+  `start.ts`, a pack beside `hi.ts` and a row in `here.ts`, then a row in the
+  test in `e2e/showcase.spec.ts`. Someone who speaks it reads the words before
+  ads lead there.
+- The choice is kept in the cookie `lv-app-language`, on that device only.
+  The switch (`language-switch.tsx`) is in the guest banner and the account
+  menu.
 
 ## Layout rules
 
@@ -3236,9 +3265,7 @@ or page address.
   missing there, a guide has no `#` title, first paragraph or "If something
   goes wrong" section, or a link to another guide or heading is broken.
 - **Some guides show only where what they're about is on** (`guideShown` in
-  `src/lib/help-docs.ts`): `ai-agents` with `agentsOn`, `notifications` and
-  `other-apps` with `noticesOn` (`NEXT_PUBLIC_NOTICES`, the repository
-  variable `PRODUCTION_NOTICES` in production, docs/DEPLOY.md). The app's Help
+  `src/lib/help-docs.ts`): `ai-agents` with `agentsOn`. The app's Help
   and the copy on levuche.com both go by it. Use it for a guide on anything
   that waits behind a switch: a guide merged into dev is on the live site with
   the next release. Never link to one from a guide that always shows.

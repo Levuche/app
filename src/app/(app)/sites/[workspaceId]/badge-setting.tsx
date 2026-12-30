@@ -120,6 +120,7 @@ export function BadgeSetting({
           className="flex flex-col gap-2"
         >
           <input type="hidden" name="workspaceId" value={workspaceId} />
+          <input type="hidden" name="shown" value={shown.asked ?? ''} />
           <PressOnce
             busy="Opening checkout…"
             data-badge-renew=""
@@ -147,6 +148,7 @@ export function BadgeSetting({
             className="flex flex-col gap-2"
           >
             <input type="hidden" name="workspaceId" value={workspaceId} />
+            <input type="hidden" name="shown" value={shown.asked ?? ''} />
             <PressOnce
               busy="Opening checkout…"
               data-badge-buy=""

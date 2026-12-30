@@ -266,7 +266,9 @@ export function shownGroups(options: MenuOptions = {}) {
 export function findSections(
   query: string,
   group?: BlockGroup,
-  options: MenuOptions = {}
+  options: MenuOptions = {},
+  /** The names as they're shown (app-words), so those are found. */
+  say: (text: string) => string = (text) => text
 ): SectionChoice[] {
   const inGroup = sectionChoices(options).filter(
     (choice) => !group || choice.group === group
@@ -276,9 +278,15 @@ export function findSections(
   const join = (text: string) => ` ${searchWords(text).join(' ')} `;
   return inGroup
     .map((choice, order) => {
-      const name = join(choice.label);
+      const name = join(say(choice.label));
       const all = join(
-        `${choice.label} ${choice.hint} ${SECTION_GROUPS.find((g) => g.id === choice.group)?.label}`
+        [
+          choice.label,
+          choice.hint,
+          SECTION_GROUPS.find((g) => g.id === choice.group)?.label ?? '',
+        ]
+          .flatMap((text) => [text, say(text)])
+          .join(' ')
       );
       let score = 0;
       for (const word of words) {

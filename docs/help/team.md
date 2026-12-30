@@ -28,6 +28,7 @@ under **Team**, and beside the page's tabs on a larger screen.
 | Add, connect or remove the own domain                         |  Yes  |  Yes  |   No   |   No   |
 | Put things on sale                                            |  Yes  |  Yes  |   No   |   No   |
 | See, send on, download or delete form answers                 |  Yes  |  Yes  |   No   |   No   |
+| Connect an email tool for newsletter sign-ups                 |  Yes  |  Yes  |   No   |   No   |
 | See teammates' emails and invitations waiting                 |  Yes  |  Yes  |   No   |   No   |
 | Invite, change a role, remove a teammate                      |  Yes  |  Yes  |   No   |   No   |
 | Accept the Seller terms and connect the account to pay        |  Yes  |  No   |   No   |   No   |
@@ -100,6 +101,10 @@ can't delete your Levuche account: delete the page or remove them first.
   cancelled.
 - **The owner** gets an email when someone leaves the page.
 - **Each person** gets their own invitation by email.
+- **Everyone else on the team** hears when a teammate publishes the page,
+  takes it offline or changes its address. You can also get short summary
+  emails. [Know what happens on your page](notifications.md) says what comes
+  and how to choose.
 
 ## AI assistants
 

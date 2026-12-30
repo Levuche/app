@@ -179,7 +179,10 @@ export function SaleCard({
   const confirmed = card.state === 'confirmed';
   const small = free
     ? WORDS.free.smallPrint
-    : WORDS.smallPrint(card.feePercent);
+    : WORDS.smallPrint(
+        card.feePercent,
+        card.feeLimit ? formatPrice(card.feeLimit) : undefined
+      );
   // The Creator rules are part of the Seller terms (plan section 7); the
   // link opens the section for what this card sells (#189), `#free` for a
   // free claim (#365).

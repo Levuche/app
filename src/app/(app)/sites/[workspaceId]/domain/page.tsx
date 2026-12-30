@@ -10,7 +10,8 @@ import {
   formatPrice,
   NOT_SOLD_HERE,
   NOT_SOLD_HERE_WORDS,
-  priceValue,
+  PRICE_CHANGED,
+  PRICE_CHANGED_WORDS,
   priceWords,
   whyNoCheckout,
 } from '@/lib/billing';
@@ -115,6 +116,8 @@ function boughtWords(done: string | undefined, why: string | undefined) {
       return 'Own domains aren’t on sale right now.';
     case NOT_SOLD_HERE:
       return NOT_SOLD_HERE_WORDS;
+    case PRICE_CHANGED:
+      return PRICE_CHANGED_WORDS;
     case 'not-bought':
       return whyNoCheckout(why);
     case 'removed':
@@ -194,8 +197,7 @@ export default async function DomainPage({ params, searchParams }: Props) {
           <input type="hidden" name="workspaceId" value={workspaceId} />
           <BuyButton
             className={buttonClasses('primary', 'self-start')}
-            value={priceValue(offer.price)}
-            currency={offer.price.currency}
+            price={offer.price}
           >
             {label}
           </BuyButton>

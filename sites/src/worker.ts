@@ -10,6 +10,9 @@ import {
   pageLinkOf,
   sendDomainReminders,
 } from '../../src/lib/domain-reminders';
+import { sealSecret } from '../../src/lib/email-tool-keys';
+import { runEmailTools } from '../../src/lib/email-tool-run';
+import { clearOldSignupSends } from '../../src/lib/email-tools';
 import { runEventSends } from '../../src/lib/event-send-run';
 import { clearOldSends } from '../../src/lib/event-sends';
 import { clearOldSummaries, runSummaries } from '../../src/lib/team-summaries';
@@ -18,6 +21,7 @@ import { runLiveRefresh } from '../../src/lib/live-refresh';
 import { twitchKey } from '../../src/lib/twitch';
 import { runRollup } from '../../src/lib/page-stats-rollup';
 import { loggable } from './log';
+import { paidCurrency } from '../../src/lib/notice-recipients';
 import { domainPriceFrom, publicAddOnsUrl } from '../../src/lib/site-price';
 import { runBuyerEmails } from '../../src/lib/selling/buyer-email-run';
 import { runCheckoutReminders } from '../../src/lib/selling/checkout-reminder-run';
@@ -85,13 +89,20 @@ async function nightly(env: SitesEnv) {
     error: error instanceof Error ? error.message : 'unknown',
   }));
   console.log(JSON.stringify({ message: 'Page stats rollup', ...result }));
+  const addOns = await publicAddOns(env);
   const reminders = await sendDomainReminders(env.DB, {
     config: mailConfig(env),
     soonTemplateId: env.DOMAIN_SOON_TEMPLATE_ID?.trim() || undefined,
     endedTemplateId: env.DOMAIN_ENDED_TEMPLATE_ID?.trim() || undefined,
     appUrl: env.APP_URL || 'https://app.levuche.com',
     pathHost: env.SITES_PATH_HOST?.trim().toLowerCase() || undefined,
-    price: await domainPrice(env),
+    price: domainPriceFrom(addOns),
+    // Someone who paid in another currency renews in it.
+    priceFor: async (workspaceId) => {
+      const config = mailConfig(env);
+      const currency = config && (await paidCurrency(config, workspaceId));
+      return currency ? domainPriceFrom(addOns, currency) : null;
+    },
   });
   console.log(
     JSON.stringify({ message: 'Own-domain reminders', ...reminders })
@@ -140,6 +151,8 @@ async function nightly(env: SitesEnv) {
   // What was sent to other apps, kept 30 days (src/lib/event-sends.ts).
   const sends = await clearOldSends(env.DB).catch(() => 'failed');
   console.log(JSON.stringify({ message: 'Old event sends', cleared: sends }));
+  const signups = await clearOldSignupSends(env.DB).catch(() => 'failed');
+  console.log(JSON.stringify({ message: 'Old email sends', cleared: signups }));
   const summaries = await clearOldSummaries(env.DB).catch(() => 'failed');
   console.log(JSON.stringify({ message: 'Old summaries', cleared: summaries }));
 }
@@ -215,6 +228,24 @@ async function eventSends(env: SitesEnv) {
 }
 
 /**
+ * Sign-ups to pages' email tools, with the same five-minute timer: the ones
+ * whose next try is due (src/lib/email-tool-run.ts). Quiet when nothing was.
+ */
+async function emailTools(env: SitesEnv) {
+  const pathHost = env.SITES_PATH_HOST?.trim().toLowerCase() || undefined;
+  const run = await runEmailTools(env.DB, {
+    secret: sealSecret(env),
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    addressOf: (handle) => pageLinkOf(handle, pathHost),
+    config: mailConfig(env),
+  }).catch((error: unknown) => ({
+    stopped: error instanceof Error ? error.name : 'unknown',
+  }));
+  if (Object.values(run).some(Boolean))
+    console.log(JSON.stringify({ message: 'Email tools', ...run }));
+}
+
+/**
  * Summary emails to pages' teams, with the same five-minute timer: a few
  * pages at a time each morning (src/lib/team-summaries.ts).
  */
@@ -281,8 +312,8 @@ function mailConfig(env: SitesEnv) {
   };
 }
 
-/** A domain year's price from Buildbase's public add-on list, or null. */
-async function domainPrice(env: SitesEnv) {
+/** Buildbase's public add-on list, for a domain year's price, or null. */
+async function publicAddOns(env: SitesEnv): Promise<unknown> {
   const orgId = env.BUILDBASE_ORG_ID?.trim();
   if (!orgId) return null;
   try {
@@ -297,7 +328,7 @@ async function domainPrice(env: SitesEnv) {
         signal: AbortSignal.timeout(5000),
       }
     );
-    return response.ok ? domainPriceFrom(await response.json()) : null;
+    return response.ok ? await response.json() : null;
   } catch {
     return null;
   }
@@ -322,6 +353,7 @@ const worker = {
     if (controller.cron === LIVE_CRON) context.waitUntil(searchEngines(env));
     if (controller.cron === BUYER_EMAIL_CRON) {
       context.waitUntil(eventSends(env));
+      context.waitUntil(emailTools(env));
       context.waitUntil(teamSummaries(env));
     }
     context.waitUntil(

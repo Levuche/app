@@ -1,6 +1,7 @@
 // Removing deleted sites for good (#26), against a local D1 with the real
 // migrations and an R2 bucket in memory. Run with `npm test`.
 import assert from 'node:assert/strict';
+import { queueSignup } from './email-tools.ts';
 import { eventAddresses, queueEvent } from './event-sends.ts';
 import { pageTools } from './page-tools.ts';
 import { summaryChoices } from './team-summaries.ts';
@@ -185,6 +186,17 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     'u1'
   );
   await queueEvent(db, site.id, 'form.answered', answerId);
+  // An email tool, whose key goes the moment the page is deleted.
+  const toolId = crypto.randomUUID();
+  await db
+    .prepare(
+      `INSERT INTO email_tools (id, site_id, tool, key_sealed, key_end, key_at,
+         list_id, made_by, made_at, connected_at)
+       VALUES (?1, ?2, 'kit', ?3, 'made', ?4, '101', 'u1', ?4, ?4)`
+    )
+    .bind(toolId, site.id, 'x'.repeat(40), '2026-12-30')
+    .run();
+  assert.equal((await queueSignup(db, site.id, answerId)).length, 1);
   // Someone who turned a summary email off, and one that went.
   await summaryChoices(db, site.id, 'u1').save([]);
   await db
@@ -302,6 +314,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'page_tool_changes',
     'page_tool_wishes',
     'page_tool_tests',
+    'email_tool_sends',
+    'email_tools',
     'summary_stops',
     'summary_runs',
     'service_orders',
@@ -327,6 +341,9 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('buyer_email_stops', recent.site.id), 1);
   assert.equal(await count('checkout_reminders', recent.site.id), 1);
   assert.equal(await count('news_signups', recent.site.id), 1);
+  // But the keys to its email tools went at once.
+  assert.equal(await count('email_tools', recent.site.id), 0);
+  assert.equal(await count('email_tool_sends', recent.site.id), 0);
   assert.equal(await count('event_addresses', recent.site.id), 1);
   assert.equal(await count('event_sends', recent.site.id), 1);
   assert.equal(await count('page_tools', recent.site.id), 1);

@@ -7,8 +7,10 @@ one and you're signed in on both.
 
 1. Open app.levuche.com, or choose **Get started** on levuche.com.
 2. Choose **Sign in**.
-3. Enter your email and the one-time code we send to it. There's no
-   password to remember. If you're new, this creates your account.
+3. Enter your email, then choose **Email me a sign-in code** or **Email me
+   a link**. Type the code we send you, or open the link in the same browser
+   you asked from. There's no password to remember. If you're new, choose
+   **Create account** first: we email you a code to finish.
 4. You come back to the page you opened.
 
 ## Add Levuche to your phone's home screen
@@ -24,8 +26,8 @@ then:
 
 - **Account** to change your name, email or photo.
 - **Security and devices** to see how your account is protected and the
-  devices where you're signed in. Signing in needs only the emailed code,
-  so there's no password to change.
+  devices where you're signed in. Signing in needs only the code or link we
+  email you, so there's no password to change.
 
 At the foot of that menu, **Terms** and **Privacy** open Levuche's terms
 and privacy policy.
@@ -48,8 +50,9 @@ other screen.
 - **Archive** takes one off the list.
 
 To get them on this device too, open **Account** from the menu under your
-name, then **Notifications**, and choose **Enable**. Sign-in codes come by
-email only and never show here.
+name, then **Notifications**, and choose **Enable**. Sign-in codes and links
+come by email only and never show here. For what a page's team hears about, and how
+to turn things off, see [Know what happens on your page](notifications.md).
 
 ## Sign out
 
@@ -63,6 +66,9 @@ levuche.com too.
   newest one.
 - **The code is refused**: type all of it, from the newest email. If you
   asked for more than one, an older one may not work.
+- **The link doesn't sign you in**: open it in the same browser you asked
+  from, and use the newest one. A link works once, for one hour. On another
+  phone or computer, ask for a code there instead.
 - **You can't open that email any more**: [contact us](https://levuche.com/contact)
   from an address you can read, and say which page is yours.
 - **You signed in, but your page isn't there**: you may have two accounts.

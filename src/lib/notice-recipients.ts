@@ -58,14 +58,54 @@ export async function noticeRecipients(
   fetchFn: typeof fetch = fetch,
   label = 'notice-recipients'
 ): Promise<string[]> {
+  return (await readRecipients(config, workspaceId, fetchFn, label)) ?? [];
+}
+
+/** The same, but null when the workspace can't be read, to ask again later. */
+export async function readRecipients(
+  config: RecipientsConfig,
+  workspaceId: string,
+  fetchFn: typeof fetch = fetch,
+  label = 'notice-recipients'
+): Promise<string[] | null> {
   const people = await teamMembers(config, workspaceId, fetchFn, label);
+  if (!people) return null;
   return [
     ...new Set(
-      (people ?? [])
+      people
         .filter((one) => one.isOwner || one.role === ROLE.admin)
         .flatMap((one) => one.email ?? [])
     ),
   ].slice(0, MAX_RECIPIENTS);
+}
+
+/**
+ * The currency a workspace pays Levuche in ("inr"), kept by Buildbase from
+ * its first payment. Null before one, and when it can't be read.
+ */
+export async function paidCurrency(
+  config: RecipientsConfig,
+  workspaceId: string,
+  fetchFn: typeof fetch = fetch
+): Promise<string | null> {
+  try {
+    const response = await fetchFn(
+      `${config.serverUrl}/api/workspaces/${encodeURIComponent(workspaceId)}`,
+      {
+        headers: { authorization: `Bearer ${config.token}` },
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (!response.ok) return null;
+    const { billingCurrency } = (await response.json()) as {
+      billingCurrency?: unknown;
+    };
+    return typeof billingCurrency === 'string' && billingCurrency.trim()
+      ? billingCurrency.trim().toLowerCase()
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Someone on a page's team, as Buildbase lists them. */

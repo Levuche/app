@@ -1055,6 +1055,8 @@ export function siteStore(
      * Deletes a site (#26): visitors see at once that it was removed, and
      * nothing of it can be changed until it's brought back. Its address,
      * pages, versions and pictures stay for RESTORE_DAYS, then go for good.
+     * The keys to its email tools (src/lib/email-tools.ts) go at once: they
+     * open someone's account elsewhere, so a page brought back connects again.
      * False when the site isn't this workspace's or is already deleted.
      * With `unlessSold` it asks for the first order in the same statement, so
      * one that came since the site was read keeps it too.
@@ -1074,6 +1076,18 @@ export function siteStore(
         db
           .prepare(`DELETE FROM uploads WHERE ${OWN_SITE} AND site_id = ?2`)
           .bind(workspaceId, siteId),
+        // Only of a page that was deleted just above, not of one kept
+        // because it sold.
+        ...['email_tool_sends', 'email_tools'].map((table) =>
+          db
+            .prepare(
+              `DELETE FROM ${table} WHERE site_id IN (
+                 SELECT id FROM sites
+                 WHERE id = ?2 AND workspace_id = ?1 AND status = 'deleted'
+               )`
+            )
+            .bind(workspaceId, siteId)
+        ),
       ]);
       return meta.changes > 0;
     },

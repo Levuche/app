@@ -7,6 +7,7 @@ import {
   PencilIcon,
 } from '@/components/app-icons';
 import { RoleChip } from '@/components/role-notice';
+import { sayHere } from '@/lib/app-words/here';
 import { hasDraftChanges } from '@/lib/db';
 import { ANSWERS_VIEW } from '@/lib/forms';
 import { SITE_PUBLISH } from '@/lib/permissions';
@@ -82,15 +83,16 @@ export async function shellSite(
   const live = site.status === 'live';
   const showSales = allows('seeSales') && sellingVisible(site, process.env);
 
+  const say = await sayHere();
   const places: ShellItem[] = PLACES.filter(
     ({ place }) => place !== 'sales' || showSales
   ).map(({ place, label, icon }) => ({
     key: place,
-    label,
+    label: say(label),
     icon,
     ...sitePlace(workspaceId, place),
     ...(place === 'answers' && unread > 0
-      ? { count: unread, countWords: 'new' }
+      ? { count: unread, countWords: say('new') }
       : {}),
   }));
 
@@ -98,7 +100,9 @@ export async function shellSite(
     userId,
     workspaceId,
     name: site.name,
-    state: changes ? 'Changes not live yet' : SITE_STATUS[site.status].label,
+    state: say(
+      changes ? 'Changes not live yet' : SITE_STATUS[site.status].label
+    ),
     live: live && !changes,
     places,
     // Selling (#1065) shows by its own address too, so a link to Start
@@ -108,7 +112,7 @@ export async function shellSite(
       ? null
       : {
           key: 'sales',
-          label: CREATOR_SELLING_WORDS.sales.tab,
+          label: say(CREATOR_SELLING_WORDS.sales.tab),
           icon: <BagIcon />,
           ...sitePlace(workspaceId, 'sales'),
         },
