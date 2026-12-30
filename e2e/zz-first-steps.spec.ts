@@ -11,6 +11,7 @@ for (const lang of ['hi', 'gu'] as const)
     test(`${lang} ${size}`, async ({ browser }) => {
       test.setTimeout(150_000);
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: size !== 'computer', isMobile: size !== 'computer', deviceScaleFactor: size === 'computer' ? 1 : 2 });
+      await context.addCookies([{ name: 'lv-test-country', value: 'IN', url: APP }]);
       const page = await context.newPage();
       page.setDefaultTimeout(8000);
       const one = PAGES[lang];
@@ -43,6 +44,7 @@ for (const lang of ['hi', 'gu'] as const)
       await shot('2-editor');
       await page.goto(`${APP}/sites/${id}/publish`);
       await page.waitForTimeout(800);
+      await page.addStyleTag({ content: 'nav[class*="fixed"]{display:none!important}' });
       await page.screenshot({ path: `shots/${lang}-${size}-7-publish.png`, fullPage: true });
       await step('8-code', async () => {
         await page.getByRole('button', { name: lang === 'hi' ? /में ख़रीदें/ : /માં ખરીદો/ }).filter({ visible: true }).first().click();
