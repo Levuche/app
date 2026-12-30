@@ -287,7 +287,7 @@ export const mr: Words = {
   Price: 'दर',
   'Old price': 'जुना दर',
   'Saving line': 'बचतीची ओळ',
-  Per: 'दर किती वेळाने',
+  Per: 'प्रत्येक',
   'Words after it': 'त्यानंतरचे शब्द',
   Buttons: 'बटणं',
   Button: 'बटण',
