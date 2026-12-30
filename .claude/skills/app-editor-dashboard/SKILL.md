@@ -205,8 +205,10 @@ size, run `npm run e2e:build` and add up its `entryJSFiles` in
   answer is "no session"; it is off and reads "Signing in…" only once
   signing in has started or a press is kept. Both words sit in one grid
   cell (the longer one invisible), so the button keeps one width. The
-  screen says how sign-in works (`[data-sign-in-how]`: a one-time code by
-  email, no password, as levuche.com/security says), and its logo is a
+  screen says how sign-in works (`[data-sign-in-how]`: a one-time code or
+  link by email, no password; which of the two Buildbase sends is the email
+  method's setting in its console, "Either" on dev and live since 30 Dec
+  2026), and its logo is a
   link to levuche.com (`PageShell logoHref`, `LevucheLogoLink`, #693); the
   other simple pages keep the logo with no link. Anything that waits on sign-in or loaded
   data holds its final size meanwhile (`levuche-design-system`, Components).
@@ -3234,9 +3236,7 @@ or page address.
   missing there, a guide has no `#` title, first paragraph or "If something
   goes wrong" section, or a link to another guide or heading is broken.
 - **Some guides show only where what they're about is on** (`guideShown` in
-  `src/lib/help-docs.ts`): `ai-agents` with `agentsOn`, `notifications` and
-  `other-apps` with `noticesOn` (`NEXT_PUBLIC_NOTICES`, the repository
-  variable `PRODUCTION_NOTICES` in production, docs/DEPLOY.md). The app's Help
+  `src/lib/help-docs.ts`): `ai-agents` with `agentsOn`. The app's Help
   and the copy on levuche.com both go by it. Use it for a guide on anything
   that waits behind a switch: a guide merged into dev is on the live site with
   the next release. Never link to one from a guide that always shows.
