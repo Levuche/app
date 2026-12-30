@@ -5,6 +5,7 @@
 // only, so the Worker and node's test runner load it (domain-store.test.ts).
 import type { D1Database } from '@cloudflare/workers-types';
 import type { DomainRow } from './domains.ts';
+import { toolsColumns } from './page-tools.ts';
 
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
 
@@ -17,19 +18,40 @@ const columns = (t = 'site_domains') =>
   ${t}.checked_at AS checkedAt, ${t}.live_at AS liveAt,
   ${t}.paid_until AS paidUntil, ${t}.created_at AS createdAt`;
 
-/** The domain serving `hostname`, with its page's handle and status. */
+/**
+ * The domain serving `hostname`, with its page's handle and status. Its
+ * tools come with it, and a page never waits on them: when they can't be
+ * read, it shows without any.
+ */
 export async function byHostname(db: D1Database, hostname: string) {
-  return db
+  try {
+    return await readHostname(db, hostname, toolsColumns('d.site_id'));
+  } catch (error) {
+    if (!/page_tool/.test(String(error))) throw error;
+    return readHostname(db, hostname, 'NULL AS tools, NULL AS toolStops');
+  }
+}
+
+const readHostname = (db: D1Database, hostname: string, tools: string) =>
+  db
     .prepare(
       `SELECT ${columns('d')}, s.status AS siteStatus,
          (SELECT h.handle FROM handles h WHERE h.site_id = d.site_id
-          AND h.kind = 'site') AS handle
+          AND h.kind = 'site') AS handle,
+         ${tools}
        FROM site_domains d JOIN sites s ON s.id = d.site_id
        WHERE d.hostname = ?1`
     )
     .bind(hostname)
-    .first<DomainRow & { handle: string; siteStatus: string }>();
-}
+    .first<
+      DomainRow & {
+        handle: string;
+        siteStatus: string;
+        /** The page's tools and the team's stops (toolsOn reads them). */
+        tools: string | null;
+        toolStops: string | null;
+      }
+    >();
 
 /** Every domain the Worker's daily job looks at: not ready, or with a year. */
 export async function allDomains(db: D1Database) {

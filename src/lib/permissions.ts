@@ -76,6 +76,8 @@ export const ACTIONS = {
   ownDomain: SITE_MANAGE,
   /** Prove the page is theirs to Google Search Console. */
   verifySearch: SITE_MANAGE,
+  /** Turn on a chat button, visit counters and ad pixels by their ID. */
+  pageTools: SITE_MANAGE,
   /** Delete the page and bring it back. */
   delete: OWNER,
   /** See whether the page and packs are bought. */
@@ -98,6 +100,8 @@ export const ACTIONS = {
   manageAudience: AUDIENCE_MANAGE,
   /** See and set the other apps a page sends its events to. */
   sendEvents: AUDIENCE_MANAGE,
+  /** Connect, change and disconnect the email tools sign-ups go to. */
+  connectEmailTools: AUDIENCE_MANAGE,
   /** The team's names and roles. */
   seeTeam: MEMBERS_VIEW,
   /** The team's emails and pending invitations. */
@@ -296,6 +300,7 @@ export const WHO_CAN: Record<Action, string> = {
     'Only the owner and admins can change the address or take the page down.',
   ownDomain: 'Only the owner and admins can change this page’s own domain.',
   verifySearch: 'Only the owner and admins can set up Google Search Console.',
+  pageTools: 'Only the owner and admins can change this page’s tools.',
   delete: 'Only the owner can delete this page or bring it back.',
   seeBought: 'Only people on this page’s team can see this.',
   buy: 'Ask an admin to buy it.',
@@ -312,6 +317,8 @@ export const WHO_CAN: Record<Action, string> = {
     'Only the owner and admins can export, delete or email subscribers and form answers.',
   sendEvents:
     'Only the owner and admins can send this page’s events to other apps.',
+  connectEmailTools:
+    'Only the owner and admins can send this page’s sign-ups to an email tool.',
   seeTeam: 'Only people on this page’s team can see it.',
   seeInvitations:
     'Only the owner and admins can see emails and pending invitations.',

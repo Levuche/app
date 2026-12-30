@@ -219,6 +219,9 @@ export default async function StaffPage({ searchParams }: Props) {
           <Link href="/staff/stats" className={link}>
             Growth
           </Link>
+          <Link href="/staff/tools" className={link}>
+            Tools on pages
+          </Link>
           <Link href="/staff/cost" className={link}>
             Running cost
           </Link>

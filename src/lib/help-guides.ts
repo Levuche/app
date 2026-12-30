@@ -10,6 +10,7 @@
 import aiAgents from '../../docs/help/ai-agents.md';
 import answers from '../../docs/help/answers.md';
 import brand from '../../docs/help/brand.md';
+import emailTools from '../../docs/help/email-tools.md';
 import editing from '../../docs/help/editing.md';
 import freeDownloads from '../../docs/help/free-downloads.md';
 import gettingStarted from '../../docs/help/getting-started.md';
@@ -18,6 +19,7 @@ import guest from '../../docs/help/guest.md';
 import morePages from '../../docs/help/more-pages.md';
 import moving from '../../docs/help/moving.md';
 import notifications from '../../docs/help/notifications.md';
+import pageTools from '../../docs/help/page-tools.md';
 import otherApps from '../../docs/help/other-apps.md';
 import ownDomain from '../../docs/help/own-domain.md';
 import policies from '../../docs/help/policies.md';
@@ -63,6 +65,8 @@ const SOURCES = {
   google,
   stats,
   answers,
+  'page-tools': pageTools,
+  'email-tools': emailTools,
   'other-apps': otherApps,
   'preview-link': previewLink,
   versions,

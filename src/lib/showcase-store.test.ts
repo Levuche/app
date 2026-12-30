@@ -292,6 +292,34 @@ test('a paid claim moves the page into the claimer’s workspace; a second one l
   await makeShowcase(db, { siteId: site.id, account: maya, by: 'staff1' });
   const link = await shareShowcase(db, site.id, 'staff1');
   assert.ok(link);
+  // The team had an email tool on it, with a sign-up on its way.
+  const tool = crypto.randomUUID();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO email_tools (id, site_id, tool, key_sealed, key_end,
+           key_at, made_by, made_at)
+         VALUES (?1, ?2, 'kit', ?3, 'made', '2026', 'staff1', '2026')`
+      )
+      .bind(tool, site.id, 'x'.repeat(40)),
+    db
+      .prepare(
+        `INSERT INTO email_tool_sends (id, connection_id, site_id, answer_id,
+           made_at, next_at) VALUES (?1, ?2, ?3, 'a1', '2026', '2026')`
+      )
+      .bind(crypto.randomUUID(), tool, site.id),
+  ]);
+  const kept = async () =>
+    (
+      await db
+        .prepare(
+          `SELECT (SELECT COUNT(*) FROM email_tools WHERE site_id = ?1)
+             + (SELECT COUNT(*) FROM email_tool_sends WHERE site_id = ?1) AS n`
+        )
+        .bind(site.id)
+        .first<{ n: number }>()
+    )?.n;
+  assert.equal(await kept(), 2);
   const start = new Date();
   const first = await startClaim(
     db,
@@ -332,6 +360,8 @@ test('a paid claim moves the page into the claimer’s workspace; a second one l
   // The claimer is an affiliate: their page's badge takes their code.
   await keepCode(db, 'creator1', 'CREATOR1');
   assert.equal(await finishClaim(db, first), 'claimed');
+  // The team's key never comes along.
+  assert.equal(await kept(), 0);
   assert.equal(
     (
       await db

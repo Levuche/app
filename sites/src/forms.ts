@@ -39,7 +39,10 @@ import { appPerDay } from '../../src/lib/selling/buyer-emails.ts';
 import {
   askToConfirm,
   asksToConfirm,
+  onTheList,
 } from '../../src/lib/selling/news-signups.ts';
+import { sealSecret } from '../../src/lib/email-tool-keys.ts';
+import { sendSignup } from '../../src/lib/email-tools.ts';
 import { sendEvent } from '../../src/lib/event-sends.ts';
 import { siteName } from '../../src/lib/sharing.ts';
 import { noticeRecipients } from '../../src/lib/notice-recipients.ts';
@@ -318,17 +321,29 @@ export async function receiveForm(input: {
         (await asksToConfirm({ ...env }, input.siteId, input.snapshot.legal))
       )
         return;
-      await sendEvent(
-        env.DB,
-        {
-          appUrl: input.appUrl,
-          addressOf: () => site.base.replace(/^https?:\/\//, ''),
-          fetchFn: input.fetchFn,
-        },
-        input.siteId,
-        signup ? 'subscriber.added' : 'form.answered',
-        id
-      );
+      await Promise.all([
+        sendEvent(
+          env.DB,
+          {
+            appUrl: input.appUrl,
+            addressOf: () => site.base.replace(/^https?:\/\//, ''),
+            fetchFn: input.fetchFn,
+          },
+          input.siteId,
+          signup ? 'subscriber.added' : 'form.answered',
+          id
+        ),
+        // A sign-up goes on to the owner's email tools too, and nothing
+        // else does (docs/SITES.md, "Email tools").
+        signup
+          ? sendSignup(
+              env.DB,
+              { secret: sealSecret(env), fetchFn: input.fetchFn },
+              input.siteId,
+              id
+            )
+          : null,
+      ]);
     })().catch((error) =>
       console.error(
         'event-send-failed',
@@ -364,7 +379,9 @@ export async function receiveForm(input: {
 
 /**
  * Asks a newsletter sign-up to confirm by email (#279), where the creator
- * can write to people: until they do, they're only in the answers.
+ * can write to people: until they do, they're only in the answers. Someone
+ * who confirmed before isn't asked again, and goes on to the email tools now:
+ * one connected since then doesn't have them yet.
  */
 async function confirmSignup(
   input: {
@@ -383,7 +400,7 @@ async function confirmSignup(
   const config = formMailConfig(env, appUrl);
   if (typeof email !== 'string' || !config) return;
   if (!(await asksToConfirm({ ...env }, siteId, snapshot.legal))) return;
-  await askToConfirm(
+  const asked = await askToConfirm(
     { ...env },
     {
       siteId,
@@ -398,6 +415,14 @@ async function confirmSignup(
       fetchFn,
     }
   );
+  // `known` is also someone asked lately who hasn't said yes.
+  if (asked === 'known' && (await onTheList(env, siteId, email)))
+    await sendSignup(
+      env.DB,
+      { secret: sealSecret(env), fetchFn },
+      siteId,
+      answerId
+    );
 }
 
 /** Emails the answer to the page's owner and admins and posts it to the webhook. */
