@@ -76,6 +76,8 @@ export const ACTIONS = {
   ownDomain: SITE_MANAGE,
   /** Prove the page is theirs to Google Search Console. */
   verifySearch: SITE_MANAGE,
+  /** Turn on a chat button, visit counters and ad pixels by their ID. */
+  pageTools: SITE_MANAGE,
   /** Delete the page and bring it back. */
   delete: OWNER,
   /** See whether the page and packs are bought. */
@@ -296,6 +298,7 @@ export const WHO_CAN: Record<Action, string> = {
     'Only the owner and admins can change the address or take the page down.',
   ownDomain: 'Only the owner and admins can change this page’s own domain.',
   verifySearch: 'Only the owner and admins can set up Google Search Console.',
+  pageTools: 'Only the owner and admins can change this page’s tools.',
   delete: 'Only the owner can delete this page or bring it back.',
   seeBought: 'Only people on this page’s team can see this.',
   buy: 'Ask an admin to buy it.',

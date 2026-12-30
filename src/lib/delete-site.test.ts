@@ -2,6 +2,7 @@
 // migrations and an R2 bucket in memory. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { eventAddresses, queueEvent } from './event-sends.ts';
+import { pageTools } from './page-tools.ts';
 import { summaryChoices } from './team-summaries.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -172,6 +173,10 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     )
     .bind(site.id, answerId, 'a'.repeat(64))
     .run();
+  // A tool on it, and that it wanted one with no domain.
+  const tools = pageTools(db, site.id);
+  await tools.save('clarity', 'ab12cd34ef', 'u');
+  await tools.wish('u');
   // Where its events went, and one still to send.
   await eventAddresses(db, site.id).add(
     'https://hooks.example.com/a',
@@ -292,6 +297,9 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'form_answers',
     'event_sends',
     'event_addresses',
+    'page_tools',
+    'page_tool_changes',
+    'page_tool_wishes',
     'summary_stops',
     'summary_runs',
     'service_orders',
@@ -319,6 +327,9 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
   assert.equal(await count('news_signups', recent.site.id), 1);
   assert.equal(await count('event_addresses', recent.site.id), 1);
   assert.equal(await count('event_sends', recent.site.id), 1);
+  assert.equal(await count('page_tools', recent.site.id), 1);
+  assert.equal(await count('page_tool_changes', recent.site.id), 1);
+  assert.equal(await count('page_tool_wishes', recent.site.id), 1);
   assert.equal(await count('summary_stops', recent.site.id), 3);
   assert.equal(await count('summary_runs', recent.site.id), 1);
   assert.equal(await count('service_orders', recent.site.id), 1);

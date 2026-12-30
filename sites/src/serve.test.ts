@@ -14,6 +14,7 @@ import { getPlatformProxy } from 'wrangler';
 import { setBadgeRefs, siteStore } from '../../src/lib/db.ts';
 import { pageStore } from '../../src/lib/page-store.ts';
 import { domainStore } from '../../src/lib/domain-store.ts';
+import { pageTools, toolStops } from '../../src/lib/page-tools.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
@@ -1444,6 +1445,101 @@ async function readyDomain(siteId: string, hostname: string) {
     problem: null,
   });
 }
+
+test('tools run on the own domain only, and stop at once', async () => {
+  const { site } = await liveSite('ws-tools', 'with-tools');
+  await readyDomain(site.id, 'www.tools-example.com');
+  const at = (url: string, init = {}) =>
+    serve(new Request(url, init), env, {
+      ...renderer,
+      page: async (view) =>
+        `<!DOCTYPE html><html lang="en"><body>${await renderer.page(view)}</body></html>`,
+      policy: async ({ policy }) =>
+        `<!DOCTYPE html><html lang="en"><body>${policy.title}: ${policy.body}</body></html>`,
+    });
+  const page = 'https://www.tools-example.com/';
+  const plain = await at(page);
+  const before = await plain.text();
+  assert.doesNotMatch(plain.headers.get('Content-Security-Policy')!, /script/);
+  assert.equal((await at(`${page}levuche/tools.js`)).status, 404);
+  assert.equal((await at(`${page}levuche/cookies`)).status, 404);
+
+  const tools = pageTools(env.DB, site.id);
+  assert.equal(
+    await tools.save('google-analytics', 'G-AB12CD34EF', 'u1'),
+    'added'
+  );
+  const shown = await at(page);
+  const html = await shown.text();
+  assert.match(html, /id="lv-ask"/);
+  assert.match(
+    shown.headers.get('Content-Security-Policy')!,
+    /script-src https:\/\/www\.tools-example\.com\/levuche\/tools\.js https:\/\/www\.googletagmanager\.com\/gtag\//
+  );
+  // A browser's copy from before isn't good any more, and a 304 carries the
+  // same policy as the page.
+  assert.notEqual(shown.headers.get('ETag'), plain.headers.get('ETag'));
+  const same = await at(page, {
+    headers: { 'If-None-Match': shown.headers.get('ETag')! },
+  });
+  assert.equal(same.status, 304);
+  assert.equal(
+    same.headers.get('Content-Security-Policy'),
+    shown.headers.get('Content-Security-Policy')
+  );
+  const script = await at(`${page}levuche/tools.js`);
+  assert.equal(script.status, 200);
+  assert.match(script.headers.get('Content-Type')!, /^text\/javascript/);
+  const about = await at(`${page}levuche/cookies`);
+  assert.equal(about.status, 200);
+  const words = await about.text();
+  assert.match(words, /Google Analytics/);
+  assert.match(words, /"manage":true/);
+  assert.match(about.headers.get('X-Robots-Tag')!, /noindex/);
+
+  // The team stops it, then starts it; the owner turns it off.
+  const stops = toolStops(env.DB);
+  await stops.stop('tool:google-analytics', 'a test', 'staff');
+  assert.equal(await (await at(page)).text(), before);
+  assert.equal((await at(`${page}levuche/tools.js`)).status, 404);
+  assert.equal(await stops.start('tool:google-analytics'), true);
+  assert.match(await (await at(page)).text(), /id="lv-ask"/);
+  assert.equal(await tools.turn('google-analytics', false, 'u1'), true);
+  assert.equal(await (await at(page)).text(), before);
+
+  // An ID changed while it's off stays off.
+  assert.equal(
+    await tools.save('google-analytics', 'G-ZZ12CD34EF', 'u1'),
+    'changed'
+  );
+  assert.equal(await (await at(page)).text(), before);
+
+  // A page shows, without tools, when they can't be read.
+  await tools.turn('google-analytics', true, 'u1');
+  const missing = {
+    ...env,
+    DB: {
+      prepare(sql: string) {
+        if (sql.includes('FROM page_tools'))
+          throw new Error('D1_ERROR: no such table: page_tools');
+        return env.DB.prepare(sql);
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database,
+  };
+  assert.equal((await serve(new Request(page), missing, renderer)).status, 200);
+
+  // Never at the levuche.page address, even when the domain's year ends.
+  await env.DB.prepare(
+    `UPDATE site_domains SET paid_until = '2000-01-01T00:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  const handle = await at('https://with-tools.levuche.page/');
+  assert.equal(handle.status, 200);
+  assert.doesNotMatch(await handle.text(), /lv-ask|tools\.js/);
+  assert.doesNotMatch(handle.headers.get('Content-Security-Policy')!, /script/);
+});
 
 test('an own domain is looked up once, and its last copy answers while the database is out of reach', async () => {
   const { site } = await liveSite('ws-domain-once', 'own-once');

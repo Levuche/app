@@ -83,6 +83,7 @@ test('a guest gives an email before anything that spends, reaches people or goes
     'invite',
     'manageAudience',
     'ownDomain',
+    'pageTools',
     'publish',
     'receipts',
     'removeMember',

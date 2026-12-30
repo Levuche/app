@@ -69,6 +69,21 @@ import {
 import { sitePrice, type PriceConfig } from './price.ts';
 import { addPings, pingTarget, type LinkTable } from './pings.ts';
 import { previewAt, previewHeaders, type PreviewAt } from './preview.ts';
+import {
+  TOOLS_PAGE,
+  TOOLS_POLICY_TITLE,
+  TOOLS_SCRIPT,
+  type ToolOn,
+  toolsOn,
+  toolsPolicy,
+  toolsTag,
+} from '../../src/lib/page-tools.ts';
+import {
+  toolsPageTitle,
+  toolsPolicyHeader,
+  toolsScript,
+  withTools,
+} from './page-tools.ts';
 import { carriedAdTags, carryAdTags, levucheHosts } from './ad-tags.ts';
 import { withPictureSizes } from './pictures.ts';
 import {
@@ -1875,6 +1890,22 @@ export async function serve(
   }
 
   const version = live.liveVersion!;
+  // The tools the owner turned on (src/lib/page-tools.ts): on the page's own
+  // domain only, and read with its row, so a change or a stop counts from
+  // the next visit on.
+  const tools = ownDomain
+    ? toolsOn(own?.tools, own?.toolStops, live.siteId)
+    : [];
+  if (tools.length && site.path === TOOLS_SCRIPT)
+    return answer(
+      toolsScript(),
+      200,
+      headers(env, 'text/javascript; charset=utf-8', {
+        'Cache-Control': 'public, max-age=86400',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'X-Robots-Tag': 'noindex',
+      })
+    );
   const hidden = live.hideFromSearch;
   const badge = live.showBadge;
   const affiliate = live.badgeRef;
@@ -2374,13 +2405,18 @@ export async function serve(
           path: site.path,
         })
       : body;
-    return ref ? carryRef(tagged, ref, site.base) : tagged;
+    return withTools(
+      ref ? carryRef(tagged, ref, site.base) : tagged,
+      tools,
+      site.base
+    );
   };
   // What a live section shows changed since the version went out (#253):
   // the copies drawn before that aren't this page any more.
   const readTag = live.liveReadAt ? `${Date.parse(live.liveReadAt)}` : '';
   const stateTag = states.length ? `-s${[...states].sort().join('.')}` : '';
-  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${searchConsoleCode ? `-g${searchConsoleCode}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}${readTag ? `-l${readTag}` : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
+  const toolTag = tools.length ? toolsTag(tools) : '';
+  const etag = `W/"v${version}-${inApp ?? 'web'}-${hidden ? 'h' : 'i'}${badge ? '' : '-nb'}${affiliate ? `-r${affiliate}` : ''}${searchConsoleCode ? `-g${searchConsoleCode}` : ''}${program ? '-ap' : ''}${accounts ? '-ba' : ''}${noPings ? '-np' : ''}${readTag ? `-l${readTag}` : ''}${toolTag ? `-t${toolTag}` : ''}-${env.BUILD_ID ?? 'dev'}${stateTag}"`;
   const pageHeaders = headers(env, 'text/html; charset=utf-8', {
     'Cache-Control': forVisitor
       ? 'private, no-store'
@@ -2390,6 +2426,76 @@ export async function serve(
     ...(forVisitor ? {} : { ETag: etag }),
     Vary: states.length ? 'User-Agent, Cookie' : 'User-Agent',
   });
+  const openFor = (init: Headers) => {
+    if (tools.length)
+      init.set(
+        'Content-Security-Policy',
+        toolsPolicyHeader(
+          init.get('Content-Security-Policy') ?? '',
+          tools,
+          site.base
+        )
+      );
+    return init;
+  };
+
+  // What runs on the site and what it does, in its own look: written by
+  // Levuche from the tools that are on, so it's there however the owner's
+  // Privacy policy stands. Its address is Levuche's own (`levuche/`), which
+  // no creator's page can have.
+  if (tools.length && site.path === TOOLS_PAGE) {
+    const [snapshot, policies] = await Promise.all([
+      versionSnapshot(env.DB, live.siteId, version),
+      pinnedPolicies(env.DB, live.siteId, version),
+    ]);
+    if (!snapshot) return missing('no-page');
+    const drawIt = (title: string) =>
+      render.policy({
+        site,
+        policy: {
+          policyId: TOOLS_PAGE,
+          kind: 'other',
+          title,
+          description: '',
+          slug: TOOLS_PAGE,
+          body: toolsPolicy(tools),
+          number: 1,
+          publishedAt: null,
+        },
+        snapshot,
+        inApp,
+        app,
+        website,
+        noindex: true,
+        sharePicture: null,
+        policies,
+        look: undefined,
+        badge,
+        madeWith: badge,
+        affiliate,
+        program,
+        account: null,
+      });
+    const first = await drawIt(TOOLS_POLICY_TITLE);
+    // Its title is in the page's language, which the drawn page names.
+    const title = toolsPageTitle(first);
+    return answer(
+      withTools(
+        title === TOOLS_POLICY_TITLE ? first : await drawIt(title),
+        tools,
+        site.base,
+        { manage: true }
+      ),
+      200,
+      openFor(
+        headers(env, 'text/html; charset=utf-8', {
+          ...NO_CACHE,
+          'X-Robots-Tag': 'noindex',
+        })
+      )
+    );
+  }
+  openFor(pageHeaders);
 
   if (site.path === 'sitemap.xml') {
     if (noindex || hidden) return missing('no-page');
@@ -2440,7 +2546,7 @@ export async function serve(
       )
     : [];
   const key = new Request(
-    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${searchConsoleCode ? `&g=${searchConsoleCode}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
+    `https://cache.levuche.invalid/${site.handle}/v${version}/${site.path}?b=${inApp ?? 'web'}&h=${hidden ? 1 : 0}${badge ? '' : '&nb=1'}${affiliate ? `&r=${affiliate}` : ''}${searchConsoleCode ? `&g=${searchConsoleCode}` : ''}${program ? '&ap=1' : ''}${accounts ? '&ba=1' : ''}${noPings ? '&np=1' : ''}${readTag ? `&l=${readTag}` : ''}${toolTag ? `&t=${toolTag}` : ''}&build=${env.BUILD_ID ?? 'dev'}&base=${encodeURIComponent(site.base)}${keptStates.length ? `&s=${keptStates.sort().join('.')}` : ''}`
   );
   const held = fresh ? undefined : await cache?.match(key);
   // A page with a clock is kept only until the clock needs it drawn again
@@ -2480,6 +2586,7 @@ export async function serve(
     sentForm,
     states: keptStates,
     liveReadAt: live.liveReadAt,
+    tools,
   });
   if (!drawn) return missing('no-page');
   if ('moved' in drawn)
@@ -2492,7 +2599,8 @@ export async function serve(
       }),
     });
   const { html, unlisted } = drawn;
-  if (fresh && drawn.page)
+  // The answer to a form: for them alone, so no tool runs on it.
+  if (fresh)
     return answer(
       html,
       200,
@@ -2579,6 +2687,8 @@ async function draw(
     states?: readonly string[];
     /** When a live section on the site last changed by itself (#253). */
     liveReadAt?: string | null;
+    /** The tools on the page's own domain, told under its Privacy policy. */
+    tools?: readonly ToolOn[];
   }
 ): Promise<
   | {
@@ -2666,7 +2776,18 @@ async function draw(
         states: how.states ?? [],
         sales,
       })
-    : await render.policy({ ...common, policy: policy! });
+    : await render.policy({
+        ...common,
+        // The owner's Privacy policy says what runs on the page, whether or
+        // not they remembered to: Levuche adds it under their own words.
+        policy:
+          policy!.kind === 'privacy' && how.tools?.length
+            ? {
+                ...policy!,
+                body: `${policy!.body}\n\n## ${TOOLS_POLICY_TITLE}\n\n${toolsPolicy(how.tools, '###')}`,
+              }
+            : policy!,
+      });
   // Uploaded pictures get their size and smaller copies (pictures.ts).
   const sized = page ? await withPictureSizes(drawn, how.app, env.DB) : drawn;
   const blockTypes: Record<string, string> = page

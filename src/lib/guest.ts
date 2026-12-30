@@ -33,6 +33,8 @@ export const GUEST_WORDS = {
   ownDomain: 'Add your email first, then connect your own domain.',
   /** Refused to a guest who sets up Google Search Console (#1620). */
   verifySearch: 'Add your email first, then see your searches on Google.',
+  /** Refused to a guest who turns on a tool on their page (#1931). */
+  pageTools: 'Add your email first, then turn on tools.',
   /** Refused to a guest who exports or emails a page's subscribers (#1276). */
   audience: 'Add your email first, then export what people sent you.',
   /** Refused to a guest who sends a page's events to other apps. */
@@ -57,6 +59,7 @@ export const GUEST_RULES: Readonly<Record<Action, string | null>> = {
   manage: null,
   ownDomain: GUEST_WORDS.ownDomain,
   verifySearch: GUEST_WORDS.verifySearch,
+  pageTools: GUEST_WORDS.pageTools,
   delete: null,
   seeBought: null,
   buy: GUEST_WORDS.payment,

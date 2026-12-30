@@ -781,6 +781,23 @@ in the page's look, from its live version).
   Worker logs goes through `sites/src/log.ts` (`withoutQueries`,
   `loggable`), which cuts any address's query to `?…` (#357).
 
+## Tools on an own domain
+
+Chat, visit counters and ad pixels an owner turns on by an ID
+(docs/SITES.md "Tools on a page"; `src/lib/page-tools.ts`,
+`sites/src/page-tools.ts`, `sites/src/tools-script.ts`).
+
+- Drawn pages and kept copies never hold a tool: `withTools` adds them to the
+  answer in `carry`, for `ownDomain` only. Never put a script in `render.tsx`.
+- The script is plain JavaScript in a string, so no build adds to it. It's
+  tested in a stand-in browser (`page-tools.test.ts`) and in real ones
+  (`e2e/page-tools.spec.ts`, which answers the own domain itself).
+- A yes is kept by tool name, not only by group: a tool added later is asked
+  about again.
+- Text for visitors with two underscores in a line reads as slanted: say
+  "names start with _ga".
+- `byHostname` shows the page without tools when their tables can't be read.
+
 ## Security
 
 CSP `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:;

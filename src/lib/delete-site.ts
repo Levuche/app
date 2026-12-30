@@ -122,6 +122,13 @@ export async function purgeDeletedSites(
       // Where its events went, the sends before the addresses they name.
       db.prepare('DELETE FROM event_sends WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM event_addresses WHERE site_id = ?1').bind(id),
+      // Its tools, who changed them, and a stop the team set for it alone.
+      db.prepare('DELETE FROM page_tools WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM page_tool_changes WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM page_tool_wishes WHERE site_id = ?1').bind(id),
+      db
+        .prepare(`DELETE FROM page_tool_stops WHERE what = 'site:' || ?1`)
+        .bind(id),
       db.prepare('DELETE FROM versions WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM files WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM site_fonts WHERE site_id = ?1').bind(id),

@@ -18,6 +18,7 @@ import guest from '../../docs/help/guest.md';
 import morePages from '../../docs/help/more-pages.md';
 import moving from '../../docs/help/moving.md';
 import notifications from '../../docs/help/notifications.md';
+import pageTools from '../../docs/help/page-tools.md';
 import otherApps from '../../docs/help/other-apps.md';
 import ownDomain from '../../docs/help/own-domain.md';
 import policies from '../../docs/help/policies.md';
@@ -64,6 +65,7 @@ const SOURCES = {
   google,
   stats,
   answers,
+  'page-tools': pageTools,
   'other-apps': otherApps,
   'preview-link': previewLink,
   versions,

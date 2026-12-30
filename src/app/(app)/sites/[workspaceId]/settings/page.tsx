@@ -10,6 +10,7 @@ import { redirect } from 'next/navigation';
 import {
   BulletListIcon,
   CardIcon,
+  ChatIcon,
   GearIcon,
   LinkIcon,
   PictureIcon,
@@ -131,6 +132,7 @@ type Row =
   | 'payment'
   | 'team'
   | 'emails'
+  | 'tools'
   | 'apps'
   | 'more';
 /** Each row's name, the same in the sub-menu and on the row. */
@@ -145,6 +147,7 @@ const TITLES: Record<Row, string> = {
   payment: 'Payment',
   team: 'Team',
   emails: 'Emails you get about this page',
+  tools: 'Tools for your page',
   apps: 'Send events to other apps',
   more: 'More',
 };
@@ -161,6 +164,7 @@ const ICONS: Record<Row, React.ReactNode> = {
   payment: <CardIcon />,
   team: <UsersIcon />,
   emails: <TextIcon />,
+  tools: <ChatIcon />,
   apps: <ShareIcon />,
   more: <GearIcon />,
 };
@@ -174,7 +178,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   { title: 'On the page', rows: ['policies', 'footer'] },
   { title: 'Buying and selling', rows: ['payment'] },
   { title: 'People', rows: ['team', 'emails'] },
-  { title: 'Other apps', rows: ['apps'] },
+  { title: 'Other apps', rows: ['tools', 'apps'] },
   { title: 'Page status', rows: ['more'] },
 ];
 
@@ -745,6 +749,25 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               ) : null}
             </Group>
             <Group title={GROUPS[4].title}>
+              <SettingRow
+                id="tools"
+                title={TITLES['tools']}
+                value="Chat button, Google Analytics, Meta Pixel and more"
+                open={open('tools')}
+              >
+                <p className="m-0">
+                  Add a chat button, count visits or see which ads work. You
+                  paste an ID from your account there, and Levuche does the
+                  rest.
+                </p>
+                <Link
+                  href={`/sites/${workspaceId}/tools`}
+                  className={buttonClasses('outline', 'self-start')}
+                >
+                  Choose tools
+                </Link>
+                <GuideLink guide="page-tools" className="-ml-3 self-start" />
+              </SettingRow>
               <SettingRow
                 id="apps"
                 title={TITLES['apps']}

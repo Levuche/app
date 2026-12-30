@@ -40,6 +40,7 @@ const EXPECTED: Record<Action, string[]> = {
   manage: ['owner', 'admin'],
   ownDomain: ['owner', 'admin'],
   verifySearch: ['owner', 'admin'],
+  pageTools: ['owner', 'admin'],
   delete: ['owner'],
   seeBought: ['owner', 'admin', 'editor', 'viewer'],
   buy: ['owner', 'admin'],

@@ -545,7 +545,8 @@ Page views and clicks also go to Analytics Engine
   at `/<key>.txt` on every address. On only where `INDEXNOW` is `on`
   (`sites/wrangler.jsonc`), which is production. Google doesn't take these
   notices; it reads the sitemaps.
-- **Safety.** A strict Content Security Policy (no scripts, no forms,
+- **Safety.** A strict Content Security Policy (no scripts but
+  [the tools](#tools-on-a-page) on an own domain, no forms,
   pictures and videos from https only), HSTS and no cookies but the
   three a visitor's own press sets: for [page states](#page-states), for
   [signing in as a buyer](#a-buyers-account-381) and for
@@ -1494,9 +1495,61 @@ part is `src/lib/page-states.ts`.
   (see Preview links under [Publishing](#publishing)). An old `/draft/`
   link shows the states its own `?state=` names, kept nowhere.
 
+## Tools on a page
+
+An owner or admin can turn on a chat button (Crisp), visit counters (Google
+Analytics, Plausible, Microsoft Clarity) and ad pixels (Meta, TikTok,
+Pinterest) on Settings > Tools for your page (`/sites/<id>/tools`,
+`src/lib/page-tools.ts`). They come with the page's own domain, at no extra
+cost.
+
+- **An ID, never code.** `TOOLS` is the one list: what each ID looks like,
+  the only addresses its script may use, whether it asks, what it leaves in a
+  browser and the words visitors read. Pasted code is read for its ID and
+  thrown away. Google Tag Manager isn't on the list and won't be: it lets
+  anyone with that account put any code on the page.
+- **Where.** On the page's own domain while it's ready and paid, and nowhere
+  else: never at a levuche.page address, in a preview, on `/buy`, an order or
+  a buyer's account, or in the answer to a form. A change counts from the next
+  visit; nothing is published. When the tools can't be read, the page shows
+  without them (`byHostname`).
+- **How.** The page is drawn and kept with no tool in it. `withTools`
+  (`sites/src/page-tools.ts`) adds them to the answer on its way out, so a
+  page with none is byte for byte what it was. `toolsPolicyHeader` opens the
+  Content Security Policy for Levuche's own script at its one address and the
+  tools that are on; never for inline code. The `ETag` and cache key carry
+  `toolsTag`.
+- **The script** (`sites/src/tools-script.ts`, at `/levuche/tools.js`) is the
+  same for every page. It keeps what happens in a form, buyers' addresses and
+  codes in the address from the tools. It loads nothing where the browser
+  sends Global Privacy Control or Do Not Track.
+- **The choice.** Every tool but Plausible and Crisp waits for a yes, in every
+  country: one rule needs no guess at where someone is. "No" is as big and as
+  near as "Yes". The answer stays in the visitor's browser for six months, by
+  tool: one added later is asked about again. After a no, what the tool left
+  is cleared and the page opens afresh.
+- **What visitors read.** `/levuche/cookies` ("Cookies and tools", linked in
+  the footer's small print) says what each tool gets, keeps and who runs it,
+  and has the choice in it. The same text goes under the Privacy policy the
+  creator wrote in Levuche, as it's drawn: their own text and its versions
+  aren't changed. The question is in the six languages visitors' words come
+  in; the longer text is in English for now.
+- **Crisp** is a link that opens its chat in a new tab: no script and no
+  cookie on the page.
+- **The team** stops every tool, one tool, or one page's on `/staff/tools`,
+  from the next visit on. The owner sees "Stopped by Levuche"; the reason is
+  the team's. Nothing here is offered to AI agents.
+
+To add a tool: an entry in `TOOLS`, how it starts in `START` in the script,
+and a line in `docs/help/page-tools.md`. `page-tools.test.ts` (both) checks the
+ID, the words, and that it loads from an address its policy lets through. Try
+it with a real account on dev before it goes live: only that shows what a
+company's script asks for today.
+
 ## Page stats
 
-Creator pages run no scripts and set no cookies but the three a visitor's own
+Creator pages at levuche.page run no scripts (on its own domain one can have
+[tools](#tools-on-a-page), after the visitor's yes) and set no cookies but the three a visitor's own
 press asks for (see [Page states](#page-states),
 [A buyer's account](#a-buyers-account-381) and
 [The buy form](#the-buy-form-kept-for-the-way-back)), so their
