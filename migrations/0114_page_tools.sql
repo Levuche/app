@@ -48,3 +48,17 @@ CREATE TABLE page_tool_wishes (
   who TEXT NOT NULL CHECK (length(who) BETWEEN 1 AND 200),
   at TEXT NOT NULL
 );
+
+-- A page's test link: its draft at its levuche.page address with its tools
+-- running, for whoever has the link, before it has a domain or is bought.
+-- One a page; a new one ends the one before. The code is kept as it is, as
+-- preview_links' is, so the screen can show the link again.
+CREATE TABLE page_tool_tests (
+  site_id TEXT PRIMARY KEY REFERENCES sites (id) ON DELETE CASCADE,
+  code TEXT NOT NULL UNIQUE CHECK (length(code) = 32),
+  -- The link ends when the page changes hands.
+  workspace_id TEXT NOT NULL,
+  made_by TEXT NOT NULL CHECK (length(made_by) BETWEEN 1 AND 200),
+  made_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL
+);

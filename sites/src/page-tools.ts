@@ -10,6 +10,7 @@ import {
   type ToolGroup,
   type ToolOn,
   TOOLS,
+  TEST_QUERY,
   TOOLS_PAGE,
   TOOLS_SCRIPT,
   toolsTag,
@@ -193,9 +194,15 @@ const escape = (text: string) =>
  * On the page about the tools the question is part of the page (`lv-here`).
  */
 const STYLE = `
-#lv-ask,#lv-ask-quiet,#lv-chat{all:initial;box-sizing:border-box;font:400 15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1e1b4b}
+#lv-ask,#lv-ask-quiet,#lv-chat,#lv-test{all:initial;box-sizing:border-box;font:400 15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1e1b4b}
 #lv-ask[hidden],#lv-ask-quiet[hidden]{display:none!important}
 #lv-ask,#lv-ask-quiet{position:fixed;z-index:2147483000;inset-inline:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:460px;max-height:calc(100dvh - 24px);overflow:auto;margin-inline:auto 0;padding:18px;border:1px solid #d6d3e8;border-radius:16px;background:#fff;box-shadow:0 8px 32px rgba(15,12,41,.28);display:block}
+#lv-test{display:block;padding:14px 16px;border-bottom:2px solid #1e1b4b;background:#fff4cc}
+#lv-test *{box-sizing:border-box;font:inherit;color:inherit}
+#lv-test p,#lv-test ul,#lv-test li{margin:0 auto;padding:0;max-width:720px;list-style:none}
+#lv-test ul{display:grid;gap:4px;margin-top:8px}
+#lv-test a{display:inline-block;min-height:24px;margin-top:6px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#lv-test #lv-test-title,#lv-test b{font-weight:700}
 #lv-ask *{box-sizing:border-box;font:inherit;color:inherit}
 #lv-ask p{margin:0 0 12px}
 #lv-ask #lv-ask-title{font-weight:700;font-size:17px;margin-bottom:4px}
@@ -212,13 +219,13 @@ const STYLE = `
 #lv-chat:hover{text-decoration:underline;text-underline-offset:3px}
 #lv-chat svg{display:block;width:20px;height:20px}
 .lv-sr{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
-#lv-ask :focus-visible,#lv-chat:focus-visible{outline:3px solid #6d5dfc;outline-offset:2px}
+#lv-test :focus-visible,#lv-ask :focus-visible,#lv-chat:focus-visible{outline:3px solid #6d5dfc;outline-offset:2px}
 @media(prefers-color-scheme:dark){#lv-ask,#lv-ask-quiet{background:#1b1930;color:#f4f3ff;border-color:#46426b}#lv-ask button{background:#f4f3ff;border-color:#f4f3ff;color:#1b1930}#lv-ask details button{color:#f4f3ff}#lv-ask input{accent-color:#a79bff}}
 .lv-here{position:static!important;max-width:560px!important;max-height:none!important;margin:16px 0!important;box-shadow:none!important}
 body:has(#lv-chat) [data-page-footer]:not(:has(~[data-page-footer])){padding-bottom:136px}
 @media(min-width:640px){#lv-chat{inset-inline-end:24px;bottom:80px}}
 @media(max-width:639px){body:has(header[data-page-menu=shelf]) #lv-chat{bottom:144px}}
-@media print{#lv-ask,#lv-ask-quiet,#lv-chat{display:none!important}}
+@media print{#lv-test,#lv-ask,#lv-ask-quiet,#lv-chat{display:none!important}}
 `.replace(/\n/g, '');
 
 const CHAT_ICON =
@@ -236,6 +243,43 @@ function listed(names: string[], lang: string) {
   }
 }
 
+/** What a test page says about each tool: its owner reads it, in English. */
+const TEST_WORDS = {
+  wait: 'Waiting for your yes to cookies.',
+  no: 'Off, because you said no. Choose “Cookies and tools” to change it.',
+  loading: 'Loading…',
+  loaded: 'Loaded. Now look for this visit in your account there.',
+  failed:
+    'It didn’t load. Check its ID, or turn off your ad blocker for this page.',
+  quiet:
+    'Off, because your browser asks sites not to track you. Try another browser.',
+};
+
+/** The strip at the top of a test page (`TEST_QUERY`). */
+function testStrip(on: readonly ToolOn[], left: string, base: string) {
+  const how = (tool: ToolOn['tool']) =>
+    TOOLS[tool].group === null
+      ? 'Press the chat button to try it.'
+      : TOOLS[tool].asks
+        ? TEST_WORDS.wait
+        : TEST_WORDS.loading;
+  return (
+    `<section id="lv-test" lang="en" dir="ltr" aria-labelledby="lv-test-title">` +
+    `<p id="lv-test-title">Test page for your tools</p>` +
+    `<p>Only people with your link see this. It works for ${escape(left)}. Forms and buying are off here.</p>` +
+    (on.length
+      ? `<ul>${on
+          .map(
+            ({ tool }) =>
+              `<li data-test-tool="${tool}"><b>${escape(TOOLS[tool].name)}</b> <span role="status" data-how="wait">${escape(how(tool))}</span></li>`
+          )
+          .join('')}</ul>`
+      : `<p>No tool is on. Turn one on in Levuche, then open this page again.</p>`) +
+    `<p><a href="${escape(`${base}/?${TEST_QUERY}=end`)}">Leave the test page</a></p>` +
+    `</section>`
+  );
+}
+
 /** Whether a page needs the script: a chat button alone doesn't. */
 const scripted = (on: readonly ToolOn[]) =>
   on.some(({ tool }) => TOOLS[tool].group !== null);
@@ -249,9 +293,16 @@ export function withTools(
   html: string,
   on: readonly ToolOn[],
   base: string,
-  { manage = false }: { manage?: boolean } = {}
+  {
+    manage = false,
+    test = null,
+  }: {
+    manage?: boolean;
+    /** How long is left of a test page's link, in words. */
+    test?: string | null;
+  } = {}
 ): string {
-  if (!on.length) return html;
+  if (!on.length && test === null) return html;
   const lang = langOf(html);
   const words = WORDS[lang];
   // For a page in a language with no words of its own, which can run the
@@ -303,6 +354,7 @@ export function withTools(
         // in one, and is written as code all the same.
         `<script type="application/json" id="lv-tools">${JSON.stringify({
           manage,
+          ...(test === null ? {} : { test: TEST_WORDS }),
           tools: on
             .filter(({ tool }) => TOOLS[tool].group !== null)
             .map(({ tool, value }) => ({
@@ -321,7 +373,9 @@ export function withTools(
   if (end === -1) return html;
   const opened = /<body\b[^>]*>/.exec(html);
   const from = opened ? opened.index + opened[0].length : 0;
-  const body = withFooterLink(html.slice(from, end), page, words.page);
+  const body = on.length
+    ? withFooterLink(html.slice(from, end), page, words.page)
+    : html.slice(from, end);
   // Under the page's title on the page about them; first of all elsewhere,
   // so a keyboard or a screen reader meets the question before the page.
   const under = manage ? body.lastIndexOf('</h1>') : -1;
@@ -329,6 +383,7 @@ export function withTools(
   return (
     html.slice(0, from) +
     style +
+    (test === null ? '' : testStrip(on, test, base)) +
     body.slice(0, at) +
     ask +
     quiet +

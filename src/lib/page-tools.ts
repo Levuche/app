@@ -14,6 +14,7 @@
  * and node's tests use them.
  */
 import type { D1Database } from '@cloudflare/workers-types';
+import { DAY_MS, newPreviewCode } from './preview-link.ts';
 
 export const TOOL_NAMES = [
   'crisp',
@@ -378,6 +379,20 @@ export function toolsPolicy(on: readonly ToolOn[], level = '##'): string {
   ].join('\n\n');
 }
 
+/** The query a test link carries, and the cookie that keeps it after. */
+export const TEST_QUERY = 'try-tools';
+export const TEST_COOKIE = 'lv-try-tools';
+
+/** A page's test link, while it works. */
+export interface ToolTest {
+  code: string;
+  endsAt: string;
+}
+
+/** A test link's address, from the page's own levuche.page address. */
+export const testAddress = (base: string, code: string) =>
+  `${base}/?${TEST_QUERY}=${code}`;
+
 /** The heading over that text, where it stands under a Privacy policy. */
 export const TOOLS_POLICY_TITLE = 'Cookies and tools on this page';
 
@@ -521,6 +536,45 @@ export function pageTools(db: D1Database, siteId: string) {
         all: what.includes('all') || what.includes(`site:${siteId}`),
         tools: TOOL_NAMES.filter((tool) => what.includes(`tool:${tool}`)),
       };
+    },
+
+    /** The page's test link, while it works. */
+    async test(now = new Date()): Promise<ToolTest | null> {
+      return db
+        .prepare(
+          `SELECT code, ends_at AS endsAt FROM page_tool_tests
+           WHERE site_id = ?1 AND ends_at > ?2`
+        )
+        .bind(siteId, now.toISOString())
+        .first<ToolTest>();
+    },
+
+    /** Makes a test link for a day; the one before ends at once. */
+    async makeTest(who: string, now = new Date()): Promise<ToolTest> {
+      const test = {
+        code: newPreviewCode(),
+        endsAt: new Date(now.getTime() + DAY_MS).toISOString(),
+      };
+      await db
+        .prepare(
+          `INSERT INTO page_tool_tests
+             (site_id, code, workspace_id, made_by, made_at, ends_at)
+           SELECT id, ?2, workspace_id, ?3, ?4, ?5 FROM sites WHERE id = ?1
+           ON CONFLICT (site_id) DO UPDATE SET
+             code = excluded.code, workspace_id = excluded.workspace_id,
+             made_by = excluded.made_by, made_at = excluded.made_at,
+             ends_at = excluded.ends_at`
+        )
+        .bind(siteId, test.code, who, now.toISOString(), test.endsAt)
+        .run();
+      return test;
+    },
+
+    async endTest() {
+      await db
+        .prepare('DELETE FROM page_tool_tests WHERE site_id = ?1')
+        .bind(siteId)
+        .run();
     },
 
     /** Asked for tools without a domain; counted once a page. */

@@ -27,6 +27,11 @@ export const TOOLS_JS = String.raw`(function (w, d) {
   var conf;
   try { conf = JSON.parse(box.textContent); } catch (e) { return; }
   var ask = d.getElementById('lv-ask');
+  // On a test page (conf.test) its owner reads how each tool is doing.
+  function tell(tool, how) {
+    var line = conf.test && d.querySelector('[data-test-tool="' + tool + '"] [data-how]');
+    if (line) { line.textContent = conf.test[how]; line.setAttribute('data-how', how); }
+  }
   var nav = w.navigator;
   var KEY = 'levuche-tools';
   var KEEP = 183 * 864e5;
@@ -62,6 +67,7 @@ export const TOOLS_JS = String.raw`(function (w, d) {
   if (nav.globalPrivacyControl === true || nav.doNotTrack === '1' || w.doNotTrack === '1') {
     var quiet = d.getElementById('lv-ask-quiet');
     if (conf.manage && quiet) quiet.hidden = false;
+    conf.tools.forEach(function (one) { tell(one.tool, 'quiet'); });
     // A yes from before the browser said so has left things behind.
     var said = read();
     conf.tools.forEach(function (one) { if (said && agreed(one, said)) clear(one.leaves); });
@@ -134,9 +140,13 @@ export const TOOLS_JS = String.raw`(function (w, d) {
     return conf.tools.filter(function (one) { return one.asks; }).map(function (one) { return one.group; })
       .filter(function (group, at, all) { return all.indexOf(group) === at; });
   }
+  var now = null;
   function add(src) {
-    var script = d.createElement('script');
+    var script = d.createElement('script'), tool = now;
     script.async = true;
+    script.onload = function () { tell(tool, 'loaded'); };
+    script.onerror = function () { tell(tool, 'failed'); };
+    tell(tool, 'loading');
     script.src = src;
     d.head.appendChild(script);
   }
@@ -147,7 +157,7 @@ export const TOOLS_JS = String.raw`(function (w, d) {
       function gtag() { w.dataLayer.push(arguments); }
       gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
       gtag('js', new Date());
-      gtag('config', id, { allow_google_signals: false, allow_ad_personalization_signals: false, page_location: w.location.href.split('#')[0] });
+      gtag('config', id, { cookie_domain: conf.test ? 'none' : 'auto', allow_google_signals: false, allow_ad_personalization_signals: false, page_location: w.location.href.split('#')[0] });
       add('https://www.googletagmanager.com/gtag/js?id=' + id);
     },
     plausible: function (id) {
@@ -234,6 +244,7 @@ export const TOOLS_JS = String.raw`(function (w, d) {
     tidyAddress();
     due.forEach(function (one) {
       ran[one.tool] = true;
+      now = one.tool;
       try { START[one.tool](one.id); } catch (e) {}
     });
   }
@@ -241,18 +252,19 @@ export const TOOLS_JS = String.raw`(function (w, d) {
   function decide(yes) {
     var before = read();
     keep(yes);
-    var now = { asked: askingNow(), yes: yes };
+    var given = { asked: askingNow(), yes: yes };
     var stopped = conf.tools.filter(function (one) {
-      return !agreed(one, now) && (ran[one.tool] || agreed(one, before));
+      return !agreed(one, given) && (ran[one.tool] || agreed(one, before));
     });
     if (ask) ask.hidden = !conf.manage;
     said(yes);
+    conf.tools.forEach(function (one) { if (!agreed(one, given)) tell(one.tool, 'no'); });
     if (stopped.length) {
       stopped.forEach(function (one) { off(one.tool, one.id); clear(one.leaves); });
       w.location.reload();
       return;
     }
-    run(now);
+    run(given);
   }
   // A page kept open, in another tab or behind the Back button, follows an
   // answer given since.
@@ -292,6 +304,7 @@ export const TOOLS_JS = String.raw`(function (w, d) {
       if (known) said(kept.yes);
       if (!known || conf.manage) ask.hidden = false;
     }
+    if (known) conf.tools.forEach(function (one) { if (!agreed(one, kept)) tell(one.tool, 'no'); });
     run(kept);
   }
 

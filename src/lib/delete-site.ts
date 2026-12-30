@@ -126,6 +126,7 @@ export async function purgeDeletedSites(
       db.prepare('DELETE FROM page_tools WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM page_tool_changes WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM page_tool_wishes WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM page_tool_tests WHERE site_id = ?1').bind(id),
       db
         .prepare(`DELETE FROM page_tool_stops WHERE what = 'site:' || ?1`)
         .bind(id),

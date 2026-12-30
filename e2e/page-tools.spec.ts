@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import {
   toolsPolicyHeader,
@@ -31,10 +32,21 @@ const card = (page: Page, tool: ToolName) =>
   page.locator(`[data-tool="${tool}"]`);
 const toast = (page: Page) => page.locator('[data-toast]');
 
-async function picture(page: Page, info: TestInfo, name: string) {
+/**
+ * Kept with the help guides' pictures (ci.yml), so the screens can be looked
+ * at without running a browser. `view` keeps to what fits on the screen, for
+ * what floats over the page.
+ */
+async function picture(page: Page, info: TestInfo, name: string, view = false) {
   await page.screenshot({
-    path: info.outputPath(`${name}-${info.project.name}.png`),
-    fullPage: !name.startsWith('ask'),
+    path: join(
+      'test-results',
+      'help-pictures',
+      'tools',
+      `${name}-${info.project.name}.png`
+    ),
+    fullPage: !view,
+    animations: 'disabled',
   });
 }
 
@@ -44,6 +56,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
 }, info) => {
   const id = await teamPage(page, request, newCreator());
   await page.goto(`${APP}/sites/${id}/settings?open=tools`);
+  await picture(page, info, 'owner-0-settings', true);
   await page.getByRole('link', { name: 'Choose tools' }).click();
   await expect(page).toHaveURL(`${APP}/sites/${id}/tools`);
   await expect(
@@ -54,18 +67,19 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   );
   await expectNoA11yViolations(page);
   await expectCleanLayout(page, info, 'tools-none');
-  await picture(page, info, 'tools-none');
+  await picture(page, info, 'owner-1-start');
 
   // The wrong ID says which one is needed, and keeps what was typed.
   const google = card(page, 'google-analytics');
   await google.getByRole('button', { name: 'Set up Google Analytics' }).click();
   const box = google.getByLabel('Measurement ID');
+  await picture(page, info, 'owner-2-set-up', true);
   await box.fill('GTM-ABC123');
   await google.getByRole('button', { name: 'Turn on' }).click();
   await expect(google).toContainText('That’s a Google Tag Manager ID');
   await expect(box).toHaveValue('GTM-ABC123');
   await expectNoA11yViolations(page);
-  await picture(page, info, 'tools-wrong');
+  await picture(page, info, 'owner-3-wrong-id', true);
 
   // Its whole code works too: only the ID is kept.
   await box.fill(
@@ -73,6 +87,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   );
   await google.getByRole('button', { name: 'Turn on' }).click();
   await expect(toast(page)).toContainText('Google Analytics is on');
+  await picture(page, info, 'owner-4-on-toast', true);
   await expect(google.locator('[data-tool-id]')).toHaveText('G-AB12CD34EF');
   await expect(google.locator('[data-chip]')).toHaveText(
     'Waiting for your domain'
@@ -89,6 +104,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   await clarity.getByLabel('Project ID').fill('ab12cd34ef');
   await clarity.getByRole('button', { name: 'Turn on' }).click();
   await expect(clarity).toContainText('Tick this to turn it on.');
+  await picture(page, info, 'owner-5-clarity-tick', true);
   await clarity.getByText('My page isn’t for people under 18.').click();
   await clarity.getByRole('button', { name: 'Turn on' }).click();
   await expect(clarity.locator('[data-tool-id]')).toHaveText('ab12cd34ef');
@@ -97,12 +113,16 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
     .getByRole('button', { name: 'Turn Google Analytics off' })
     .click();
   await expect(google.locator('[data-chip]')).toHaveText('Off');
+  await expect(toast(page).last()).toContainText('Google Analytics is off');
+  await picture(page, info, 'owner-6-off', true);
   // A new ID leaves it off.
   await google
     .getByRole('button', { name: 'Change the ID for Google Analytics' })
     .click();
   await google.getByLabel('Measurement ID').fill('G-ZZ12CD34EF');
   await google.getByRole('button', { name: 'Save ID' }).click();
+  await expect(toast(page).last()).toContainText('ID changed');
+  await picture(page, info, 'owner-7-id-changed', true);
   await expect(google.locator('[data-tool-id]')).toHaveText('G-ZZ12CD34EF');
   await expect(google.locator('[data-chip]')).toHaveText('Off');
   await expect(page.locator('[data-tool-changes]')).toContainText(
@@ -110,7 +130,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   );
   await expectNoA11yViolations(page);
   expect(await findLayoutProblems(page)).toEqual([]);
-  await picture(page, info, 'tools-some');
+  await picture(page, info, 'owner-8-some-on');
 
   // Removing asks first.
   await clarity
@@ -118,6 +138,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
     .click();
   const ask = page.getByRole('dialog', { name: 'Remove Microsoft Clarity?' });
   await expect(ask).toBeVisible();
+  await picture(page, info, 'owner-9-remove', true);
   await expectNoA11yViolations(page);
   await ask.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(clarity).toHaveAttribute('data-tool-state', 'none');
@@ -135,7 +156,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
 test('an editor sees what’s on and can’t change it', async ({
   page,
   request,
-}) => {
+}, info) => {
   const owner = newCreator();
   const editor = newCreator();
   const id = await teamPage(page, request, owner, { [editor]: 'editor' });
@@ -153,6 +174,8 @@ test('an editor sees what’s on and can’t change it', async ({
   await expect(
     page.getByText('Only the owner and admins can change this page’s tools.')
   ).toBeVisible();
+
+  await picture(page, info, 'team-2-editor');
 
   // An admin can.
   await setRole(request, id, editor, 'admin');
@@ -181,12 +204,102 @@ test('the team stops a tool everywhere and starts it again', async ({
   const stopped = page.locator('[data-tool-stop="tool:pinterest-tag"]');
   await expect(stopped).toContainText('Pinterest tag, on every page');
   await expectCleanLayout(page, info, 'staff-tools');
-  await picture(page, info, 'staff-tools');
+  await picture(page, info, 'team-1-stopped');
   await stopped
     .getByRole('button', { name: 'Start again: Pinterest tag, on every page' })
     .click();
   await expect(page.getByRole('status').first()).toHaveText('Started again.');
   await expect(stopped).toHaveCount(0);
+});
+
+test('a page never bought tries its tools on a test page', async ({
+  page,
+  request,
+}, info) => {
+  // Every company's address answers with an empty script, but for one that
+  // an ad blocker would stop.
+  const asked: string[] = [];
+  await page.context().route(/^https:\/\//, (route) => {
+    const { href } = new URL(route.request().url());
+    asked.push(href);
+    return href.includes('connect.facebook.net')
+      ? route.abort('blockedbyclient')
+      : route.fulfill({ contentType: 'text/javascript', body: '' });
+  });
+  const id = await teamPage(page, request, newCreator());
+  await page.goto(`${APP}/sites/${id}/tools`);
+  const box = page.locator('[data-tools-test]');
+  await box.getByRole('button', { name: 'Make a test link' }).click();
+  await expect(box).toContainText('Turn on a tool first');
+  await picture(page, info, 'try-1-needs-a-tool', true);
+
+  for (const [tool, label] of [
+    ['crisp', 'Website ID'],
+    ['google-analytics', 'Measurement ID'],
+    ['meta-pixel', 'Pixel ID'],
+  ] as const) {
+    const one = card(page, tool);
+    await one.getByRole('button', { name: /^Set up / }).click();
+    await one.getByLabel(label).fill(TOOLS[tool].example);
+    await one.getByRole('button', { name: 'Turn on', exact: true }).click();
+    await expect(one).toHaveAttribute('data-tool-state', 'on');
+  }
+  await box.getByRole('button', { name: 'Make a test link' }).click();
+  await expect(box).toHaveAttribute('data-tools-test', 'on');
+  await expect(toast(page).last()).toContainText('Your test link is ready');
+  await expectNoA11yViolations(page);
+  await expectCleanLayout(page, info, 'tools-test-link');
+  await picture(page, info, 'try-2-link', true);
+  const href = (await page.locator('[data-test-link]').innerText()).trim();
+
+  // The page was never published: only the link shows it.
+  const plain = await page.request.get(href.replace(/\?.*$/, ''));
+  expect(plain.status()).toBe(404);
+  asked.length = 0;
+  await page.goto(href);
+  expect(page.url()).not.toContain('try-tools');
+  const strip = page.locator('#lv-test');
+  const line = (tool: ToolName) =>
+    strip.locator(`[data-test-tool="${tool}"] [data-how]`);
+  await expect(line('google-analytics')).toHaveText(
+    'Waiting for your yes to cookies.'
+  );
+  await expect(line('crisp')).toHaveText('Press the chat button to try it.');
+  expect(asked).toEqual([]);
+  await expectNoA11yViolations(page);
+  await picture(page, info, 'try-3-asked', true);
+
+  await page.getByRole('button', { name: 'Yes, that’s fine' }).click();
+  await expect(line('google-analytics')).toContainText('Loaded.');
+  await expect(line('meta-pixel')).toContainText('It didn’t load.');
+  expect(asked).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining('googletagmanager.com/gtag/js?id=G-'),
+    ])
+  );
+  await picture(page, info, 'try-4-loaded', true);
+
+  await page.getByRole('link', { name: 'Cookies and tools' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Cookies and tools on this page'
+  );
+  await expectNoA11yViolations(page);
+  await picture(page, info, 'try-5-cookies-and-tools');
+  await page.getByRole('button', { name: 'No, thanks' }).click();
+  await expect(line('google-analytics')).toContainText('Off, because you said');
+
+  await page.getByRole('link', { name: 'Leave the test page' }).click();
+  await expect(strip).toHaveCount(0);
+
+  // Stopped, the link shows nothing of the page.
+  await page.goto(`${APP}/sites/${id}/tools`);
+  await box.getByRole('button', { name: 'Stop the link' }).click();
+  await expect(box).toHaveAttribute('data-tools-test', 'off');
+  await page.goto(href);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'This test page has ended'
+  );
+  await picture(page, info, 'try-6-ended', true);
 });
 
 const HOME = 'https://www.e2e-tools.example.com';
@@ -255,7 +368,7 @@ test('a visitor is asked first, and a no loads nothing', async ({
   await expect(box).toBeVisible();
   expect(asked).toEqual([]);
   await expectNoA11yViolations(page);
-  await picture(page, info, 'ask');
+  await picture(page, info, 'visitor-1-asked', true);
 
   // Refusing is one press, and the page stays as it was.
   await box.getByRole('button', { name: 'No, thanks' }).click();
@@ -274,14 +387,14 @@ test('a visitor is asked first, and a no loads nothing', async ({
   ];
   expect(one.y + one.height).toBeLessThanOrEqual(other.y);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await picture(page, info, 'ask-chat');
+  await picture(page, info, 'visitor-2-chat', true);
 
   // A change of mind, from the footer's link.
   await page.getByRole('link', { name: 'Cookies and tools' }).click();
   await expect(page).toHaveURL(`${HOME}/levuche/cookies`);
   await expect(box).toBeVisible();
   await expect(box).toContainText('You said no.');
-  await picture(page, info, 'tools-manage');
+  await picture(page, info, 'visitor-3-change');
   await box.getByText('Choose which').click();
   await box.getByText('Counting visits').click();
   await box.getByRole('button', { name: 'Save my choice' }).click();

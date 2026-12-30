@@ -399,3 +399,23 @@ test('a language with no words of its own gets English, read as English', () => 
   assert.match(html, /id="lv-ask" lang="en" dir="ltr"/);
   assert.match(html, /Google Analytics and Microsoft Clarity/);
 });
+
+test('a test page says how each tool is doing', () => {
+  const html = withTools(PAGE, on('crisp', 'google-analytics'), BASE, {
+    test: '23 hours',
+  });
+  assert.match(html, /<section id="lv-test"[^>]*>.*It works for 23 hours\./);
+  assert.match(
+    html,
+    /data-test-tool="crisp"><b>Crisp chat<\/b>[^<]*<span[^>]*>Press the chat button/
+  );
+  assert.match(
+    html,
+    /data-test-tool="google-analytics"><b>Google Analytics<\/b>[^<]*<span[^>]*>Waiting for your yes/
+  );
+  assert.match(html, /"test":\{"wait":/);
+  // With none on, only that.
+  const none = withTools(PAGE, [], BASE, { test: '1 hour' });
+  assert.match(none, /No tool is on/);
+  assert.doesNotMatch(none, /<script|data-tools-link/);
+});

@@ -177,6 +177,7 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
   const tools = pageTools(db, site.id);
   await tools.save('clarity', 'ab12cd34ef', 'u');
   await tools.wish('u');
+  await tools.makeTest('u');
   // Where its events went, and one still to send.
   await eventAddresses(db, site.id).add(
     'https://hooks.example.com/a',
@@ -300,6 +301,7 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'page_tools',
     'page_tool_changes',
     'page_tool_wishes',
+    'page_tool_tests',
     'summary_stops',
     'summary_runs',
     'service_orders',

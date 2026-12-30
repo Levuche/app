@@ -20,8 +20,8 @@ company yourself. Levuche doesn't charge for tools.
 ## Before you start
 
 Tools run on [your own domain](own-domain.md), such as www.yourname.com, and
-not on your levuche.page address. You can set them up before your domain is
-ready. They start once it is.
+not on your levuche.page address. You can set them up and try them before you
+buy anything. They start for your visitors once your domain is ready.
 
 ## Turn on a tool
 
@@ -36,6 +36,24 @@ ready. They start once it is.
 
 Then open **Check that it works** on the tool's card, and follow it once on
 your live page.
+
+## Try it first, free
+
+You don't need a domain, or a page that's live, to see your tools work.
+
+1. Turn on at least one tool.
+2. Under **Try them first, free**, choose **Make a test link**.
+3. Choose **Open the test page**. It's your page as it is now, with your tools
+   running. A yellow strip at the top says how each one is doing.
+4. Say yes to cookies. When a tool says **Loaded**, look for your visit in
+   your account there.
+
+Only people with the link see the test page, and it works for a day. Forms and
+buying are off on it. Choose **Leave the test page** to see your page as
+visitors do.
+
+When it all works, get [your own domain](own-domain.md), and the same tools
+start for everyone.
 
 ## What your visitors see
 
@@ -89,8 +107,8 @@ that runs on your page, so it needs no domain. See
 
 - **"That doesn't look like…"**: you may have copied a different ID. Look for
   the one that has the same shape as the example in the box.
-- **The tool shows no visits**: open your page at your own domain, and say yes
-  to cookies. An ad blocker in your browser can also stop it, so try another
+- **The tool shows no visits**: open your page at your own domain or your test
+  link, and say yes to cookies. An ad blocker in your browser can also stop it, so try another
   browser. Some tools take a day to show their first numbers.
 - **It says "Waiting for your domain"**: your domain isn't connected yet, or
   its year has ended. Open **Your own domain** in Settings.

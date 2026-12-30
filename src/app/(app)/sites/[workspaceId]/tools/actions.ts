@@ -129,6 +129,37 @@ export const removeTool = siteAction(
   }
 );
 
+/** Makes the page's test link, for a day; the one before stops. */
+export const makeTestLink = siteAction(
+  'pageTools',
+  guard,
+  async (access: Site, _: ToolState, _form: FormData): Promise<ToolState> => {
+    const store = pageTools(await database(), access.site.id);
+    const { tools, all } = await store.stops();
+    const on = (await store.list()).some(
+      (one) => one.on && !all && !tools.includes(one.tool)
+    );
+    if (!on) return { failed: 'Turn on a tool first, then make a test link.' };
+    await store.makeTest(access.userId);
+    redraw(access);
+    return {
+      said: 'Your test link is ready',
+      detail: 'Open it to see your tools working. It works for a day.',
+    };
+  }
+);
+
+/** Stops the page's test link at once. */
+export const stopTestLink = siteAction(
+  'pageTools',
+  guard,
+  async (access: Site, _: ToolState, _form: FormData): Promise<ToolState> => {
+    await pageTools(await database(), access.site.id).endTest();
+    redraw(access);
+    return { said: 'Test link stopped', detail: 'Nobody can open it now.' };
+  }
+);
+
 /** Counts a page that wants tools without its own domain. */
 export const wishForTools = siteAction(
   'pageTools',

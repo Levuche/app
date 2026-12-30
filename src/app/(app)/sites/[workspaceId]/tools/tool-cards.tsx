@@ -14,11 +14,15 @@ import { ConfirmDialog } from '@/components/app-ui/dialog';
 import { ErrorIcon, TextField } from '@/components/app-ui/field';
 import { StatusChip } from '@/components/app-ui/status';
 import { useToast } from '@/components/app-ui/toast';
+import { CopyAddress } from '@/components/copy-address';
+import { buttonClasses } from '@/lib/button';
 import { LocalTime } from '@/components/local-time';
 import { type ToolName, TOOLS } from '@/lib/page-tools';
 import {
+  makeTestLink,
   removeTool,
   saveTool,
+  stopTestLink,
   type ToolState,
   turnTool,
   wishForTools,
@@ -456,5 +460,97 @@ export function Wish({
       </Button>
       <Failed state={state} />
     </form>
+  );
+}
+
+/**
+ * Trying the tools before the page has a domain: a link to a test page where
+ * they run, for a day. What's said is held here, over both of its states.
+ */
+export function TestLink({
+  workspaceId,
+  link,
+}: {
+  workspaceId: string;
+  link: { href: string; left: string } | null;
+}) {
+  const [made, make, making] = useActionState(makeTestLink, EMPTY);
+  const [stopped, stop, stopping] = useActionState(stopTestLink, EMPTY);
+  useSaid(made);
+  useSaid(stopped);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that was pressed gives way to the link, or the other way.
+  useEffect(() => {
+    if (made.said || stopped.said) heading.current?.focus();
+  }, [made, stopped]);
+  const busy = making || stopping;
+  return (
+    <section
+      data-tools-test={link ? 'on' : 'off'}
+      aria-labelledby="test-heading"
+      className="bg-lv-surface border-lv-line rounded-app-lg flex max-w-180 flex-col items-start gap-4 border p-5"
+    >
+      <h2
+        ref={heading}
+        id="test-heading"
+        tabIndex={-1}
+        className="text-app-title text-lv-text m-0 font-semibold outline-none"
+      >
+        Try them first, free
+      </h2>
+      <p className="m-0">
+        Open a test page with your tools running, before you buy anything. It’s
+        your page as it is now, and only people with the link see it.
+      </p>
+      {link ? (
+        <>
+          <p
+            data-test-link
+            className="bg-lv-surface-2 rounded-app-md m-0 w-full p-3 font-mono wrap-anywhere"
+          >
+            {link.href}
+          </p>
+          <p className="text-lv-text-2 text-app-small m-0">
+            Works for {link.left}.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={link.href}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClasses('primary')}
+            >
+              Open the test page
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            <CopyAddress
+              address=""
+              url={link.href}
+              label="Copy the test link"
+            />
+            <form action={stop}>
+              <input type="hidden" name="workspaceId" value={workspaceId} />
+              <Button
+                type="submit"
+                look="quiet"
+                loading={stopping}
+                disabled={busy}
+              >
+                Stop the link
+              </Button>
+            </form>
+          </div>
+          <Failed state={stopped} />
+        </>
+      ) : (
+        <form action={make} className="flex flex-col items-start gap-2">
+          <input type="hidden" name="workspaceId" value={workspaceId} />
+          <Button type="submit" look="primary" loading={making} disabled={busy}>
+            Make a test link
+          </Button>
+          <Failed state={made} />
+        </form>
+      )}
+    </section>
   );
 }

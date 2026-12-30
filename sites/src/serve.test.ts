@@ -195,6 +195,14 @@ async function liveSite(workspaceId: string, handle: string) {
   return { store, site };
 }
 
+/** A page that was made and never published. */
+async function draftSite(workspaceId: string, handle: string) {
+  const store = siteStore(env.DB, { workspaceId });
+  const site = await store.create(handle, starterBlocks(handle));
+  assert.ok(site);
+  return { store, site };
+}
+
 test('addresses: a handle per subdomain, or per path on the dev host', () => {
   const config = {
     SITES_DOMAIN: 'levuche.page',
@@ -1539,6 +1547,95 @@ test('tools run on the own domain only, and stop at once', async () => {
   assert.equal(handle.status, 200);
   assert.doesNotMatch(await handle.text(), /lv-ask|tools\.js/);
   assert.doesNotMatch(handle.headers.get('Content-Security-Policy')!, /script/);
+});
+
+test('a test link runs a page’s tools on its draft, for whoever has it', async () => {
+  // Never bought or published: that's who it's for.
+  const { site } = await draftSite('ws-try', 'try-tools');
+  const tools = pageTools(env.DB, site.id);
+  await tools.save('google-analytics', 'G-AB12CD34EF', 'u1');
+  await tools.save('crisp', '1a2b3c4d-1234-4abc-9def-1234567890ab', 'u1');
+  const { code } = await tools.makeTest('u1');
+  const home = 'https://try-tools.levuche.page/';
+  const at = (url: string, cookie = '', method = 'GET') =>
+    serve(
+      new Request(url, { method, headers: cookie ? { Cookie: cookie } : {} }),
+      env,
+      {
+        ...renderer,
+        page: async (view) =>
+          `<!DOCTYPE html><html lang="en"><body>${await renderer.page(view)}</body></html>`,
+        policy: async ({ policy }) =>
+          `<!DOCTYPE html><html lang="en"><body><h1>${policy.title}</h1>${policy.body}</body></html>`,
+      }
+    );
+  assert.equal((await at(home)).status, 404);
+
+  // The code leaves the address before any tool can read it.
+  const first = await at(`${home}?utm_source=ig&try-tools=${code}`);
+  assert.equal(first.status, 303);
+  assert.equal(first.headers.get('Location'), `${home}?utm_source=ig`);
+  const set = first.headers.get('Set-Cookie')!;
+  assert.match(set, /HttpOnly/);
+  assert.match(set, /Secure/);
+  const cookie = set.split(';')[0];
+
+  const shown = await at(home, cookie);
+  assert.equal(shown.status, 200);
+  const html = await shown.text();
+  assert.match(html, /Test page for your tools/);
+  assert.match(html, /id="lv-ask"/);
+  assert.match(html, /id="lv-chat"/);
+  assert.doesNotMatch(html, new RegExp(code));
+  const policy = shown.headers.get('Content-Security-Policy')!;
+  assert.match(policy, /form-action 'none'/);
+  assert.match(
+    policy,
+    /script-src https:\/\/try-tools\.levuche\.page\/levuche\/tools\.js/
+  );
+  assert.equal(shown.headers.get('Cache-Control'), 'no-store');
+  assert.match(shown.headers.get('X-Robots-Tag')!, /noindex/);
+  assert.equal((await at(`${home}levuche/tools.js`, cookie)).status, 200);
+  assert.match(
+    await (await at(`${home}levuche/cookies`, cookie)).text(),
+    /Google Analytics/
+  );
+
+  // Nobody else's page, no tool the team stopped, nothing once it's left.
+  const other = await draftSite('ws-try-2', 'try-other');
+  assert.ok(other);
+  assert.equal(
+    (await at(`https://try-other.levuche.page/?try-tools=${code}`)).status,
+    410
+  );
+  const stops = toolStops(env.DB);
+  await stops.stop(`site:${site.id}`, 'a test', 'staff');
+  assert.match(await (await at(home, cookie)).text(), /No tool is on/);
+  await stops.start(`site:${site.id}`);
+  const left = await at(`${home}?try-tools=end`, cookie);
+  assert.equal(left.status, 303);
+  assert.match(left.headers.get('Set-Cookie')!, /Max-Age=0/);
+
+  // A new link ends the one before; stopping it ends both.
+  const next = await tools.makeTest('u1');
+  const gone = await at(home, cookie);
+  assert.equal(gone.status, 410);
+  assert.match(gone.headers.get('Set-Cookie')!, /Max-Age=0/);
+  assert.equal((await at(`${home}?try-tools=${next.code}`)).status, 303);
+  await tools.endTest();
+  assert.equal((await at(`${home}?try-tools=${next.code}`)).status, 410);
+  assert.equal((await at(home)).status, 404);
+});
+
+test('a test link ends after a day', async () => {
+  const { site } = await draftSite('ws-try-day', 'try-day');
+  const tools = pageTools(env.DB, site.id);
+  const { code } = await tools.makeTest('u1', new Date(Date.now() - 864e5));
+  assert.equal(await tools.test(), null);
+  assert.equal(
+    (await get(`https://try-day.levuche.page/?try-tools=${code}`)).status,
+    410
+  );
 });
 
 test('an own domain is looked up once, and its last copy answers while the database is out of reach', async () => {

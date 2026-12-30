@@ -32,6 +32,7 @@ const GUIDES = [
   'Get your page on Google',
   'Stats',
   'Answers',
+  'Tools for your page',
   'Send events to other apps',
   'Sharing a preview link',
   'Versions of your page',

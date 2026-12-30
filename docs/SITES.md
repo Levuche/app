@@ -1509,7 +1509,7 @@ cost.
   thrown away. Google Tag Manager isn't on the list and won't be: it lets
   anyone with that account put any code on the page.
 - **Where.** On the page's own domain while it's ready and paid, and nowhere
-  else: never at a levuche.page address, in a preview, on `/buy`, an order or
+  else: never at a levuche.page address (but for a test link), in a preview, on `/buy`, an order or
   a buyer's account, or in the answer to a form. A change counts from the next
   visit; nothing is published. When the tools can't be read, the page shows
   without them (`byHostname`).
@@ -1528,6 +1528,14 @@ cost.
   near as "Yes". The answer stays in the visitor's browser for six months, by
   tool: one added later is asked about again. After a no, what the tool left
   is cleared and the page opens afresh.
+- **Trying them.** Before the page has a domain, or is bought, an owner or
+  admin makes a test link on the same screen: `?try-tools=<code>` at the
+  page's levuche.page address (`page_tool_tests`, a day, one a page). The
+  Worker swaps the code for a cookie at once and shows the draft with the
+  tools running and a strip that says how each one is doing
+  (`serveToolTest`). Everyone without the link sees the page as before.
+  Nothing on a test page is sold, sent, counted, kept or listed, and the
+  team's stops reach it. "Leave the test page" clears the cookie.
 - **What visitors read.** `/levuche/cookies` ("Cookies and tools", linked in
   the footer's small print) says what each tool gets, keeps and who runs it,
   and has the choice in it. The same text goes under the Privacy policy the

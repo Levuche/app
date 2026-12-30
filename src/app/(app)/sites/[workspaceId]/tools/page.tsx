@@ -11,10 +11,12 @@ import {
   type ToolChange,
   type ToolName,
   TOOLS,
+  testAddress,
   TOOLS_PAGE,
 } from '@/lib/page-tools';
+import { sitesAddress, timeLeft } from '@/lib/preview-link';
 import { database, getSite } from '@/lib/sites';
-import { ToolCards, type ToolView, Wish } from './tool-cards';
+import { TestLink, ToolCards, type ToolView, Wish } from './tool-cards';
 
 type Props = { params: Promise<{ workspaceId: string }> };
 
@@ -56,12 +58,13 @@ export default async function ToolsPage({ params }: Props) {
   const may = allows('pageTools');
   const db = await database();
   const store = pageTools(db, site.id);
-  const [saved, stops, changes, wished, domain] = await Promise.all([
+  const [saved, stops, changes, wished, domain, test] = await Promise.all([
     store.list(),
     store.stops(),
     store.changes(),
     store.wished(),
     domainStore(db, site.id).get(),
+    may ? store.test() : null,
   ]);
   const ready = domain !== null && domainState(domain) === 'live';
   const views = new Map(
@@ -139,6 +142,19 @@ export default async function ToolsPage({ params }: Props) {
         ready={ready}
         may={may}
       />
+      {may && !ready ? (
+        <TestLink
+          workspaceId={workspaceId}
+          link={
+            test
+              ? {
+                  href: testAddress(sitesAddress(site.handle), test.code),
+                  left: timeLeft(test.endsAt),
+                }
+              : null
+          }
+        />
+      ) : null}
       <section
         aria-labelledby="visitors-heading"
         className="flex max-w-180 flex-col gap-3"

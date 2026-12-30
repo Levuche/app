@@ -69,7 +69,11 @@ import {
 import { sitePrice, type PriceConfig } from './price.ts';
 import { addPings, pingTarget, type LinkTable } from './pings.ts';
 import { previewAt, previewHeaders, type PreviewAt } from './preview.ts';
+import type { PreviewFound } from '../../src/lib/db.ts';
+import { timeLeft } from '../../src/lib/preview-link.ts';
 import {
+  TEST_COOKIE,
+  TEST_QUERY,
   TOOLS_PAGE,
   TOOLS_POLICY_TITLE,
   TOOLS_SCRIPT,
@@ -270,6 +274,8 @@ export type Missing =
   | 'no-page'
   /** A preview link that ended (sites/src/preview.ts). */
   | 'preview-ended'
+  /** A tools test link that ended (`TEST_QUERY`). */
+  | 'test-ended'
   /** A buyer's press at an address their order doesn't stand on: open it. */
   | 'press-again'
   /** Something broke while answering. */
@@ -945,6 +951,7 @@ const MISSING_STATUS: Record<Missing, number> = {
   removed: 410,
   'no-page': 404,
   'preview-ended': 410,
+  'test-ended': 410,
   'press-again': 403,
   error: 500,
 };
@@ -1619,6 +1626,17 @@ export async function serve(
   };
 
   let site = locate(url, env);
+  // A tools test link (docs/SITES.md, "Tools on a page"), at the page's own
+  // levuche.page address: only for whoever has the link or its cookie.
+  if (site && (request.method === 'GET' || head)) {
+    const test = await serveToolTest(env, render, request, url, site, {
+      inApp,
+      app,
+      website,
+      onPathHost,
+    });
+    if (test) return head ? new Response(null, test) : test;
+  }
   // An own domain, ready and paid, shows the page with the domain as its
   // address; set up but unpaid (the year ended or was refunded), it sends
   // visitors to the same path at the levuche.page address, never with a
@@ -2452,16 +2470,7 @@ export async function serve(
     const drawIt = (title: string) =>
       render.policy({
         site,
-        policy: {
-          policyId: TOOLS_PAGE,
-          kind: 'other',
-          title,
-          description: '',
-          slug: TOOLS_PAGE,
-          body: toolsPolicy(tools),
-          number: 1,
-          publishedAt: null,
-        },
+        policy: toolsPage(tools, title),
         snapshot,
         inApp,
         app,
@@ -2652,6 +2661,152 @@ export async function serve(
   return answer(carry(html), 200, pageHeaders);
 }
 
+/** The page about a site's tools, as a policy the renderer draws. */
+const toolsPage = (
+  tools: readonly ToolOn[],
+  title = TOOLS_POLICY_TITLE
+): ShownPolicy => ({
+  policyId: TOOLS_PAGE,
+  kind: 'other',
+  title,
+  description: '',
+  slug: TOOLS_PAGE,
+  body: toolsPolicy(tools),
+  number: 1,
+  publishedAt: null,
+});
+
+/**
+ * The owner's Privacy policy with what Levuche knows runs on the page,
+ * whether or not they remembered to write it. It goes under their own words,
+ * which stay as they are.
+ */
+function withAdded(
+  policy: ShownPolicy,
+  tools: readonly ToolOn[] = []
+): ShownPolicy {
+  if (policy.kind !== 'privacy' || !tools.length) return policy;
+  return {
+    ...policy,
+    body: `${policy.body}\n\n## ${TOOLS_POLICY_TITLE}\n\n${toolsPolicy(tools, '###')}`,
+  };
+}
+
+/**
+ * A page's draft with its tools running, so its owner can try them before
+ * the page has a domain or is bought. Its link (`TEST_QUERY`) is swapped for
+ * a cookie at once, so no tool ever sees the code. Nothing is sent, sold,
+ * counted, kept or listed here. Null for everyone without the link.
+ */
+async function serveToolTest(
+  env: SitesEnv,
+  render: Renderer,
+  request: Request,
+  url: URL,
+  site: Located,
+  how: { inApp: InApp; app: string; website: string; onPathHost: boolean }
+): Promise<Response | null> {
+  const given = url.searchParams.get(TEST_QUERY);
+  const cookie = request.headers.get('Cookie');
+  const kept = new RegExp(
+    `(?:^|;\\s*)${TEST_COOKIE}=([0-9a-z]{32})(?:;|$)`
+  ).exec(cookie ?? '')?.[1];
+  const code = given ?? kept;
+  if (!code) return null;
+  // Its own address as the browser has it: the script loads from there.
+  const base = how.onPathHost ? `${url.origin}/${site.handle}` : site.base;
+  const keep = (value: string, seconds: number) =>
+    [
+      `${TEST_COOKIE}=${value}`,
+      `Path=${new URL(base).pathname}`,
+      `Max-Age=${seconds}`,
+      ...(url.protocol === 'https:' ? ['Secure'] : []),
+      'HttpOnly',
+      'SameSite=Lax',
+    ].join('; ');
+  const init = (type: string, tools: readonly ToolOn[] = []) => {
+    const all = headers(env, type, {
+      ...NO_CACHE,
+      'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
+    });
+    all.set(
+      'Content-Security-Policy',
+      toolsPolicyHeader(
+        (all.get('Content-Security-Policy') ?? '').replace(
+          "form-action 'self'",
+          "form-action 'none'"
+        ),
+        tools,
+        base
+      )
+    );
+    return all;
+  };
+  // The strip's "Leave the test page": back to the page as visitors see it.
+  if (given === 'end') {
+    const out = init('text/plain');
+    out.set('Location', `${base}/`);
+    out.set('Set-Cookie', keep('', 0));
+    return new Response(null, { status: 303, headers: out });
+  }
+  const { toolTestByCode } = await import('../../src/lib/db.ts');
+  const found = await toolTestByCode(env.DB, site.handle, code);
+  if (!found) {
+    const gone = init('text/html; charset=utf-8');
+    // Once: the next visit is an ordinary one.
+    gone.set('Set-Cookie', keep('', 0));
+    return new Response(
+      await render.missing({
+        why: 'test-ended',
+        site,
+        inApp: how.inApp,
+        url: base,
+        app: how.app,
+        website: how.website,
+        price: null,
+      }),
+      { status: MISSING_STATUS['test-ended'], headers: gone }
+    );
+  }
+  if (given) {
+    const next = new URL(url);
+    next.searchParams.delete(TEST_QUERY);
+    const on = init('text/plain');
+    on.set('Location', next.href);
+    const left = Math.ceil((Date.parse(found.endsAt) - Date.now()) / 1000);
+    on.set('Set-Cookie', keep(code, left));
+    return new Response(null, { status: 303, headers: on });
+  }
+  if (site.path === TOOLS_SCRIPT)
+    return new Response(toolsScript(), {
+      headers: init('text/javascript; charset=utf-8'),
+    });
+  const drawn = await drawPreview(
+    env,
+    render,
+    { handle: site.handle, code, path: site.path, base },
+    { ...how, url, cookie, test: found }
+  );
+  if ('goOn' in drawn) {
+    const on = init('text/plain');
+    on.set('Location', drawn.goOn);
+    if (drawn.setCookie) on.set('Set-Cookie', drawn.setCookie);
+    return new Response(null, { status: 303, headers: on });
+  }
+  return new Response(
+    drawn.status === 200
+      ? withTools(drawn.html, found.tools, base, {
+          manage: site.path === TOOLS_PAGE,
+          test: timeLeft(found.endsAt),
+        })
+      : drawn.html,
+    {
+      status: drawn.status,
+      headers: init('text/html; charset=utf-8', found.tools),
+    }
+  );
+}
+
 /**
  * A version's page or written policy, drawn, with a ping on each link in a
  * section or the footer (#457) unless `pings` is false, and the table of
@@ -2778,15 +2933,7 @@ async function draw(
       })
     : await render.policy({
         ...common,
-        // The owner's Privacy policy says what runs on the page, whether or
-        // not they remembered to: Levuche adds it under their own words.
-        policy:
-          policy!.kind === 'privacy' && how.tools?.length
-            ? {
-                ...policy!,
-                body: `${policy!.body}\n\n## ${TOOLS_POLICY_TITLE}\n\n${toolsPolicy(how.tools, '###')}`,
-              }
-            : policy!,
+        policy: withAdded(policy!, how.tools),
       });
   // Uploaded pictures get their size and smaller copies (pictures.ts).
   const sized = page ? await withPictureSizes(drawn, how.app, env.DB) : drawn;
@@ -2825,6 +2972,8 @@ async function drawPreview(
     /** The address asked for, with its `?state=` when it has one. */
     url: URL;
     cookie: string | null;
+    /** A tools test link's page, already found (serveToolTest). */
+    test?: PreviewFound & { kind: 'open'; tools: ToolOn[] };
   }
 ): Promise<
   { html: string; status: number } | { goOn: string; setCookie: string | null }
@@ -2844,8 +2993,11 @@ async function drawPreview(
     status: MISSING_STATUS[why],
   });
   const now = new Date();
-  const { previewByCode } = await import('../../src/lib/db.ts');
-  const found = await previewByCode(env.DB, at.handle, at.code, now);
+  const found =
+    how.test ??
+    (await import('../../src/lib/db.ts').then(({ previewByCode }) =>
+      previewByCode(env.DB, at.handle, at.code, now)
+    ));
   if (!found) return missing('none');
   if (found.kind === 'ended') return missing('preview-ended');
   // A preview link is for anyone who has it: no members-only section.
@@ -2868,9 +3020,12 @@ async function drawPreview(
   const states = kept.filter((name) => used.includes(name));
   const policies = await newestPolicies(env.DB, found.siteId);
   const page = snapshot.pages.find((one) => one.path === at.path);
+  const tools = how.test?.tools ?? [];
   const policy = page
     ? undefined
-    : policies.find((one) => at.path && one.slug === at.path);
+    : tools.length && at.path === TOOLS_PAGE
+      ? toolsPage(tools)
+      : policies.find((one) => at.path && one.slug === at.path);
   if (!page && !policy) return missing('no-page');
   const domain = (env.SITES_DOMAIN || 'levuche.page').toLowerCase();
   const pathHost = env.SITES_PATH_HOST?.toLowerCase();
@@ -2898,7 +3053,8 @@ async function drawPreview(
     badge: false,
     // As the live page will show it.
     madeWith: found.showBadge,
-    preview,
+    // A test page says what it is at its top (withTools).
+    preview: how.test ? undefined : preview,
   };
   const html = page
     ? await withPictureSizes(
@@ -2913,7 +3069,7 @@ async function drawPreview(
         how.app,
         env.DB
       )
-    : await render.policy({ ...common, policy: policy! });
+    : await render.policy({ ...common, policy: withAdded(policy!, tools) });
   return { html, status: 200 };
 }
 
