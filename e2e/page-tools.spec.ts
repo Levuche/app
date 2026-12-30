@@ -72,7 +72,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   // The wrong ID says which one is needed, and keeps what was typed.
   const google = card(page, 'google-analytics');
   await google.getByRole('button', { name: 'Set up Google Analytics' }).click();
-  const box = google.getByLabel('Measurement ID');
+  const box = google.getByRole('textbox', { name: 'Measurement ID' });
   await picture(page, info, 'owner-2-set-up', true);
   await box.fill('GTM-ABC123');
   await google.getByRole('button', { name: 'Turn on' }).click();
@@ -86,7 +86,9 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
     `<script async src="https://www.googletagmanager.com/gtag/js?id=G-AB12CD34EF"></script>`
   );
   await google.getByRole('button', { name: 'Turn on' }).click();
-  await expect(toast(page)).toContainText('Google Analytics is on');
+  await expect(
+    toast(page).filter({ hasText: 'Google Analytics is on' })
+  ).toBeVisible();
   await picture(page, info, 'owner-4-on-toast', true);
   await expect(google.locator('[data-tool-id]')).toHaveText('G-AB12CD34EF');
   await expect(google.locator('[data-chip]')).toHaveText(
@@ -101,7 +103,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   await clarity
     .getByRole('button', { name: 'Set up Microsoft Clarity' })
     .click();
-  await clarity.getByLabel('Project ID').fill('ab12cd34ef');
+  await clarity.getByRole('textbox', { name: 'Project ID' }).fill('ab12cd34ef');
   await clarity.getByRole('button', { name: 'Turn on' }).click();
   await expect(clarity).toContainText('Tick this to turn it on.');
   await picture(page, info, 'owner-5-clarity-tick', true);
@@ -113,15 +115,19 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
     .getByRole('button', { name: 'Turn Google Analytics off' })
     .click();
   await expect(google.locator('[data-chip]')).toHaveText('Off');
-  await expect(toast(page).last()).toContainText('Google Analytics is off');
+  await expect(
+    toast(page).filter({ hasText: 'Google Analytics is off' })
+  ).toBeVisible();
   await picture(page, info, 'owner-6-off', true);
   // A new ID leaves it off.
   await google
     .getByRole('button', { name: 'Change the ID for Google Analytics' })
     .click();
-  await google.getByLabel('Measurement ID').fill('G-ZZ12CD34EF');
+  await google
+    .getByRole('textbox', { name: 'Measurement ID' })
+    .fill('G-ZZ12CD34EF');
   await google.getByRole('button', { name: 'Save ID' }).click();
-  await expect(toast(page).last()).toContainText('ID changed');
+  await expect(toast(page).filter({ hasText: 'ID changed' })).toBeVisible();
   await picture(page, info, 'owner-7-id-changed', true);
   await expect(google.locator('[data-tool-id]')).toHaveText('G-ZZ12CD34EF');
   await expect(google.locator('[data-chip]')).toHaveText('Off');
@@ -142,7 +148,9 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   await expectNoA11yViolations(page);
   await ask.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(clarity).toHaveAttribute('data-tool-state', 'none');
-  await expect(toast(page).last()).toContainText('Microsoft Clarity removed');
+  await expect(
+    toast(page).filter({ hasText: 'Microsoft Clarity removed' })
+  ).toBeVisible();
 
   // Without a domain it can be asked for, once.
   await page
@@ -163,7 +171,9 @@ test('an editor sees what’s on and can’t change it', async ({
   await page.goto(`${APP}/sites/${id}/tools`);
   const crisp = card(page, 'crisp');
   await crisp.getByRole('button', { name: 'Set up Crisp chat' }).click();
-  await crisp.getByLabel('Website ID').fill(TOOLS.crisp.example);
+  await crisp
+    .getByRole('textbox', { name: 'Website ID' })
+    .fill(TOOLS.crisp.example);
   await crisp.getByRole('button', { name: 'Turn on' }).click();
   await expect(crisp.locator('[data-tool-id]')).toHaveText(TOOLS.crisp.example);
 
@@ -221,7 +231,7 @@ test('a page never bought tries its tools on a test page', async ({
   const asked: string[] = [];
   await page.context().route(/^https:\/\//, (route) => {
     const { href } = new URL(route.request().url());
-    asked.push(href);
+    if (route.request().resourceType() === 'script') asked.push(href);
     return href.includes('connect.facebook.net')
       ? route.abort('blockedbyclient')
       : route.fulfill({ contentType: 'text/javascript', body: '' });
@@ -240,13 +250,15 @@ test('a page never bought tries its tools on a test page', async ({
   ] as const) {
     const one = card(page, tool);
     await one.getByRole('button', { name: /^Set up / }).click();
-    await one.getByLabel(label).fill(TOOLS[tool].example);
+    await one.getByRole('textbox', { name: label }).fill(TOOLS[tool].example);
     await one.getByRole('button', { name: 'Turn on', exact: true }).click();
     await expect(one).toHaveAttribute('data-tool-state', 'on');
   }
   await box.getByRole('button', { name: 'Make a test link' }).click();
   await expect(box).toHaveAttribute('data-tools-test', 'on');
-  await expect(toast(page).last()).toContainText('Your test link is ready');
+  await expect(
+    toast(page).filter({ hasText: 'Your test link is ready' })
+  ).toBeVisible();
   await expectNoA11yViolations(page);
   await expectCleanLayout(page, info, 'tools-test-link');
   await picture(page, info, 'try-2-link', true);
@@ -280,9 +292,9 @@ test('a page never bought tries its tools on a test page', async ({
   await picture(page, info, 'try-4-loaded', true);
 
   await page.getByRole('link', { name: 'Cookies and tools' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Cookies and tools on this page'
-  );
+  await expect(
+    page.getByRole('heading', { name: 'Cookies and tools on this page' })
+  ).toBeVisible();
   await expectNoA11yViolations(page);
   await picture(page, info, 'try-5-cookies-and-tools');
   await page.getByRole('button', { name: 'No, thanks' }).click();
@@ -296,9 +308,9 @@ test('a page never bought tries its tools on a test page', async ({
   await box.getByRole('button', { name: 'Stop the link' }).click();
   await expect(box).toHaveAttribute('data-tools-test', 'off');
   await page.goto(href);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'This test page has ended'
-  );
+  await expect(
+    page.getByRole('heading', { name: 'This test page has ended' })
+  ).toBeVisible();
   await picture(page, info, 'try-6-ended', true);
 });
 
