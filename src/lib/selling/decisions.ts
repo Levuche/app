@@ -211,6 +211,12 @@ export interface SellerTermsVersion {
  * 1.5 adds the Memberships section (#346). In effect as soon as this row is
  * live, by the owner's call of 2026-12-30, before a lawyer has read it. Its
  * doc follows the release that brings this row, as for 1.3.
+ *
+ * 1.6 says in Fees and Memberships that our fee stops for the year once the
+ * page has paid the limit on the Fees page. The owner's call of 2026-12-30,
+ * before a lawyer has read it, and its doc follows the release that brings
+ * this row. Its time is later in the day than 1.5's: of two versions with the
+ * same effectiveAt, the first one listed stays in effect (versionInEffect).
  */
 export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   {
@@ -251,6 +257,14 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
     textHash:
       'ea94b229b1de6d3d185fd2dca0c5ed3c0731d218baf81cf2386fdaea533f3946',
     announcedAt: '2026-12-30T00:00:00.000Z',
+    changes: ['seller-terms'],
+  },
+  {
+    version: '1.6',
+    effectiveAt: '2026-12-30T13:00:00.000Z',
+    textHash:
+      '45f65ab9bd1b92b00d6b0b39ab9f4c86ea627e0e7fef29eef7e4333684ee812b',
+    announcedAt: '2026-12-30T13:00:00.000Z',
     changes: ['seller-terms'],
   },
 ];
