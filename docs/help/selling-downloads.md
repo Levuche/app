@@ -81,7 +81,7 @@ way. See [Orders and refunds](selling.md#orders-and-refunds).
 
 ## Fees and tax
 
-Levuche takes 5% of each sale, never more than $149 a year from your page,
+Levuche takes 5% of each sale, up to $149 a year from your page and then 0%,
 and Stripe takes its card fee. The [fees page](https://levuche.com/fees) has
 both, with an example. The card under your section shows how your own price
 splits before you put it on sale.
