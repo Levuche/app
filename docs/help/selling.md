@@ -3,8 +3,9 @@
 Sell a download, a call, something you ship or your work, take tips or
 give a file away from your Levuche page.
 You're the seller: taxes, refunds and disputes are yours, and Levuche
-takes 5% of each sale, only when you sell, and never more than $149 a year
-from your page. The [fees page](https://levuche.com/fees) has an example, and
+takes 5% of each sale, only when you sell, up to $149 a year from your page.
+After that it's 0% until your next year starts. The
+[fees page](https://levuche.com/fees) has an example, and
 [Levuche's yearly limit](#levuches-yearly-limit) says how it works.
 Everything about selling is under **Store** in your page's menu.
 
@@ -221,8 +222,10 @@ several pages counts as one.
   began. The next one starts on the same date a year later.
 - **The sale that reaches $149** pays only what's left. If you've paid $140
   and the next fee would be $15, Levuche takes $9.
-- **After that** Levuche takes nothing until your next year starts. Stripe's
+- **After that** Levuche's fee is 0% until your next year starts. Stripe's
   card fee still comes out of every sale.
+- **Memberships** count too: each payment, renewals included, stops at the
+  same $149.
 - **A refund** gives you back the fee that sale paid, so that part of the
   $149 is open again.
 

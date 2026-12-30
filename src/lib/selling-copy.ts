@@ -1095,7 +1095,7 @@ export const CREATOR_SELLING_WORDS = {
       title: 'Levuche’s fee this year',
       paid: (paid: Money, most: Money) => `${paid} of ${most}`,
       notStarted: (most: Money) =>
-        `Levuche never takes more than ${most} a year from this page. After that its fee is 0% until your next year. Your year starts with your first sale.`,
+        `Levuche never takes more than ${most} a year from this page. After that its fee is 0% until your next year. Your year starts with your first paid sale.`,
       /** Then the day the year ends, and a full stop. */
       counting: (most: Money) =>
         `Once you’ve paid ${most}, Levuche’s fee is 0% until`,
