@@ -68,8 +68,8 @@ export const SELLER_TERMS_SECTIONS: Readonly<Record<string, string>> = {
   call: 'bookings',
   // Custom work (#348): its section comes with Seller terms 1.3.
   service: 'services',
-  // Memberships (#346): `#memberships` is still to be written, so the link
-  // opens the top until then.
+  // Memberships (#346): `#memberships` comes with 1.5, so the link opens the
+  // top until then.
   membership: 'memberships',
 };
 
@@ -207,6 +207,10 @@ export interface SellerTermsVersion {
  * and three regions of Ukraine, and gives a UK buyer 14 days to cancel
  * custom work. The owner's call of 2026-12-26. Its doc follows the release
  * that brings this row, as for 1.3.
+ *
+ * 1.5 adds the Memberships section (#346). In effect as soon as this row is
+ * live, by the owner's call of 2026-12-30, before a lawyer has read it. Its
+ * doc follows the release that brings this row, as for 1.3.
  */
 export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
   {
@@ -239,6 +243,14 @@ export const SELLER_TERMS_VERSIONS: readonly SellerTermsVersion[] = [
     textHash:
       '22c38d689e7bf509b2261b76f250243a83c96e4903a077af3003bd399003c87e',
     announcedAt: '2026-12-26T00:00:00.000Z',
+    changes: ['seller-terms'],
+  },
+  {
+    version: '1.5',
+    effectiveAt: '2026-12-30T00:00:00.000Z',
+    textHash:
+      'ea94b229b1de6d3d185fd2dca0c5ed3c0731d218baf81cf2386fdaea533f3946',
+    announcedAt: '2026-12-30T00:00:00.000Z',
     changes: ['seller-terms'],
   },
 ];
@@ -280,6 +292,12 @@ export const BUYING_TERMS_VERSIONS: readonly {
     effectiveAt: '2026-12-27T00:00:00.000Z',
     textHash:
       '2a0bad8582d0ee21a7b8a8fb4ca74331fa080306edb02e50c00c8df6ca2bbbfd',
+  },
+  {
+    version: '1.5',
+    effectiveAt: '2026-12-30T00:00:00.000Z',
+    textHash:
+      'c091da2ba260ae1f5be2dc4498ba124beec31f368d70573e17134b91b6ee33a6',
   },
 ];
 
