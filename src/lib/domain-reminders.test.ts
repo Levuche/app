@@ -158,9 +158,11 @@ test('a page that pays in another currency reads its own price', async () => {
     ...settings(bb.fetchFn),
     priceFor: async (id) => (id === 'ws-remind-inr' ? '₹1,200' : null),
   });
+  const sent = bb.sends.map(
+    ({ body }) => body.data as { domain: string; price: string }
+  );
   const priceOf = (handle: string) =>
-    bb.sends.find((one) => one.body.data.domain === `www.${handle}.example`)
-      ?.body.data.price;
+    sent.find(({ domain }) => domain === `www.${handle}.example`)?.price;
   assert.equal(priceOf('remind-inr'), '₹1,200');
   assert.equal(priceOf('remind-usd'), '$12');
 });
