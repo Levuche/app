@@ -3,9 +3,8 @@
 Sell a download, a call, something you ship or your work, take tips or
 give a file away from your Levuche page.
 You're the seller: taxes, refunds and disputes are yours, and Levuche
-takes 5% of each sale, only when you sell, and never more than $149 a year
-from your page. The [fees page](https://levuche.com/fees) has an example, and
-[Levuche's yearly limit](#levuches-yearly-limit) says how it works.
+takes a small fee on each sale, only when you sell. The
+[fees page](https://levuche.com/fees) shows how much, with an example.
 Everything about selling is under **Store** in your page's menu.
 
 ## Before your page can sell
@@ -211,23 +210,6 @@ price asks you to confirm again: the card says **Confirm new price**. So
 does a new length for a call.
 
 The page's owner or an admin picks the product and puts it on sale.
-
-## Levuche's yearly limit
-
-Levuche's fee stops once your page has paid $149 in a year. A site with
-several pages counts as one.
-
-- **Your year** starts with your page's first paid sale since the limit
-  began. The next one starts on the same date a year later.
-- **The sale that reaches $149** pays only what's left. If you've paid $140
-  and the next fee would be $15, Levuche takes $9.
-- **After that** Levuche takes nothing until your next year starts. Stripe's
-  card fee still comes out of every sale.
-- **A refund** gives you back the fee that sale paid, so that part of the
-  $149 is open again.
-
-**Store** shows how much of the $149 you've paid and when your next year
-starts.
 
 ## Orders and refunds
 
