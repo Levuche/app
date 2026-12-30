@@ -2,8 +2,10 @@
 // holds every pack, and a screen is sent the one it needs.
 import { cookies } from 'next/headers';
 import { cache } from 'react';
+import { bn } from './bn.ts';
 import { gu } from './gu.ts';
 import { hi } from './hi.ts';
+import { mr } from './mr.ts';
 import {
   type AppLanguage,
   appLanguage,
@@ -12,8 +14,15 @@ import {
   sayFrom,
   type Words,
 } from './say.ts';
+import { ta } from './ta.ts';
 
-const PACKS: Record<Exclude<AppLanguage, 'en'>, Words> = { hi, gu };
+const PACKS: Record<Exclude<AppLanguage, 'en'>, Words> = {
+  hi,
+  gu,
+  mr,
+  bn,
+  ta,
+};
 
 /** A language's words; null for English, whose words are the keys. */
 export const wordsOf = (language: AppLanguage | null): Words | null =>
