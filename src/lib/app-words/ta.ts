@@ -73,17 +73,17 @@ export const ta: Words = {
   'Your last page is still being made. Try again in a moment.':
     'உங்கள் முந்தைய பக்கம் இன்னும் உருவாகிறது. சற்று நேரத்தில் மீண்டும் முயற்சி செய்யுங்கள்.',
   'We sent it to {email}. It lasts 10 minutes.':
-    '{email} க்கு கோடு அனுப்பியுள்ளோம். அது 10 நிமிடம் செல்லும்.',
+    '{email} க்கு கோடு அனுப்பியுள்ளோம். அது 10 நிமிடம் வரை செல்லும்.',
   '{button} in {wait}s': '{button} ({wait} வினாடியில்)',
   'Fill this section in to show it.':
     'காட்ட வேண்டுமென்றால் இந்தப் பகுதியை நிரப்புங்கள்.',
-  'Step 2 of 2': '2 இல் படி 2',
+  'Step 2 of 2': '2 படிகளில் 2 ஆவது',
   'Make it look like yours': 'உங்களுக்கு ஏற்றபடி மாற்றுங்கள்',
   'Pick a look, colours and a background. You can change them any time under Design.':
     'தோற்றம், நிறம், பின்னணியைத் தேர்ந்தெடுங்கள். டிசைனில் எப்போது வேண்டுமானாலும் மாற்றலாம்.',
   'Next: fill in your page': 'அடுத்து: பக்கத்தை நிரப்புங்கள்',
   'Saving…': 'சேமிக்கிறது…',
-  Saved: 'சேமித்தது',
+  Saved: 'சேமிக்கப்பட்டது',
   'Your last change didn’t save. Check your connection.':
     'உங்கள் கடைசி மாற்றம் சேமிக்கப்படவில்லை. இன்டர்நெட்டைப் பாருங்கள்.',
   'What to change': 'எதை மாற்றுவது',
@@ -203,7 +203,7 @@ export const ta: Words = {
     'ஈமெயிலில் 6 இலக்க கோடு அனுப்புவோம். உங்கள் பக்கம் அப்படியே இருக்கும்.',
   'Send code': 'கோடு அனுப்பு',
   'Sending…': 'அனுப்புகிறது…',
-  'Enter the code we emailed you': 'ஈமெயிலில் வந்த கோடை எழுதுங்கள்',
+  'Enter the code we emailed you': 'ஈமெயிலில் வந்த 6 எண்களை எழுதுங்கள்',
   '6-digit code': '6 இலக்க கோடு',
   'Continue to payment': 'பணம் கட்டச் செல்',
   'Checking…': 'சரிபார்க்கிறது…',
@@ -212,7 +212,7 @@ export const ta: Words = {
   'Where should we send your sign-in?':
     'சைன் இன் கோடு எந்த ஈமெயிலுக்கு அனுப்ப வேண்டும்?',
   'Your page is saved to your email. You can buy it now or later.':
-    'உங்கள் பக்கம் உங்கள் ஈமெயிலில் சேமிக்கப்பட்டது. இப்போதோ பிறகோ வாங்கலாம்.',
+    'உங்கள் பக்கம் உங்கள் ஈமெயிலுடன் சேமிக்கப்பட்டது. இப்போதோ பிறகோ வாங்கலாம்.',
   'Sign in and keep this page': 'சைன் இன் செய்து இந்தப் பக்கத்தை வைத்துக்கொள்',
   'Taking you to sign in…': 'சைன் இன் பக்கம் திறக்கிறது…',
   'We couldn’t reach our sign-in service. Check your connection and try again.':
@@ -226,17 +226,17 @@ export const ta: Words = {
   'That code isn’t right. Check the newest email from us and try again.':
     'இந்தக் கோடு சரியில்லை. எங்கள் புதிய ஈமெயிலைப் பார்த்து மீண்டும் எழுதுங்கள்.',
   'That code has expired. Send a new one.':
-    'இந்தக் கோடின் நேரம் முடிந்தது. புது கோடு கேளுங்கள்.',
+    'இந்தக் கோடு காலாவதியானது. புது கோடு கேளுங்கள்.',
   'That didn’t work. Please try again in a moment.':
     'முடியவில்லை. சற்று நேரத்தில் மீண்டும் முயற்சி செய்யுங்கள்.',
   'That didn’t work. Try again in a moment.':
     'முடியவில்லை. சற்று நேரத்தில் மீண்டும் முயற்சி செய்யுங்கள்.',
   'Not live yet': 'இன்னும் ஆன்லைனில் இல்லை',
   Live: 'ஆன்லைனில்',
-  'Taken down': 'எடுத்து வைக்கப்பட்டது',
-  'Paused by Levuche': 'Levuche நிறுத்தியுள்ளது',
+  'Taken down': 'ஆஃப்லைனில்',
+  'Paused by Levuche': 'Levuche நிறுத்தி வைத்துள்ளது',
   Page: 'பக்கம்',
-  Stats: 'எண்கள்',
+  Stats: 'புள்ளிவிவரம்',
   Answers: 'பதில்கள்',
   Sales: 'விற்பனை',
   Tablet: 'டேப்லெட்',
@@ -410,13 +410,13 @@ export const ta: Words = {
   'Captions (words and sounds)': 'பேச்சும் ஒலிகளும்',
   'Subtitles (a translation)': 'மொழிபெயர்ப்பு',
   'Descriptions of what’s shown': 'தெரிவதன் விளக்கம்',
-  'On from the start': 'தொடக்கத்திலிருந்தே ஓடும்',
+  'On from the start': 'தொடக்கத்திலிருந்தே தெரியும்',
   'One cell': 'ஒரு கட்டம்',
   'Two wide': 'இரண்டு கட்ட அகலம்',
   'Two tall': 'இரண்டு கட்ட உயரம்',
   'Big square': 'பெரிய சதுரம்',
   Caption: 'படத்துக்குக் கீழ் வார்த்தைகள்',
-  Text: 'எழுதியது',
+  Text: 'சில வரிகள்',
   Numbers: 'எண்கள்',
   Number: 'எண்',
   'What it counts': 'எதன் எண்ணிக்கை',
@@ -435,7 +435,7 @@ export const ta: Words = {
   Hours: 'நேரம்',
   Days: 'நாட்கள்',
   'Your own directions link': 'வழிக்கு உங்கள் சொந்த லிங்க்',
-  Milestones: 'கட்டங்களாக',
+  Milestones: 'நிகழ்வுகள்',
   Milestone: 'ஒரு நிகழ்வு',
   When: 'எப்போது',
   'The same date for machines': 'அதே தேதி, கம்ப்யூட்டருக்காக',
@@ -600,7 +600,7 @@ export const ta: Words = {
   'Your audience numbers and rates, for brand deals':
     'பிராண்டுகளுக்கு உங்கள் ஃபாலோயர்களும் கட்டணமும்',
   'Big numbers': 'பெரிய எண்கள்',
-  'Big numbers that count up once': 'ஏறிக்கொண்டே போகும் பெரிய எண்கள்',
+  'Big numbers that count up once': 'ஒரு முறை ஏறி நிற்கும் பெரிய எண்கள்',
   Timeline: 'நேர வரிசை',
   'Milestones with dates, joined by a line': 'நேரம் அல்லது தேதியுடன் படிகள்',
   Goal: 'இலக்கு',
@@ -664,7 +664,7 @@ export const ta: Words = {
   Contact: 'தொடர்பு',
   Feeds: 'தானாக வரும் புதியவை',
   Developer: 'டெவலப்பர்',
-  'Places and codes': 'இடங்களும் கோடுகளும்',
+  'Places and codes': 'இடங்களும் QR கோடும்',
   'A picture address has to start with https://.':
     'படத்தின் லிங்க் https:// என்று தொடங்க வேண்டும்.',
   'A picture, an icon, a photo, or up to three pictures stacked or fanned out.':

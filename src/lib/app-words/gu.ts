@@ -121,7 +121,7 @@ export const gu: Words = {
   'Fix {name}': '{name} ઠીક કરો',
   'Fix it': 'ઠીક કરો',
   'Building your page and previewing it are free. To put it at your link for everyone to see, buy your page first.':
-    'પેજ બનાવવું અને જોવું મફત છે. એને બધા માટે તમારી લિંક પર મૂકતા પહેલાં પેજ ખરીદો.',
+    'પેજ બનાવવું અને જોવું મફત છે. એને બધા માટે તમારી લિંક પર મૂકતાં પહેલાં પેજ ખરીદો.',
   'Buy your page': 'તમારું પેજ ખરીદો',
   'Nothing has changed since you last published. Your page is up to date.':
     'છેલ્લે ઓનલાઇન મૂક્યા પછી કંઈ બદલાયું નથી. તમારું પેજ અપડેટ છે.',
@@ -161,9 +161,9 @@ export const gu: Words = {
     'પેજ બનાવવું અને બતાવવાની ખાનગી લિંક મફત છે. {address} પર બધાને બતાવવા પેજ ખરીદવું પડશે.',
   'Buy for {price}': '{price} માં ખરીદો',
   'You pay on a secure checkout page, then come back here to publish. Your receipt is kept in Settings, under Payment.':
-    'તમે સુરક્ષિત પેમેન્ટ પેજ પર પૈસા આપશો (એ અંગ્રેજીમાં છે), પછી અહીં પાછા આવીને પેજ ઓનલાઇન મૂકશો. રસીદ સેટિંગમાં પેમેન્ટ નીચે રહેશે.',
+    'તમે સુરક્ષિત પેમેન્ટ પેજ પર પૈસા આપશો (એ અંગ્રેજીમાં છે), પછી અહીં પાછા આવીને પેજ ઓનલાઇન મૂકશો. રસીદ સેટિંગના પેમેન્ટ ભાગમાં રહેશે.',
   'You can cancel within 14 days of paying and get all your money back, in Settings under Payment.':
-    'પૈસા આપ્યાના 14 દિવસની અંદર તમે સેટિંગમાં પેમેન્ટ નીચેથી રદ કરી શકો છો અને પૂરા પૈસા પાછા મેળવી શકો છો.',
+    'પૈસા આપ્યાના 14 દિવસની અંદર તમે સેટિંગના પેમેન્ટ ભાગમાંથી રદ કરી શકો છો અને પૂરા પૈસા પાછા મેળવી શકો છો.',
   'Your page is live': 'તમારું પેજ ઓનલાઇન છે',
   'Your draft': 'તમારું પેજ, હજી ઓનલાઇન નથી',
   'Fix these, then come back to publish. Nothing changes for visitors until you do.':
@@ -206,7 +206,7 @@ export const gu: Words = {
   'Use another email': 'બીજો ઈમેલ આપો',
   'Where should we send your sign-in?': 'સાઇન ઇનનો કોડ કયા ઈમેલ પર મોકલીએ?',
   'Your page is saved to your email. You can buy it now or later.':
-    'તમારું પેજ તમારા ઈમેલ પર સેવ થઈ ગયું. હમણાં કે પછી ખરીદી શકો છો.',
+    'તમારું પેજ તમારા ઈમેલ સાથે સેવ થઈ ગયું. હમણાં કે પછી ખરીદી શકો છો.',
   'Sign in and keep this page': 'સાઇન ઇન કરીને આ પેજ રાખો',
   'Taking you to sign in…': 'સાઇન ઇન પેજ ખૂલે છે…',
   'We couldn’t reach our sign-in service. Check your connection and try again.':
@@ -283,7 +283,7 @@ export const gu: Words = {
   'Line colour': 'લાઇનનો રંગ',
   'Line width': 'લાઇનની જાડાઈ',
   Corners: 'ખૂણા',
-  Spread: 'ફેલાવ',
+  Spread: 'ફેલાવો',
   Price: 'ભાવ',
   'Old price': 'જૂનો ભાવ',
   'Saving line': 'બચતની લાઇન',
@@ -335,7 +335,7 @@ export const gu: Words = {
   'Other sites only': 'ફક્ત બીજી સાઇટ',
   Always: 'હંમેશાં',
   Never: 'ક્યારેય નહીં',
-  'Paid or affiliate link': 'પૈસાવાળી કે એફિલિએટ લિંક',
+  'Paid or affiliate link': 'પેઇડ કે એફિલિએટ લિંક',
   No: 'ના',
   'Yes, labelled "Ad"': 'હા, "Ad" લખીને',
   'Yes, labelled "Affiliate"': 'હા, "Affiliate" લખીને',
@@ -382,7 +382,7 @@ export const gu: Words = {
   'Bottom, start corner': 'નીચે, શરૂઆતનો ખૂણો',
   'Bottom, middle': 'નીચે, વચ્ચે',
   'Bottom, end corner': 'નીચે, છેડાનો ખૂણો',
-  Tilt: 'ઢાળ',
+  Tilt: 'કેટલું ત્રાંસું',
   'Text size': 'અક્ષરોની સાઇઝ',
   'Letter spacing': 'અક્ષરો વચ્ચે જગ્યા',
   'All capitals': 'બધા મોટા અંગ્રેજી અક્ષર',
@@ -399,7 +399,7 @@ export const gu: Words = {
   Language: 'ભાષા',
   'Name in the menu': 'મેનુમાં નામ',
   Kind: 'પ્રકાર',
-  'Captions (words and sounds)': 'બોલ અને અવાજો',
+  'Captions (words and sounds)': 'શબ્દો અને અવાજો',
   'Subtitles (a translation)': 'અનુવાદ',
   'Descriptions of what’s shown': 'જે દેખાય છે એનું વર્ણન',
   'On from the start': 'શરૂઆતથી ચાલુ',
@@ -423,7 +423,7 @@ export const gu: Words = {
   'Show the map': 'નકશો બતાવો',
   'Line over the map': 'નકશા પર લાઇન',
   'Picture of the place': 'જગ્યાનો ફોટો',
-  'Opening hours': 'ખુલવાનો સમય',
+  'Opening hours': 'ખૂલવાનો સમય',
   Hours: 'સમય',
   Days: 'દિવસ',
   'Your own directions link': 'રસ્તાની તમારી પોતાની લિંક',
@@ -445,7 +445,7 @@ export const gu: Words = {
   'Add to calendar button': 'કૅલેન્ડરમાં ઉમેરવાનું બટન',
   Items: 'વસ્તુઓ',
   'Card style': 'કાર્ડનો લુક',
-  Fill: 'ભરાવ',
+  Fill: 'અંદરનો રંગ',
   Solid: 'એક રંગ',
   Gradient: 'બે રંગ ભળેલા',
   Glass: 'કાચ જેવું',
@@ -474,11 +474,11 @@ export const gu: Words = {
   'Example in the box': 'ખાનામાં નમૂનો',
   'What it is': 'આ શું છે',
   'Cover picture': 'કવર ફોટો',
-  Transcript: 'પૂરા બોલ',
+  Transcript: 'પૂરું લખાણ',
   'Audio file': 'ઑડિયો ફાઇલ',
   'Heading above the player': 'પ્લેયર ઉપર હેડિંગ',
   Cover: 'કવર',
-  'How long': 'કેટલી વાર',
+  'How long': 'કેટલો સમય',
   'Booking page': 'બુકિંગનું પેજ',
   'Words on the bar': 'પટ્ટી પરના શબ્દો',
   Ribbon: 'રિબન',
@@ -495,7 +495,7 @@ export const gu: Words = {
   'As "$40" or "Free". Leave empty to show no price. With a product, its price comes from the product.':
     'જેમ કે "₹400" કે "મફત". ભાવ ન બતાવવો હોય તો ખાલી છોડો.',
   'Up to two, under the words. The first is the main one.':
-    'શબ્દો નીચે બે બટન સુધી. પહેલું મુખ્ય છે.',
+    'શબ્દો નીચે વધુમાં વધુ બે બટન. પહેલું મુખ્ય છે.',
   'Shown until the map loads. On a tile it fills the tile: a picture of the map or of the place.':
     'નકશો ખૂલે ત્યાં સુધી આ દેખાશે.',
   'A short line on the map’s corner, as "Upstairs, blue door".':
@@ -649,7 +649,7 @@ export const gu: Words = {
   'A picture address has to start with https://.':
     'ફોટાની લિંક https:// થી શરૂ થવી જોઈએ.',
   'A picture, an icon, a photo, or up to three pictures stacked or fanned out.':
-    'એક ફોટો, એક આઇકન, અથવા ત્રણ સુધી ફોટા એકસાથે.',
+    'એક ફોટો, એક આઇકન, અથવા વધુમાં વધુ ત્રણ ફોટા એકસાથે.',
   'A price, an old price struck through with the saving worked out, and whether it repeats or is paid once.':
     'ભાવ, કાપેલો જૂનો ભાવ અને બચત, અને એક વાર આપવાનો છે કે વારંવાર.',
   'A row after the items, as "Or get all 13 for $49".':
@@ -673,15 +673,15 @@ export const gu: Words = {
   'Open your policies': 'નિયમોનાં પેજ ખોલો',
   'Screen size': 'સ્ક્રીનની સાઇઝ',
   'Up to 24, in order. Type each one, or tie it to one of your products.':
-    '24 સુધી, આ જ ક્રમમાં દેખાશે. દરેકનું નામ અને ભાવ લખો.',
+    'વધુમાં વધુ 24, આ જ ક્રમમાં દેખાશે. દરેકનું નામ અને ભાવ લખો.',
   'Up to three, for pictures stacked or fanned out.':
-    'ત્રણ સુધી, જ્યારે ઘણા ફોટા એકસાથે બતાવવા હોય.',
+    'વધુમાં વધુ ત્રણ, જ્યારે ઘણા ફોટા એકસાથે બતાવવા હોય.',
   'WebVTT (.vtt) files, from the same place as the video.':
     '.vtt ફાઇલો, એ જ જગ્યાએથી જ્યાં વિડિયો છે.',
   'Your page asks visitors for their details. Add your Privacy policy before it goes live, so they know how you use them.':
-    'તમારું પેજ લોકો પાસે એમની વિગત માંગે છે. ઓનલાઇન મૂકતા પહેલાં પ્રાઇવસી પોલિસી ઉમેરો, જેથી એમને ખબર હોય કે તમે એનું શું કરો છો.',
+    'તમારું પેજ લોકો પાસે એમની વિગત માંગે છે. ઓનલાઇન મૂકતાં પહેલાં પ્રાઇવસી પોલિસી ઉમેરો, જેથી એમને ખબર હોય કે તમે એનું શું કરો છો.',
   'Your page sells to visitors. Add your Privacy policy before it goes live, so buyers know how you use their details.':
-    'તમારું પેજ લોકોને વસ્તુઓ વેચે છે. ઓનલાઇન મૂકતા પહેલાં પ્રાઇવસી પોલિસી ઉમેરો, જેથી ખરીદનારને ખબર હોય કે તમે એમની વિગતનું શું કરો છો.',
+    'તમારું પેજ લોકોને વસ્તુઓ વેચે છે. ઓનલાઇન મૂકતાં પહેલાં પ્રાઇવસી પોલિસી ઉમેરો, જેથી ખરીદનારને ખબર હોય કે તમે એમની વિગતનું શું કરો છો.',
   'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back, and a Legal notice, if your country asks for one.':
     'તમારા પેજ પર ભાવ છે. પૈસા પાછા આપવાનો નિયમ ઉમેરો, જેથી ગ્રાહકોને ખબર હોય કે પૈસા ક્યારે પાછા મળશે. તમારા દેશમાં જરૂરી હોય તો તમારી કાનૂની માહિતી પણ ઉમેરો.',
   'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back.':
