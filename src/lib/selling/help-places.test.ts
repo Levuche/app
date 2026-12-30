@@ -42,19 +42,12 @@ test('Help in a product or an order opens at a place that exists (#1040)', () =>
   placeExists('order', ORDER_HELP);
 });
 
-/**
- * The numbers a guide may name: the fee, the most it takes in a year (the
- * owner's call, #1968) and, in the yearly limit's own example, a page near it.
- * Any other one is a price or a fee that belongs where the fee rule is read
- * (the shared skill levuche-selling).
- */
-const numbersIn = (body: string) => [
-  ...new Set(body.match(/\d[\d.,]*\s?%|[$€£₹]\s?\d+(?:[.,]\d+)*/g)),
-];
-
-test('the selling guide names only the fee and its yearly limit, and no payout date', () => {
+test('the selling guide names no fee number and promises no payout date', () => {
   const { body } = guide('selling');
-  assert.deepEqual(numbersIn(body), ['5%', '$149', '$140', '$15', '$9']);
+  // Fee and price numbers live only where the fee rule is read (the
+  // shared skill levuche-selling): the guide says "a small fee".
+  assert.doesNotMatch(body, /\d\s?%/);
+  assert.doesNotMatch(body, /[$€£₹]\s?\d/);
   assert.doesNotMatch(body, /within \d+ (business )?days?/i);
   // Words selling copy never uses.
   for (const banned of [
@@ -67,10 +60,11 @@ test('the selling guide names only the fee and its yearly limit, and no payout d
     assert.doesNotMatch(body, banned);
 });
 
-test('the download guide links the fees and names only the fee and its limit (website#184)', () => {
+test('the download guide links the fees and never gives a number (website#184)', () => {
   const { body, blocks } = guide('selling-downloads');
   assert.ok(JSON.stringify(blocks).includes('https://levuche.com/fees'));
-  assert.deepEqual(numbersIn(body), ['5%', '$149']);
+  assert.doesNotMatch(body, /\d\s?%/);
+  assert.doesNotMatch(body, /[$€£₹]\s?\d/);
   for (const banned of [
     /build ?base/i,
     /stripe connect/i,
