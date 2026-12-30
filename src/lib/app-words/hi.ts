@@ -700,4 +700,5 @@ export const hi: Words = {
     '“{link}” फ़ोन नंबर लगता है। {address} लिखिए।',
   '“{link}” looks like an email address. Use {address}.':
     '“{link}” ईमेल लगता है। {address} लिखिए।',
+  '{price}, paid once': '{price}, एक बार',
 };

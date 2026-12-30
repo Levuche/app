@@ -1265,6 +1265,7 @@ for (const one of [
     sections: 'पेज के हिस्से',
     guest: 'आप Levuche बिना अकाउंट के आज़मा रहे हैं',
     buy: 'ऑनलाइन करने के लिए अपना पेज ख़रीदें',
+    price: '₹900, एक बार',
   },
   {
     lang: 'gu',
@@ -1273,6 +1274,7 @@ for (const one of [
     sections: 'પેજના ભાગ',
     guest: 'તમે Levuche એકાઉન્ટ વગર અજમાવી રહ્યા છો',
     buy: 'ઓનલાઇન મૂકવા તમારું પેજ ખરીદો',
+    price: '₹900, એક વાર',
   },
 ])
   test(`a page made on a home page in another language goes on in it, and can be put in English (${one.lang})`, async ({
@@ -1304,6 +1306,10 @@ for (const one of [
         ],
       })
     ).toString('base64url');
+    // In India, so the price is in rupees (currency.spec.ts).
+    await page
+      .context()
+      .addCookies([{ name: 'lv-test-country', value: 'IN', url: APP }]);
     await page.goto(`${APP}/new?quick=1&made=1&lang=${one.lang}#made=${made}`);
     await expect(page.getByRole('heading', { name: one.title })).toBeVisible();
     await expectNoA11yViolations(page, 'main');
@@ -1321,6 +1327,8 @@ for (const one of [
     // The step that puts the page online, and its email step.
     await page.goto(`${APP}/sites/${id}/publish`);
     await expect(page.getByText(one.buy).first()).toBeVisible();
+    await expect(page.locator('[data-buy]')).toContainText(one.price);
+    await expect(page.locator('[data-buy]')).not.toContainText('$');
     await expectNoA11yViolations(page);
     await page.screenshot({
       path: test.info().outputPath('publish.png'),

@@ -696,4 +696,5 @@ export const gu: Words = {
     '“{link}” ફોન નંબર લાગે છે. {address} લખો.',
   '“{link}” looks like an email address. Use {address}.':
     '“{link}” ઈમેલ લાગે છે. {address} લખો.',
+  '{price}, paid once': '{price}, એક વાર',
 };
