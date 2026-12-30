@@ -14,6 +14,7 @@ import { GuideLink } from '@/components/guide-link';
 import { Sentence } from '@/components/app-words';
 import { sayHere } from '@/lib/app-words/here';
 import { sayProblem } from '@/lib/app-words/problems';
+import { sayPrice } from '@/lib/app-words/say';
 import { ScreenHeader } from '@/components/app-ui/screen-header';
 import { StatusChip } from '@/components/app-ui/status';
 import { PressOnce } from '@/components/press-once';
@@ -350,7 +351,10 @@ export default async function PublishPage({ params, searchParams }: Props) {
           {price
             ? say(
                 'Building and the preview link are free. Putting your page at {address} for everyone to see takes buying it: {price}.',
-                { address: siteAddress(site.handle), price: say(price) }
+                {
+                  address: siteAddress(site.handle),
+                  price: sayPrice(price, say),
+                }
               )
             : say(
                 'Building and the preview link are free. Putting your page at {address} for everyone to see takes buying it.',

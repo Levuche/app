@@ -17,6 +17,7 @@ import {
   partsOf,
   sayAtStart,
   sayFrom,
+  sayPrice,
 } from './say.ts';
 import { START } from './start.ts';
 
@@ -128,6 +129,7 @@ const LISTED = [
   CANCEL_LINE,
   ...Object.values(PRICE_REMINDER_WORDS),
   ...Object.values(PRIVACY_REMINDER_WORDS),
+  '{price}, paid once',
   // What a section still needs (problems.ts).
   ...['Fill in: {what}', 'Finish or remove what’s unfinished.'],
   'A picture address has to start with https://.',
@@ -253,4 +255,10 @@ test('what a section still needs is said in the language, or as it was written',
   ])
     assert.equal(sayProblem(one, sayFrom(null)), one);
   assert.equal(sayProblem('Something else.', say), 'Something else.');
+});
+
+test('a price paid once says so in the language', () => {
+  assert.equal(sayPrice('₹900, paid once', sayFrom(hi)), '₹900, एक बार');
+  assert.equal(sayPrice('₹900, paid once', sayFrom(null)), '₹900, paid once');
+  assert.equal(sayPrice('₹100 a year', sayFrom(gu)), '₹100 a year');
 });

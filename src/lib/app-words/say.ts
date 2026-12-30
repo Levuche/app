@@ -47,6 +47,14 @@ export const sayFrom =
   (text, values) =>
     fillIn(words && Object.hasOwn(words, text) ? words[text] : text, values);
 
+/** A price as `priceWords` says it ("₹900, paid once"), in the language. */
+export const sayPrice = (price: string, say: Say) =>
+  price.endsWith(', paid once')
+    ? say('{price}, paid once', {
+        price: price.slice(0, -', paid once'.length),
+      })
+    : price;
+
 /** The first screen's words, before a pack can be sent. */
 export const sayAtStart = (language: AppLanguage | null): Say =>
   sayFrom(language && language !== 'en' ? START[language] : null);
