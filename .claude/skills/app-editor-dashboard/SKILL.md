@@ -270,8 +270,8 @@ size, run `npm run e2e:build` and add up its `entryJSFiles` in
 
 ## The app in another language (`src/lib/app-words`)
 
-People who come from a home page in their own language (`&lang=hi` or
-`&lang=gu` on `/new?quick=1&made=1`) get the first steps in it: the start
+People who come from a home page in their own language (`&lang=hi`, `gu`,
+`mr`, `bn` or `ta` on `/new?quick=1&made=1`) get the first steps in it: the start
 screen, the editor with the settings of a kept page's sections, the email
 step, and Publish with its Buy card. Everyone else sees English as before, and
 no switch. Other screens, help, emails and Buildbase's payment page are still

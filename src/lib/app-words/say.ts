@@ -19,6 +19,9 @@ export const APP_LANGUAGES = {
   en: 'English',
   hi: 'हिन्दी',
   gu: 'ગુજરાતી',
+  mr: 'मराठी',
+  bn: 'বাংলা',
+  ta: 'தமிழ்',
 } as const;
 export type AppLanguage = keyof typeof APP_LANGUAGES;
 

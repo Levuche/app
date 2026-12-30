@@ -38,4 +38,55 @@ export const START = {
     Terms: 'નિયમો (અંગ્રેજીમાં)',
     'Privacy policy': 'પ્રાઇવસી પોલિસી (અંગ્રેજીમાં)',
   },
+  mr: {
+    'Keep the page you made': 'तुम्ही बनवलेलं पेज ठेवा',
+    'It opens in the editor as you left it, ready for your own pictures and links. No email needed to try it.':
+      'पेज तुम्ही सोडलं होतं तसंच उघडेल. मग तुमचे फोटो आणि लिंक टाका. वापरून बघायला ईमेल लागत नाही.',
+    'You only pay when you want to put your page online.':
+      'पैसे तेव्हाच द्यायचे, जेव्हा तुम्हाला पेज ऑनलाइन टाकायचं असेल.',
+    'Start my page': 'माझं पेज सुरू करा',
+    'Starting…': 'सुरू होतंय…',
+    'Have an account?': 'आधीच अकाउंट आहे?',
+    'Sign in': 'साइन इन करा',
+    'Signing in…': 'साइन इन होतंय…',
+    "By continuing, you confirm you're 18 or over and agree to Levuche's {terms}. Our {privacy} says how we use your details.":
+      'पुढे जाऊन तुम्ही सांगता की तुमचं वय 18 वर्षं किंवा जास्त आहे आणि तुम्हाला Levuche चे {terms} मान्य आहेत. आम्ही तुमची माहिती कशी वापरतो, हे {privacy} मध्ये लिहिलं आहे.',
+    'Go to {site}': '{site} वर जा',
+    Terms: 'नियम (इंग्रजीत)',
+    'Privacy policy': 'प्रायव्हसी पॉलिसी (इंग्रजीत)',
+  },
+  bn: {
+    'Keep the page you made': 'আপনার বানানো পেজটা রাখুন',
+    'It opens in the editor as you left it, ready for your own pictures and links. No email needed to try it.':
+      'পেজটা যেমন রেখে এসেছেন তেমনই খুলবে। তারপর আপনার ছবি আর লিংক দিন। চেষ্টা করে দেখতে ইমেল লাগে না।',
+    'You only pay when you want to put your page online.':
+      'টাকা তখনই দেবেন, যখন পেজটা অনলাইনে দিতে চাইবেন।',
+    'Start my page': 'আমার পেজ শুরু করুন',
+    'Starting…': 'শুরু হচ্ছে…',
+    'Have an account?': 'আগে থেকেই অ্যাকাউন্ট আছে?',
+    'Sign in': 'সাইন ইন করুন',
+    'Signing in…': 'সাইন ইন হচ্ছে…',
+    "By continuing, you confirm you're 18 or over and agree to Levuche's {terms}. Our {privacy} says how we use your details.":
+      'এগিয়ে গেলে আপনি জানাচ্ছেন যে আপনার বয়স 18 বছর বা তার বেশি, আর আপনি Levuche এর {terms} মানছেন। আপনার তথ্য আমরা কীভাবে ব্যবহার করি, তা {privacy} তে লেখা আছে।',
+    'Go to {site}': '{site} এ যান',
+    Terms: 'নিয়ম (ইংরেজিতে)',
+    'Privacy policy': 'প্রাইভেসি পলিসি (ইংরেজিতে)',
+  },
+  ta: {
+    'Keep the page you made': 'நீங்கள் உருவாக்கிய பக்கத்தை வைத்துக்கொள்ளுங்கள்',
+    'It opens in the editor as you left it, ready for your own pictures and links. No email needed to try it.':
+      'பக்கம் நீங்கள் விட்டபடியே திறக்கும். பிறகு உங்கள் படங்களையும் லிங்குகளையும் சேருங்கள். முயற்சி செய்ய ஈமெயில் தேவையில்லை.',
+    'You only pay when you want to put your page online.':
+      'பக்கத்தை ஆன்லைனில் போட விரும்பும்போது மட்டும் பணம் கட்டுங்கள்.',
+    'Start my page': 'என் பக்கத்தைத் தொடங்கு',
+    'Starting…': 'தொடங்குகிறது…',
+    'Have an account?': 'ஏற்கனவே கணக்கு உள்ளதா?',
+    'Sign in': 'சைன் இன் செய்',
+    'Signing in…': 'சைன் இன் ஆகிறது…',
+    "By continuing, you confirm you're 18 or over and agree to Levuche's {terms}. Our {privacy} says how we use your details.":
+      'தொடர்வதன் மூலம், உங்களுக்கு 18 வயது அல்லது அதற்கு மேல் என்றும், Levuche இன் {terms} ஏற்கிறீர்கள் என்றும் உறுதி செய்கிறீர்கள். உங்கள் விவரங்களை எப்படிப் பயன்படுத்துகிறோம் என்று {privacy} சொல்கிறது.',
+    'Go to {site}': '{site} க்குச் செல்',
+    Terms: 'விதிகள் (ஆங்கிலத்தில்)',
+    'Privacy policy': 'பிரைவசி பாலிசி (ஆங்கிலத்தில்)',
+  },
 } as const satisfies Record<string, Readonly<Record<string, string>>>;

@@ -7,8 +7,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import '../../test/load-ui.ts';
+import { bn } from './bn.ts';
 import { gu } from './gu.ts';
 import { hi } from './hi.ts';
+import { mr } from './mr.ts';
 import { sayProblem } from './problems.ts';
 import {
   APP_LANGUAGES,
@@ -20,6 +22,7 @@ import {
   sayPrice,
 } from './say.ts';
 import { START } from './start.ts';
+import { ta } from './ta.ts';
 
 const { blockPanel } = await import('../blocks.ts');
 const { PANEL_LABELS, splitByPanel } = await import('../setting-panels.ts');
@@ -33,7 +36,7 @@ const { EMAIL_STEP_WORDS, upgradeRefusalLine } =
   await import('../guest-upgrade.ts');
 const { SITE_STATUS } = await import('../site-status.ts');
 
-const PACKS = { hi, gu };
+const PACKS = { hi, gu, mr, bn, ta };
 
 /** The sections levuche.com/india puts on a page someone keeps. */
 const KEPT =
@@ -189,8 +192,13 @@ for (const [language, pack] of Object.entries(PACKS)) {
   });
 }
 
-test('both languages say the same things', () => {
-  assert.deepEqual(Object.keys(hi).sort(), Object.keys(gu).sort());
+test('every language says the same things', () => {
+  for (const [language, pack] of Object.entries(PACKS))
+    assert.deepEqual(
+      Object.keys(pack).sort(),
+      Object.keys(hi).sort(),
+      language
+    );
 });
 
 test('the first screen is in every language', () => {
