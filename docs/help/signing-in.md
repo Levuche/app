@@ -9,8 +9,8 @@ one and you're signed in on both.
 2. Choose **Sign in**.
 3. Enter your email, then choose **Email me a sign-in code** or **Email me
    a link**. Type the code we send you, or open the link in the same browser
-   you asked from. There's no password to remember. If you're new, this
-   creates your account.
+   you asked from. There's no password to remember. If you're new, choose
+   **Create account** first: we email you a code to finish.
 4. You come back to the page you opened.
 
 ## Add Levuche to your phone's home screen
