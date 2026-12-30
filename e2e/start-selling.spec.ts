@@ -525,7 +525,9 @@ test('the yearly limit on the fee: said before agreeing, counted in the Store', 
   await page.goto(store);
   await expect(card).toHaveAttribute('data-fee-year', 'not-started');
   await expect(card).toContainText('$0 of $70');
-  await expect(card).toContainText('Your year starts with your first sale.');
+  await expect(card).toContainText(
+    'Your year starts with your first paid sale.'
+  );
 
   const endsAt = '2030-03-04T12:00:00.000Z';
   await post('fee-year', { limit: 7000, paid: 1234, endsAt });
