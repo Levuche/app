@@ -52,11 +52,11 @@ export const bn: Words = {
   Down: 'নিচে',
   'Move {name} down': '{name} নিচে নিন',
   Copy: 'কপি',
-  'Copy {name}': '{name} এর কপি করুন',
+  'Copy {name}': '{name} কপি করুন',
   'Add {name}': '{name} যোগ করুন',
-  'About {name}': '{name} এর কথা',
+  'About {name}': '{name}: কিছু কথা',
   '{count} of {limit} characters': '{limit} এর মধ্যে {count} অক্ষর',
-  '{name} address': '{name} এর ঠিকানা (লিংক)',
+  '{name} address': '{name}: ঠিকানা (লিংক)',
   Replace: 'বদলান',
   Upload: 'আপলোড করুন',
   'Use an address': 'লিংক দিয়ে লাগান',
@@ -65,7 +65,7 @@ export const bn: Words = {
   'Uploaded.': 'আপলোড হয়ে গেছে।',
   'Make a page': 'পেজ বানান',
   'Making your page…': 'আপনার পেজ তৈরি হচ্ছে…',
-  'Making your copy of {name}…': '{name} এর আপনার কপি তৈরি হচ্ছে…',
+  'Making your copy of {name}…': 'আপনার জন্য {name} কপি হচ্ছে…',
   'Try again': 'আবার চেষ্টা করুন',
   'Make my page': 'আমার পেজ বানান',
   'We couldn’t make your page just now. Try again.':
@@ -76,7 +76,7 @@ export const bn: Words = {
     'কোডটা {email} এ পাঠিয়েছি। 10 মিনিট চলবে।',
   '{button} in {wait}s': '{button} ({wait} সেকেন্ড পরে)',
   'Fill this section in to show it.': 'দেখাতে হলে এই অংশটা ভরুন।',
-  'Step 2 of 2': '2 এর মধ্যে ধাপ 2',
+  'Step 2 of 2': 'ধাপ 2, মোট 2টা',
   'Make it look like yours': 'এটাকে নিজের মতো করুন',
   'Pick a look, colours and a background. You can change them any time under Design.':
     'লুক, রং আর ব্যাকগ্রাউন্ড বাছুন। ডিজাইনে গিয়ে যখন খুশি বদলাতে পারেন।',
@@ -90,7 +90,7 @@ export const bn: Words = {
   Sections: 'পেজের অংশ',
   Section: 'অংশ',
   Done: 'হয়ে গেছে',
-  'Duplicate {name}': '{name} এর কপি করুন',
+  'Duplicate {name}': '{name} কপি করুন',
   Duplicate: 'কপি করুন',
   'Your page is empty. Add a section to start.':
     'আপনার পেজ খালি। শুরু করতে একটা অংশ যোগ করুন।',
@@ -162,9 +162,9 @@ export const bn: Words = {
     'পেজ বানানো আর দেখানোর প্রাইভেট লিংক ফ্রি। {address} এ সবাইকে দেখাতে পেজটা কিনতে হবে।',
   'Buy for {price}': '{price} দিয়ে কিনুন',
   'You pay on a secure checkout page, then come back here to publish. Your receipt is kept in Settings, under Payment.':
-    'টাকা দেবেন নিরাপদ পেমেন্ট পেজে (সেটা ইংরেজিতে), তারপর এখানে ফিরে পেজ অনলাইনে দেবেন। রসিদ থাকবে সেটিংয়ে, পেমেন্টের নিচে।',
+    'টাকা দেবেন নিরাপদ পেমেন্ট পেজে (সেটা ইংরেজিতে), তারপর এখানে ফিরে পেজ অনলাইনে দেবেন। রসিদ থাকবে সেটিংয়ে, পেমেন্ট অংশে।',
   'You can cancel within 14 days of paying and get all your money back, in Settings under Payment.':
-    'টাকা দেওয়ার 14 দিনের মধ্যে সেটিংয়ে পেমেন্টের নিচ থেকে বাতিল করে পুরো টাকা ফেরত পেতে পারেন।',
+    'টাকা দেওয়ার 14 দিনের মধ্যে সেটিংয়ের পেমেন্ট অংশ থেকে বাতিল করে পুরো টাকা ফেরত পেতে পারেন।',
   'Your page is live': 'আপনার পেজ অনলাইনে আছে',
   'Your draft': 'আপনার পেজ, এখনো অনলাইনে নেই',
   'Fix these, then come back to publish. Nothing changes for visitors until you do.':
@@ -216,7 +216,7 @@ export const bn: Words = {
   'You already have a Levuche account with this email. Sign in and we’ll bring this page with you.':
     'এই ইমেলে আপনার Levuche অ্যাকাউন্ট আগে থেকেই আছে। সাইন ইন করুন, এই পেজটাও সঙ্গে আসবে।',
   'Please use an email you’ll keep. Throwaway addresses can’t get your receipt.':
-    'এমন ইমেল দিন যেটা পরেও ব্যবহার করবেন। কিছুক্ষণের ইমেলে রসিদ আসে না।',
+    'এমন ইমেল দিন যেটা পরেও ব্যবহার করবেন। টেম্পোরারি ইমেলে রসিদ যায় না।',
   'Please wait a moment, then ask for another code.':
     'একটু অপেক্ষা করুন, তারপর নতুন কোড চান।',
   'That code isn’t right. Check the newest email from us and try again.':
@@ -230,7 +230,7 @@ export const bn: Words = {
   'Taken down': 'নামিয়ে রাখা',
   'Paused by Levuche': 'Levuche বন্ধ রেখেছে',
   Page: 'পেজ',
-  Stats: 'সংখ্যা',
+  Stats: 'স্ট্যাটস',
   Answers: 'উত্তর',
   Sales: 'বিক্রি',
   Tablet: 'ট্যাবলেট',
@@ -335,7 +335,7 @@ export const bn: Words = {
   'Other sites only': 'শুধু অন্য সাইট',
   Always: 'সবসময়',
   Never: 'কখনোই না',
-  'Paid or affiliate link': 'টাকার বা অ্যাফিলিয়েট লিংক',
+  'Paid or affiliate link': 'পেইড বা অ্যাফিলিয়েট লিংক',
   No: 'না',
   'Yes, labelled "Ad"': 'হ্যাঁ, "Ad" লিখে',
   'Yes, labelled "Affiliate"': 'হ্যাঁ, "Affiliate" লিখে',
@@ -353,7 +353,7 @@ export const bn: Words = {
   Bold: 'মোটা',
   'Extra bold': 'বেশি মোটা',
   Black: 'সবচেয়ে মোটা',
-  'Grab handle at the top': 'ওপরে ধরার পট্টি',
+  'Grab handle at the top': 'ওপরে ধরার হাতল',
   'How it moves': 'কীভাবে নড়বে',
   'Slide in': 'সরে আসবে',
   'Slide in and out': 'সরে আসবে আর যাবে',
@@ -474,13 +474,13 @@ export const bn: Words = {
   'Example in the box': 'ঘরের ভেতরের নমুনা',
   'What it is': 'এটা কী',
   'Cover picture': 'কভার ছবি',
-  Transcript: 'পুরো কথা',
+  Transcript: 'কথার পুরো লেখা',
   'Audio file': 'অডিও ফাইল',
   'Heading above the player': 'প্লেয়ারের ওপরের হেডিং',
   Cover: 'কভার',
   'How long': 'কতক্ষণ',
   'Booking page': 'বুকিংয়ের পেজ',
-  'Words on the bar': 'পট্টির লেখা',
+  'Words on the bar': 'বারের লেখা',
   Ribbon: 'রিবন',
   Before: 'আগে',
   After: 'পরে',
@@ -532,7 +532,7 @@ export const bn: Words = {
     'App Store আর Google Play এ আপনার অ্যাপ',
   'Locked link': 'তালা দেওয়া লিংক',
   'A link behind a code, an age check or a warning':
-    'কোড, বয়স বা সতর্কতার পরে খোলা লিংক',
+    'যে লিংক খোলার আগে কোড, বয়স বা সতর্কবার্তা আসে',
   Booking: 'বুকিং',
   'A call or session, with a button to book it': 'কল বা ক্লাস, বুক করার বোতাম সহ',
   'Membership card': 'মেম্বারশিপ কার্ড',
@@ -541,7 +541,7 @@ export const bn: Words = {
   Collection: 'দামের তালিকা',
   'Many items as a list, grid or row, each with a price and link':
     'অনেক জিনিস, প্রতিটার দাম আর লিংক সহ',
-  Countdown: 'উল্টো গোনা',
+  Countdown: 'কাউন্টডাউন',
   'Time left until a launch or the end of a sale':
     'শুরু হতে বা অফার শেষ হতে কত সময় বাকি',
   'Discount code': 'ছাড়ের কোড',
@@ -596,7 +596,7 @@ export const bn: Words = {
   'A goal and how close you are to it': 'একটা লক্ষ্য আর আপনি কতটা কাছে',
   'Progress bars': 'কতটা হয়েছে',
   'Bars that show your skills or progress':
-    'আপনার দক্ষতা বা কাজ কতটা হয়েছে, পট্টিতে',
+    'আপনার দক্ষতা বা কাজ কতটা হয়েছে, বার দিয়ে',
   'Message button': 'মেসেজ বোতাম',
   'Message you on WhatsApp, Telegram, text or email':
     'WhatsApp, Telegram, SMS বা ইমেলে মেসেজ',
@@ -637,14 +637,14 @@ export const bn: Words = {
     'একটা কোড প্যাকেজের ভার্সন আর ডাউনলোড',
   Contributions: 'GitHub এ আপনার বছর',
   'Your year on GitHub, day by day, with your streaks':
-    'GitHub এ আপনার বছর, দিন ধরে',
+    'GitHub এ আপনার বছর, প্রতিদিনের হিসেবে',
   Map: 'ম্যাপ',
   'A place with its address, hours and directions':
     'একটা জায়গা, ঠিকানা, সময় আর রাস্তা সহ',
   'QR code': 'QR কোড',
   'A code to scan, with a download button': 'স্ক্যান করার কোড, ডাউনলোড বোতাম সহ',
   'Scrolling words': 'চলন্ত লেখা',
-  'A band of words that scrolls across': 'লেখার চলন্ত পট্টি',
+  'A band of words that scrolls across': 'পাশ দিয়ে চলতে থাকা লেখা',
   Offers: 'অফার',
   Store: 'দোকান',
   'Pictures and video': 'ছবি আর ভিডিও',
@@ -658,7 +658,7 @@ export const bn: Words = {
   'A picture, an icon, a photo, or up to three pictures stacked or fanned out.':
     'একটা ছবি, একটা আইকন, বা একসঙ্গে তিনটে পর্যন্ত ছবি।',
   'A price, an old price struck through with the saving worked out, and whether it repeats or is paid once.':
-    'দাম, কাটা আগের দাম আর কত বাঁচল, আর একবার দিতে হবে না বারবার।',
+    'দাম, কাটা আগের দাম আর কত বাঁচল। টাকা একবার লাগবে নাকি বারবার, সেটাও।',
   'A row after the items, as "Or get all 13 for $49".':
     'জিনিসগুলোর পরে একটা লাইন, যেমন "সব একসঙ্গে ₹4,900 তে"।',
   'A short label such as New, Most popular or Sold out.':
@@ -688,7 +688,7 @@ export const bn: Words = {
   'Your page asks visitors for their details. Add your Privacy policy before it goes live, so they know how you use them.':
     'আপনার পেজ লোকের কাছে তাদের তথ্য চায়। অনলাইনে দেওয়ার আগে প্রাইভেসি পলিসি যোগ করুন, যাতে তারা জানে আপনি সেটা দিয়ে কী করেন।',
   'Your page sells to visitors. Add your Privacy policy before it goes live, so buyers know how you use their details.':
-    'আপনার পেজ লোককে জিনিস বেচে। অনলাইনে দেওয়ার আগে প্রাইভেসি পলিসি যোগ করুন, যাতে খদ্দেররা জানে আপনি তাদের তথ্য দিয়ে কী করেন।',
+    'আপনার পেজে জিনিস বিক্রি হয়। অনলাইনে দেওয়ার আগে প্রাইভেসি পলিসি যোগ করুন, যাতে খদ্দেররা জানে আপনি তাদের তথ্য দিয়ে কী করেন।',
   'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back, and a Legal notice, if your country asks for one.':
     'আপনার পেজে দাম আছে। টাকা ফেরতের নিয়ম যোগ করুন, যাতে খদ্দেররা জানে কখন টাকা ফেরত পাবে। আপনার দেশে দরকার হলে আইনি তথ্যও যোগ করুন।',
   'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back.':

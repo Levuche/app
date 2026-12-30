@@ -23,7 +23,7 @@ export const mr: Words = {
   'Language of the buttons': 'बटणांची भाषा',
   'Preview your page first': 'आधी पेज बघून तपासा',
   Preview: 'पेज बघा',
-  'Your pages': 'तुमची पेज',
+  'Your pages': 'तुमची पेजेस',
   'AI assistants': 'AI असिस्टंट',
   'Affiliate program': 'अ‍ॅफिलिएट प्रोग्राम',
   Help: 'मदत',
@@ -65,7 +65,7 @@ export const mr: Words = {
   'Uploaded.': 'अपलोड झालं.',
   'Make a page': 'पेज बनवा',
   'Making your page…': 'तुमचं पेज बनतंय…',
-  'Making your copy of {name}…': '{name} ची तुमची कॉपी बनतेय…',
+  'Making your copy of {name}…': '{name} ची कॉपी तुमच्यासाठी बनतेय…',
   'Try again': 'पुन्हा प्रयत्न करा',
   'Make my page': 'माझं पेज बनवा',
   'We couldn’t make your page just now. Try again.':
@@ -77,7 +77,7 @@ export const mr: Words = {
   '{button} in {wait}s': '{button} ({wait} सेकंदांनी)',
   'Fill this section in to show it.': 'दाखवण्यासाठी हा भाग भरा.',
   'Step 2 of 2': '2 पैकी पायरी 2',
-  'Make it look like yours': 'हे तुमच्यासारखं करा',
+  'Make it look like yours': 'पेजला तुमचा लूक द्या',
   'Pick a look, colours and a background. You can change them any time under Design.':
     'लूक, रंग आणि बॅकग्राउंड निवडा. डिझाइनमध्ये जाऊन कधीही बदलता येतं.',
   'Next: fill in your page': 'पुढे: पेज भरा',
@@ -96,7 +96,7 @@ export const mr: Words = {
     'तुमचं पेज रिकामं आहे. सुरू करण्यासाठी एक भाग जोडा.',
   'Add a section': 'नवीन भाग जोडा',
   'Add a section below': 'खाली नवीन भाग जोडा',
-  'Done arranging': 'जागा बदलून झालं',
+  'Done arranging': 'जागा बदलून झाली',
   Arrange: 'जागा बदला',
   'Show as': 'असं दाखवा',
   Screen: 'स्क्रीन',
@@ -151,7 +151,7 @@ export const mr: Words = {
   'See your steps': 'तुमच्या पायऱ्या बघा',
   'Needs a fix': 'नीट करायचं आहे',
   'Your payment is being confirmed': 'तुमचं पेमेंट तपासलं जात आहे',
-  'Buy your pages to publish them': 'ऑनलाइन टाकण्यासाठी तुमची पेज विकत घ्या',
+  'Buy your pages to publish them': 'ऑनलाइन टाकण्यासाठी तुमची पेजेस विकत घ्या',
   'Buy your page to publish it': 'ऑनलाइन टाकण्यासाठी तुमचं पेज विकत घ्या',
   'There’s nothing more to pay. {reload} in a moment, then publish.':
     'आता अजून पैसे द्यायचे नाहीत. थोड्या वेळाने {reload}, मग ऑनलाइन टाका.',
@@ -186,7 +186,7 @@ export const mr: Words = {
   'Change {name}': '{name} बदला',
   'Show {count} more': 'आणखी {count} दाखवा',
   Content: 'काय दिसेल',
-  Guest: 'पाहुणे',
+  Guest: 'गेस्ट',
   'You’re trying Levuche as a guest': 'तुम्ही Levuche अकाउंटशिवाय वापरून बघताय',
   'Add your email at Buy to keep this page.':
     'हे पेज ठेवण्यासाठी विकत घेताना तुमचा ईमेल द्या.',
@@ -211,11 +211,11 @@ export const mr: Words = {
   'Sign in and keep this page': 'साइन इन करून हे पेज ठेवा',
   'Taking you to sign in…': 'साइन इन पेज उघडतंय…',
   'We couldn’t reach our sign-in service. Check your connection and try again.':
-    'साइन इनची सर्व्हिस सापडली नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.',
+    'साइन इन पेज उघडलं नाही. इंटरनेट तपासून पुन्हा प्रयत्न करा.',
   'You already have a Levuche account with this email. Sign in and we’ll bring this page with you.':
     'या ईमेलने तुमचं Levuche अकाउंट आधीच आहे. साइन इन करा, हे पेजही सोबत येईल.',
   'Please use an email you’ll keep. Throwaway addresses can’t get your receipt.':
-    'असा ईमेल द्या जो तुम्ही पुढेही वापराल. थोड्या वेळापुरत्या ईमेलवर पावती येऊ शकत नाही.',
+    'असा ईमेल द्या जो तुम्ही पुढेही वापराल. तात्पुरत्या ईमेलवर पावती येऊ शकत नाही.',
   'Please wait a moment, then ask for another code.':
     'थोडं थांबा, मग नवीन कोड मागवा.',
   'That code isn’t right. Check the newest email from us and try again.':
@@ -597,7 +597,7 @@ export const mr: Words = {
   'A goal and how close you are to it': 'एक ध्येय आणि तुम्ही किती जवळ आहात',
   'Progress bars': 'किती झालं',
   'Bars that show your skills or progress':
-    'तुमचं कौशल्य किंवा काम किती झालं, पट्टीत',
+    'तुमचं कौशल्य किंवा प्रगती दाखवणाऱ्या पट्ट्या',
   'Message button': 'मेसेज बटण',
   'Message you on WhatsApp, Telegram, text or email':
     'WhatsApp, Telegram, SMS किंवा ईमेलवर मेसेज',
@@ -606,9 +606,9 @@ export const mr: Words = {
     'तुमचे प्रश्न, उत्तरं तुम्हाला मिळतील',
   'Contact form': 'संपर्क फॉर्म',
   'Name, email and a message, sent to you': 'नाव, ईमेल आणि मेसेज, तुम्हाला मिळेल',
-  'Newsletter sign-up': 'बातम्यांसाठी ईमेल',
+  'Newsletter sign-up': 'अपडेटसाठी ईमेल',
   'An email box for people who want your newsletter':
-    'ज्यांना तुमच्या बातम्या हव्या त्यांच्या ईमेलसाठी',
+    'ज्यांना तुमचे अपडेट हवे आहेत त्यांच्या ईमेलसाठी',
   'Now playing': 'आत्ता काय चालू आहे',
   'What you’re listening to, reading or watching':
     'तुम्ही काय ऐकताय, वाचताय किंवा बघताय',
@@ -675,7 +675,7 @@ export const mr: Words = {
   'Not set': 'काही निवडलं नाही',
   'Nothing is live yet, so there’s no before: this is your page once you publish.':
     'अजून काही ऑनलाइन नाही. ऑनलाइन टाकल्यावर तुमचं पेज असं दिसेल.',
-  'Open your policies': 'नियमांची पेज उघडा',
+  'Open your policies': 'नियमांची पेजेस उघडा',
   'Screen size': 'स्क्रीनची साइज',
   'Up to 24, in order. Type each one, or tie it to one of your products.':
     '24 पर्यंत, याच क्रमाने दिसतील. प्रत्येकाचं नाव आणि दर लिहा.',
@@ -693,8 +693,8 @@ export const mr: Words = {
     'तुमच्या पेजवर दर आहेत. पैसे परत देण्याचा नियम जोडा, म्हणजे पैसे कधी परत मिळतील हे ग्राहकांना कळेल.',
   'Your page shows prices. If your country asks sellers for a Legal notice, add yours.':
     'तुमच्या पेजवर दर आहेत. तुमच्या देशात गरजेचं असेल तर तुमची कायदेशीर माहिती जोडा.',
-  '{count} more set': 'आणखी {count} भरले आहेत',
-  '{count} set': '{count} भरले आहेत',
+  '{count} more set': 'आणखी भरलेलं: {count}',
+  '{count} set': 'भरलेलं: {count}',
   '“{link}” isn’t a full link. Start it with https://.':
     '“{link}” ही पूर्ण लिंक नाही. ती https:// ने सुरू करा.',
   '“{link}” looks like a phone number. Use {address}.':

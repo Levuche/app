@@ -18,7 +18,7 @@ export const hi: Words = {
   'Cookie settings': 'कुकी सेटिंग',
   'Sign out': 'साइन आउट',
   'Opening checkout…': 'पेमेंट पेज खुल रहा है…',
-  'Refund policy': 'पैसे वापसी के नियम (अंग्रेज़ी में)',
+  'Refund policy': 'पैसे की वापसी के नियम (अंग्रेज़ी में)',
   '(opens in a new tab)': '(नए टैब में खुलता है)',
   'Language of the buttons': 'बटनों की भाषा',
   'Preview your page first': 'पहले पेज देखकर जाँचिए',
@@ -41,7 +41,7 @@ export const hi: Words = {
   Item: 'चीज़',
   '{name} moved to place {place} of {all}.':
     '{name} अब {all} में से {place} नंबर पर है।',
-  '{name} removed.': '{name} हटा दिया।',
+  '{name} removed.': '{name} को हटा दिया।',
   '(needed)': '(ज़रूरी)',
   'None yet.': 'अभी कुछ नहीं है।',
   Remove: 'हटाएँ',
@@ -65,7 +65,7 @@ export const hi: Words = {
   'Uploaded.': 'अपलोड हो गया।',
   'Make a page': 'पेज बनाइए',
   'Making your page…': 'आपका पेज बन रहा है…',
-  'Making your copy of {name}…': '{name} की आपकी कॉपी बन रही है…',
+  'Making your copy of {name}…': 'आपके लिए {name} की कॉपी बन रही है…',
   'Try again': 'फिर कोशिश करें',
   'Make my page': 'मेरा पेज बनाएँ',
   'We couldn’t make your page just now. Try again.':
@@ -76,7 +76,7 @@ export const hi: Words = {
     'हमने कोड {email} पर भेजा है। यह 10 मिनट तक चलेगा।',
   '{button} in {wait}s': '{button} ({wait} सेकंड बाद)',
   'Fill this section in to show it.': 'दिखाने के लिए यह हिस्सा भरिए।',
-  'Step 2 of 2': '2 में से कदम 2',
+  'Step 2 of 2': '2 में से स्टेप 2',
   'Make it look like yours': 'इसे अपने जैसा बनाइए',
   'Pick a look, colours and a background. You can change them any time under Design.':
     'लुक, रंग और बैकग्राउंड चुनिए। डिज़ाइन में जाकर कभी भी बदल सकते हैं।',
@@ -96,7 +96,7 @@ export const hi: Words = {
     'आपका पेज खाली है। शुरू करने के लिए एक हिस्सा जोड़िए।',
   'Add a section': 'नया हिस्सा जोड़ें',
   'Add a section below': 'नीचे नया हिस्सा जोड़ें',
-  'Done arranging': 'जगह बदलना हो गया',
+  'Done arranging': 'जगह बदल ली',
   Arrange: 'जगह बदलें',
   'Show as': 'ऐसे दिखाएँ',
   Screen: 'स्क्रीन',
@@ -137,8 +137,8 @@ export const hi: Words = {
   'Undo removing {name}': '{name} वापस लाएँ',
   Undo: 'वापस लें',
   'Undo adding {name}': '{name} जोड़ना वापस लें',
-  'Added {name}.': '{name} जोड़ दिया।',
-  'Removed {name}.': '{name} हटा दिया।',
+  'Added {name}.': '{name} को जोड़ दिया।',
+  'Removed {name}.': '{name} को हटा दिया।',
   'Help with this section': 'इस हिस्से में मदद',
   'Find a section': 'हिस्सा खोजिए',
   Groups: 'ग्रुप',
@@ -147,8 +147,8 @@ export const hi: Words = {
   'As the section has it': 'जैसा इस हिस्से में है',
   Settings: 'सेटिंग',
   'Fill in your page, then publish.': 'पेज भरिए, फिर ऑनलाइन कीजिए।',
-  '{done} of {all} steps done': '{all} में से {done} कदम पूरे',
-  'See your steps': 'अपने कदम देखिए',
+  '{done} of {all} steps done': '{all} में से {done} स्टेप पूरे',
+  'See your steps': 'अपने स्टेप देखिए',
   'Needs a fix': 'ठीक करना है',
   'Your payment is being confirmed': 'आपके पेमेंट की पुष्टि हो रही है',
   'Buy your pages to publish them': 'ऑनलाइन करने के लिए अपने पेज ख़रीदें',
@@ -162,9 +162,9 @@ export const hi: Words = {
     'पेज बनाना और दिखाने का निजी लिंक मुफ़्त है। {address} पर सबको दिखाने के लिए पेज ख़रीदना होगा।',
   'Buy for {price}': '{price} में ख़रीदें',
   'You pay on a secure checkout page, then come back here to publish. Your receipt is kept in Settings, under Payment.':
-    'आप सुरक्षित पेमेंट पेज पर पैसे देंगे (वह अंग्रेज़ी में है), फिर यहाँ लौटकर पेज ऑनलाइन करेंगे। रसीद सेटिंग में पेमेंट के नीचे रहेगी।',
+    'आप सुरक्षित पेमेंट पेज पर पैसे देंगे (वह अंग्रेज़ी में है), फिर यहाँ लौटकर पेज ऑनलाइन करेंगे। रसीद सेटिंग के पेमेंट वाले हिस्से में रहेगी।',
   'You can cancel within 14 days of paying and get all your money back, in Settings under Payment.':
-    'पैसे देने के 14 दिन के अंदर आप सेटिंग में पेमेंट के नीचे से रद्द कर सकते हैं और पूरे पैसे वापस पा सकते हैं।',
+    'पैसे देने के 14 दिन के अंदर आप सेटिंग के पेमेंट वाले हिस्से से रद्द कर सकते हैं और पूरे पैसे वापस पा सकते हैं।',
   'Your page is live': 'आपका पेज ऑनलाइन है',
   'Your draft': 'आपका पेज, अभी ऑनलाइन नहीं',
   'Fix these, then come back to publish. Nothing changes for visitors until you do.':
@@ -212,11 +212,11 @@ export const hi: Words = {
   'Sign in and keep this page': 'साइन इन करके यह पेज रखें',
   'Taking you to sign in…': 'साइन इन पेज खुल रहा है…',
   'We couldn’t reach our sign-in service. Check your connection and try again.':
-    'साइन इन की सर्विस से बात नहीं हो पाई। इंटरनेट देखकर फिर कोशिश करें।',
+    'साइन इन पेज नहीं खुल पाया। इंटरनेट देखकर फिर कोशिश करें।',
   'You already have a Levuche account with this email. Sign in and we’ll bring this page with you.':
     'इस ईमेल से आपका Levuche अकाउंट पहले से है। साइन इन कीजिए, यह पेज भी साथ आ जाएगा।',
   'Please use an email you’ll keep. Throwaway addresses can’t get your receipt.':
-    'ऐसा ईमेल दीजिए जो आप आगे भी इस्तेमाल करेंगे। कुछ देर वाले ईमेल पर रसीद नहीं आ सकती।',
+    'ऐसा ईमेल दीजिए जो आप आगे भी इस्तेमाल करेंगे। टेंपररी ईमेल पर रसीद नहीं आ सकती।',
   'Please wait a moment, then ask for another code.':
     'थोड़ा रुकिए, फिर नया कोड मँगाइए।',
   'That code isn’t right. Check the newest email from us and try again.':
@@ -256,7 +256,7 @@ export const hi: Words = {
   Badge: 'छोटा लेबल',
   'Words around the picture': 'फ़ोटो के चारों ओर शब्द',
   Link: 'लिंक',
-  Title: 'शीर्षक',
+  Title: 'टाइटल',
   Description: 'जानकारी',
   Picture: 'फ़ोटो',
   'What the picture shows': 'फ़ोटो में क्या है',
@@ -337,7 +337,7 @@ export const hi: Words = {
   'Other sites only': 'सिर्फ़ दूसरी साइट',
   Always: 'हमेशा',
   Never: 'कभी नहीं',
-  'Paid or affiliate link': 'पैसे वाला या एफ़िलिएट लिंक',
+  'Paid or affiliate link': 'विज्ञापन या एफ़िलिएट लिंक',
   No: 'नहीं',
   'Yes, labelled "Ad"': 'हाँ, "Ad" लिखकर',
   'Yes, labelled "Affiliate"': 'हाँ, "Affiliate" लिखकर',
@@ -403,7 +403,7 @@ export const hi: Words = {
   Kind: 'किस्म',
   'Captions (words and sounds)': 'बोल और आवाज़ें',
   'Subtitles (a translation)': 'अनुवाद',
-  'Descriptions of what’s shown': 'जो दिखता है उसका बयान',
+  'Descriptions of what’s shown': 'जो दिखता है उसके बारे में',
   'On from the start': 'शुरू से चालू',
   'One cell': 'एक खाना',
   'Two wide': 'दो खाने चौड़ा',
@@ -447,7 +447,7 @@ export const hi: Words = {
   'Add to calendar button': 'कैलेंडर में जोड़ने का बटन',
   Items: 'चीज़ें',
   'Card style': 'कार्ड का लुक',
-  Fill: 'भराव',
+  Fill: 'अंदर का रंग',
   Solid: 'एक रंग',
   Gradient: 'दो रंग मिले हुए',
   Glass: 'काँच जैसा',
@@ -489,15 +489,15 @@ export const hi: Words = {
   '"Before" and "After" on the pictures': 'फ़ोटो पर "पहले" और "बाद में"',
   '**bold** and *italic* work here.': '**मोटा** और *तिरछा* यहाँ चलता है।',
   'Leave empty when it only repeats the title.':
-    'अगर शीर्षक वाली ही बात है तो खाली छोड़िए।',
+    'अगर टाइटल वाली ही बात है तो खाली छोड़िए।',
   'Its title and picture can be filled in from the page.':
-    'शीर्षक और फ़ोटो उस पेज से भरे जा सकते हैं।',
+    'टाइटल और फ़ोटो उस पेज से भरे जा सकते हैं।',
   'As "Buy ticket".': 'जैसे "WhatsApp पर पूछिए"।',
   'As "$49" or "Free".': 'जैसे "₹499" या "मुफ़्त"।',
   'As "$40" or "Free". Leave empty to show no price. With a product, its price comes from the product.':
     'जैसे "₹400" या "मुफ़्त"। दाम न दिखाना हो तो खाली छोड़िए।',
   'Up to two, under the words. The first is the main one.':
-    'शब्दों के नीचे दो बटन तक। पहला मुख्य है।',
+    'शब्दों के नीचे, ज़्यादा से ज़्यादा दो बटन। पहला मुख्य है।',
   'Shown until the map loads. On a tile it fills the tile: a picture of the map or of the place.':
     'नक्शा खुलने तक यह दिखेगी।',
   'A short line on the map’s corner, as "Upstairs, blue door".':
@@ -518,7 +518,7 @@ export const hi: Words = {
   'A list of buttons that go anywhere': 'कहीं भी ले जाने वाले बटनों की लिस्ट',
   'Link card': 'लिंक कार्ड',
   'One link with its page’s picture and title':
-    'एक लिंक, उसके पेज की फ़ोटो और शीर्षक के साथ',
+    'एक लिंक, उसके पेज की फ़ोटो और टाइटल के साथ',
   'Featured link': 'ख़ास लिंक',
   'One link shown big, with a picture': 'एक लिंक, बड़ा और फ़ोटो के साथ',
   'Action card': 'ख़ास ऑफ़र कार्ड',
@@ -576,7 +576,7 @@ export const hi: Words = {
   'Your podcast’s newest episodes, each with a player':
     'आपके पॉडकास्ट के नए एपिसोड',
   'Paragraphs and lists, with bold and links': 'पैराग्राफ़ और लिस्ट, लिंक के साथ',
-  'A title that starts a part of your page': 'पेज के किसी भाग का शीर्षक',
+  'A title that starts a part of your page': 'पेज के किसी भाग का टाइटल',
   Quote: 'किसी की कही बात',
   'Someone’s words, with their name': 'किसी के शब्द, नाम के साथ',
   Space: 'खाली जगह',
@@ -592,17 +592,19 @@ export const hi: Words = {
     'ब्रांड के लिए आपके फ़ॉलोअर और रेट',
   'Big numbers': 'बड़ी संख्याएँ',
   'Big numbers that count up once': 'गिनती चढ़ती दिखाने वाली संख्याएँ',
-  Timeline: 'समय के हिसाब से',
-  'Milestones with dates, joined by a line': 'समय या तारीख के साथ कदम',
+  Timeline: 'टाइमलाइन',
+  'Milestones with dates, joined by a line': 'तारीख के साथ पड़ाव, एक लाइन में जुड़े',
   Goal: 'लक्ष्य',
   'A goal and how close you are to it': 'एक लक्ष्य और आप कितने पास हैं',
   'Progress bars': 'कितना हुआ',
-  'Bars that show your skills or progress': 'आपका हुनर या काम कितना हुआ, पट्टी में',
+  'Bars that show your skills or progress':
+    'आपका हुनर कितना है या काम कितना हुआ, पट्टी में',
   'Message button': 'मैसेज बटन',
   'Message you on WhatsApp, Telegram, text or email':
     'WhatsApp, Telegram, SMS या ईमेल पर मैसेज',
   Form: 'फ़ॉर्म',
-  'Your own questions, with answers sent to you': 'आपके सवाल, जवाब आपको मिलेंगे',
+  'Your own questions, with answers sent to you':
+    'सवाल आप लिखें, लोगों के जवाब आपको मिलेंगे',
   'Contact form': 'संपर्क फ़ॉर्म',
   'Name, email and a message, sent to you': 'नाम, ईमेल और मैसेज, आपको मिलेगा',
   'Newsletter sign-up': 'ख़बरों के लिए ईमेल',
@@ -619,7 +621,7 @@ export const hi: Words = {
   'Live status': 'लाइव हैं या नहीं',
   'Whether you’re live on Twitch, with a link to watch':
     'Twitch पर लाइव हैं या नहीं, देखने के लिंक के साथ',
-  'Tools I use': 'मेरे औज़ार',
+  'Tools I use': 'मेरे टूल',
   'The tools and languages you use': 'जो टूल आप इस्तेमाल करते हैं',
   'GitHub profile': 'GitHub प्रोफ़ाइल',
   'Your GitHub profile, with followers, repos and stars':
@@ -647,13 +649,13 @@ export const hi: Words = {
   'Pictures and video': 'फ़ोटो और वीडियो',
   Trust: 'भरोसा',
   Contact: 'संपर्क',
-  Feeds: 'अपने आप नई चीज़ें',
+  Feeds: 'अपने आप अपडेट',
   Developer: 'डेवलपर',
   'Places and codes': 'जगह और कोड',
   'A picture address has to start with https://.':
     'फ़ोटो का लिंक https:// से शुरू होना चाहिए।',
   'A picture, an icon, a photo, or up to three pictures stacked or fanned out.':
-    'एक फ़ोटो, एक आइकन, या तीन तक फ़ोटो एक साथ।',
+    'एक फ़ोटो, एक आइकन, या एक साथ तीन फ़ोटो तक।',
   'A price, an old price struck through with the saving worked out, and whether it repeats or is paid once.':
     'दाम, कटा हुआ पुराना दाम और बचत, और एक बार देना है या बार-बार।',
   'A row after the items, as "Or get all 13 for $49".':
@@ -670,7 +672,7 @@ export const hi: Words = {
   'Its own fill, colour and shadow, so it stands out. Words stay readable.':
     'इसका अपना रंग और छाया, ताकि यह अलग दिखे। शब्द साफ़ पढ़े जाएँगे।',
   'Link to #name to open the sections set to show in the pop-up of that name.':
-    '#name लिंक करने पर उस नाम का पॉप-अप खुलता है।',
+    'लिंक में #name लिखने पर उस नाम का पॉप-अप खुलता है।',
   'Not set': 'कुछ नहीं चुना',
   'Nothing is live yet, so there’s no before: this is your page once you publish.':
     'अभी कुछ ऑनलाइन नहीं है। ऑनलाइन करने पर आपका पेज ऐसा दिखेगा।',
@@ -687,9 +689,9 @@ export const hi: Words = {
   'Your page sells to visitors. Add your Privacy policy before it goes live, so buyers know how you use their details.':
     'आपका पेज लोगों को चीज़ें बेचता है। ऑनलाइन करने से पहले प्राइवेसी पॉलिसी जोड़िए, ताकि ख़रीदने वालों को पता हो कि आप उनकी जानकारी का क्या करते हैं।',
   'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back, and a Legal notice, if your country asks for one.':
-    'आपके पेज पर दाम हैं। पैसे वापसी का नियम जोड़िए, ताकि ग्राहकों को पता हो कि पैसे कब वापस मिलेंगे। आपके देश में ज़रूरी हो तो अपनी कानूनी जानकारी भी जोड़िए।',
+    'आपके पेज पर दाम हैं। पैसे की वापसी का नियम जोड़िए, ताकि ग्राहकों को पता हो कि पैसे कब वापस मिलेंगे। आपके देश में ज़रूरी हो तो अपनी कानूनी जानकारी भी जोड़िए।',
   'Your page shows prices. Add a Refund policy, so buyers know when they can get their money back.':
-    'आपके पेज पर दाम हैं। पैसे वापसी का नियम जोड़िए, ताकि ग्राहकों को पता हो कि पैसे कब वापस मिलेंगे।',
+    'आपके पेज पर दाम हैं। पैसे की वापसी का नियम जोड़िए, ताकि ग्राहकों को पता हो कि पैसे कब वापस मिलेंगे।',
   'Your page shows prices. If your country asks sellers for a Legal notice, add yours.':
     'आपके पेज पर दाम हैं। आपके देश में ज़रूरी हो तो अपनी कानूनी जानकारी जोड़िए।',
   '{count} more set': '{count} और भरे हैं',
@@ -702,5 +704,5 @@ export const hi: Words = {
     '“{link}” ईमेल लगता है। {address} लिखिए।',
   '{price}, paid once': '{price}, एक बार',
   'Before or after': 'पहले या बाद में',
-  'Ask an AI assistant, step {count}': 'AI से मदद लें, कदम {count}',
+  'Ask an AI assistant, step {count}': 'AI से मदद लें, स्टेप {count}',
 };
