@@ -16,6 +16,7 @@ for (const lang of ['mr', 'bn', 'ta'] as const)
     test(`${lang} ${size}`, async ({ browser }) => {
       test.setTimeout(150_000);
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: size !== 'computer', isMobile: size !== 'computer', deviceScaleFactor: size === 'computer' ? 1 : 2 });
+      await context.addCookies([{ name: 'lv-test-country', value: 'IN', url: APP }]);
       const page = await context.newPage();
       page.setDefaultTimeout(8000);
       const one = PAGES[lang];
@@ -35,10 +36,9 @@ for (const lang of ['mr', 'bn', 'ta'] as const)
         blocks: [
           { type: 'creator-header', props: { name: one.name, tagline: one.line } },
           { type: 'collection', props: { title: one.list, items: one.items.map(([title, value, per]) => ({ title, price: { value, per } })) } },
-          { type: 'featured-link', props: { href: 'https://wa.me/919999999999', title: one.button } },
           { type: 'faq-list', props: { items: [{ question: one.q, answer: one.a }] } },
         ],
-        places: [{ x: 0, y: 0, w: 10, h: 5 }, { x: 0, y: 5, w: 10, h: 9 }, { x: 0, y: 14, w: 10, h: 5 }, { x: 0, y: 19, w: 10, h: 5 }],
+        places: [{ x: 0, y: 0, w: 10, h: 5 }, { x: 0, y: 5, w: 10, h: 9 }, { x: 0, y: 14, w: 10, h: 5 }],
       })).toString('base64url');
       await page.goto(`${APP}/new?quick=1&made=1&lang=${lang}#made=${made}`);
       await expect(page.getByRole('button', { name: w['Start my page'] })).toBeVisible();
