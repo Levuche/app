@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { SegmentedControl } from '@/components/app-ui/tabs';
+import { useSay } from '@/components/app-words';
 import {
   readScrollMessage,
   SCROLL_TO,
@@ -71,6 +72,7 @@ export function BeforeAfter({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  const say = useSay();
   const width = VIEW_SCREENS[screen].width;
   const both = before !== null;
 
@@ -78,23 +80,23 @@ export function BeforeAfter({
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <SegmentedControl
-          label="Screen size"
+          label={say('Screen size')}
           value={screen}
           onChange={setScreen}
           options={(Object.keys(VIEW_SCREENS) as ViewScreen[]).map((key) => ({
             value: key,
-            label: VIEW_SCREENS[key].label,
+            label: say(VIEW_SCREENS[key].label),
           }))}
         />
         {both ? (
           // One at a time where two don't fit.
           <SegmentedControl
-            label="Before or after"
+            label={say('Before or after')}
             value={side}
             onChange={setSide}
             options={[
-              { value: 'before', label: 'Before' },
-              { value: 'after', label: 'After' },
+              { value: 'before', label: say('Before') },
+              { value: 'after', label: say('After') },
             ]}
             className="sm:hidden"
           />
@@ -114,7 +116,7 @@ export function BeforeAfter({
         ) : null}
         <Pane
           key={`draft ${draft}`}
-          label="Your draft"
+          label={say('Your draft')}
           src={after}
           width={width}
           hidden={both && side !== 'after'}

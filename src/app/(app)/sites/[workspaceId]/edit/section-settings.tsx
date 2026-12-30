@@ -2,11 +2,13 @@
 
 import type { SettingField } from '@levuche/ui';
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useSay } from '@/components/app-words';
 import { SettingsFields } from '@/components/settings-fields';
 import { RichText } from '@/components/settings/long-text';
 import { FieldRule } from '@/components/settings/parts';
 import { SettingNote, type NoteFor } from '@/components/settings/setting-note';
 import { whenIdle } from '@/lib/when-idle';
+import { sayFields } from '@/lib/app-words/fields';
 import { PANEL_LABELS, splitByPanel, type Panel } from '@/lib/setting-panels';
 
 type Values = Record<string, unknown>;
@@ -56,6 +58,7 @@ export function SectionSettings({
   /** Drawn at the top of the Style tab: the style preset (#730). */
   styleTop?: ReactNode;
 }) {
+  const say = useSay();
   const tabs = splitByPanel(settings, look);
   const shown = tabs.find((tab) => tab.panel === panel) ?? tabs[0];
   const buttons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({});
@@ -64,13 +67,18 @@ export function SectionSettings({
   useEffect(() => whenIdle(() => void RichText.load()), []);
   if (!shown) return null;
 
+  // Their names in the person's language; what's saved doesn't change.
+  const named = {
+    settings: sayFields(shown.settings, say),
+    look: sayFields(shown.look, say),
+  };
   const fields = (
     <FieldRule.Provider value={fieldProblem}>
       <SettingNote.Provider value={settingNote}>
         {shown.panel === 'style' ? styleTop : null}
         {shown.settings.length ? (
           <SettingsFields
-            fields={shown.settings}
+            fields={named.settings}
             values={values}
             disabled={disabled}
             onChange={onChange}
@@ -78,10 +86,10 @@ export function SectionSettings({
         ) : null}
         {shown.look.length ? (
           <SettingsFields
-            fields={shown.look}
+            fields={named.look}
             values={values}
             disabled={disabled}
-            unsetLabel="As the section has it"
+            unsetLabel={say('As the section has it')}
             onChange={onChange}
           />
         ) : null}
@@ -117,7 +125,7 @@ export function SectionSettings({
       <div className="bg-lv-surface sticky top-0 z-10 -mx-4 -my-2 px-4 py-2">
         <div
           role="tablist"
-          aria-label="Settings"
+          aria-label={say('Settings')}
           className="bg-lv-surface-2 rounded-app-md flex gap-1 p-1"
           onKeyDown={onKeyDown}
         >
@@ -140,7 +148,7 @@ export function SectionSettings({
                 }`}
                 onClick={() => onPanel(tab.panel)}
               >
-                {PANEL_LABELS[tab.panel]}
+                {say(PANEL_LABELS[tab.panel])}
               </button>
             );
           })}

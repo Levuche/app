@@ -4,7 +4,9 @@ import { openCookieBanner, useSaaSAuth } from '@buildbase/sdk/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId } from 'react';
+import { useSay } from '@/components/app-words';
 import { Tip } from '@/components/app-ui/tooltip';
+import { LanguageSwitch } from '@/components/language-switch';
 import { initials } from '@/components/site-switcher';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { buttonClasses } from '@/lib/button';
@@ -55,16 +57,17 @@ export function AccountMenu({
 }) {
   const { openWorkspaceSettings, signOut, user } = useSaaSAuth();
   const router = useRouter();
+  const say = useSay();
   const id = useId();
   // Only while a tag attached in the console needs consent.
   const hasCookieChoices = useConsentCategories().length > 0;
   // Every item closes the menu as it acts.
   const closes = { popoverTarget: id, popoverTargetAction: 'hide' } as const;
-  const shown = guest ? GUEST_NAME : name || email;
+  const shown = guest ? say(GUEST_NAME) : name || email;
 
   return (
     <>
-      <Tip label="Your account" side="right" whenWordsHidden>
+      <Tip label={say('Your account')} side="right" whenWordsHidden>
         <button
           type="button"
           popoverTarget={id}
@@ -100,15 +103,17 @@ export function AccountMenu({
           className="text-lv-text-2 text-app-small m-0 truncate px-3 pt-1 pb-2"
           data-clarity-mask="true"
         >
-          {guest ? GUEST_WORDS.banner.title : email}
+          {guest ? say(GUEST_WORDS.banner.title) : email}
         </p>
+        {/* The switch is in the banner too, while they're a guest. */}
+        <LanguageSwitch className="mx-3 mb-2" />
         <button
           type="button"
           {...closes}
           className={item}
           onClick={() => openWorkspaceSettings('profile')}
         >
-          Account
+          {say('Account')}
         </button>
         <button
           type="button"
@@ -116,14 +121,14 @@ export function AccountMenu({
           className={item}
           onClick={() => openWorkspaceSettings('security')}
         >
-          Security and devices
+          {say('Security and devices')}
         </button>
         <Link
           href="/new"
           className={item}
           onClick={() => document.getElementById(id)?.hidePopover()}
         >
-          Make another page
+          {say('Make another page')}
         </Link>
         {chatId && (
           <button
@@ -132,7 +137,7 @@ export function AccountMenu({
             className={item}
             onClick={() => openChat(chatId, user?.id ?? null)}
           >
-            Chat with us
+            {say('Chat with us')}
           </button>
         )}
         <a
@@ -142,7 +147,7 @@ export function AccountMenu({
           className={item}
           onClick={() => document.getElementById(id)?.hidePopover()}
         >
-          Service status
+          {say('Service status')}
         </a>
         {hasCookieChoices && (
           <button
@@ -151,7 +156,7 @@ export function AccountMenu({
             className={item}
             onClick={() => openCookieBanner()}
           >
-            Cookie settings
+            {say('Cookie settings')}
           </button>
         )}
         {guest ? (
@@ -162,7 +167,7 @@ export function AccountMenu({
               className={item}
               onClick={() => document.getElementById(id)?.hidePopover()}
             >
-              {GUEST_WORDS.save}
+              {say(GUEST_WORDS.save)}
             </Link>
           ) : null
         ) : (
@@ -176,7 +181,7 @@ export function AccountMenu({
               router.refresh();
             }}
           >
-            Sign out
+            {say('Sign out')}
           </button>
         )}
         <p
@@ -195,7 +200,7 @@ export function AccountMenu({
               )}
               onClick={() => document.getElementById(id)?.hidePopover()}
             >
-              {label}
+              {say(label)}
             </a>
           ))}
         </p>

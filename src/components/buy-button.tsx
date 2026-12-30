@@ -1,6 +1,7 @@
 'use client';
 
 import { useTracking } from '@buildbase/sdk/tracking';
+import { useSay } from '@/components/app-words';
 import type { ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { priceValue, shownPrice } from '@/lib/billing';
@@ -28,6 +29,7 @@ export function BuyButton({
 }) {
   const { track } = useTracking();
   const { pending } = useFormStatus();
+  const say = useSay();
   return (
     <>
       <input type="hidden" name="shown" value={shownPrice(price)} />
@@ -44,7 +46,7 @@ export function BuyButton({
           })
         }
       >
-        {pending ? 'Opening checkout…' : children}
+        {pending ? say('Opening checkout…') : children}
       </button>
     </>
   );
