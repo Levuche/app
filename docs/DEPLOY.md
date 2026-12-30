@@ -771,6 +771,29 @@ The dev app is behind Cloudflare Access, so a stop or confirm link from a dev
 email opens only for the team: on dev, email only the team's own addresses. In
 production `/stop-emails/*` and `/confirm-news/*` must stay open to everyone.
 
+## Prices in another currency
+
+Levuche's own prices show in the visitor's currency, by the country
+Cloudflare names (`src/lib/place-currency.ts` holds the countries;
+levuche.com keeps the same table). A currency is used only when **every**
+add-on has a price in it. Until then, and in every other country, people see
+and pay US dollars. A page keeps the currency of its first payment.
+
+To add one, on development first and then on production:
+
+1. Have the code that names a currency live there. Buildbase answers a call
+   that names none in the org's first currency by letter, so older code would
+   ask everyone for rupees once they are on sale.
+2. In Buildbase, Settings > General > Billing currencies, tick it. **It can't
+   be unticked.** From then on an add-on on sale can't be edited until it has
+   a price in it.
+3. Give every add-on on sale a price in it, keeping its dollar price.
+4. A country that isn't in the table needs a line in both repos. A currency
+   Buildbase doesn't offer yet (dirhams) has to be added there first.
+
+On the test site, the cookie `lv-test-country` stands in for the country
+(`IN`). Production never reads it.
+
 ## Several pages on one site
 
 Off until the owner turns it on, on dev first (#22). Set the plain variable

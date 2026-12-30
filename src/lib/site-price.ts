@@ -8,6 +8,7 @@
  */
 import { formatPrice, PAGES_FEATURE, SITE_FEATURE } from './billing.ts';
 import { DOMAIN_FEATURE } from './domains.ts';
+import { DEFAULT_CURRENCY } from './place-currency.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -27,14 +28,18 @@ export function publicAddOnsUrl(
 
 /**
  * The price of the add-on that switches the `site` feature on, as people
- * read it ("$9"), from the list's answer: in US dollars when it has them,
- * else its first currency. Null when there's no such add-on, it isn't paid
+ * read it ("$9"), from the list's answer: in the visitor's currency
+ * (place-currency.ts) when it has that, else in US dollars, else its first. Null when there's no such add-on, it isn't paid
  * once, or it has no set price, so the intro names no price rather than a
  * wrong one.
  */
-export function sitePriceFrom(answer: unknown): string | null {
+export function sitePriceFrom(
+  answer: unknown,
+  currency = DEFAULT_CURRENCY
+): string | null {
   return priceOfFeature(
     answer,
+    currency,
     SITE_FEATURE,
     // One page's price, never the add-on's with several (#6).
     (offer) => paidOnce(offer) && !grants(offer, PAGES_FEATURE)
@@ -42,9 +47,13 @@ export function sitePriceFrom(answer: unknown): string | null {
 }
 
 /** The price of a new site with several pages (#6), as sitePriceFrom. */
-export function pagesPriceFrom(answer: unknown): string | null {
+export function pagesPriceFrom(
+  answer: unknown,
+  currency = DEFAULT_CURRENCY
+): string | null {
   return priceOfFeature(
     answer,
+    currency,
     PAGES_FEATURE,
     (offer) => paidOnce(offer) && grants(offer, SITE_FEATURE)
   );
@@ -68,9 +77,13 @@ const grants = (offer: Record<string, unknown>, feature: string) =>
  * Null when there's none or it has no set price, so a reminder email names
  * no price rather than a wrong one.
  */
-export function domainPriceFrom(answer: unknown): string | null {
+export function domainPriceFrom(
+  answer: unknown,
+  currency = DEFAULT_CURRENCY
+): string | null {
   return priceOfFeature(
     answer,
+    currency,
     DOMAIN_FEATURE,
     (offer) =>
       offer.shape === 'one_time' &&
@@ -81,6 +94,7 @@ export function domainPriceFrom(answer: unknown): string | null {
 
 function priceOfFeature(
   answer: unknown,
+  currency: string,
   feature: string,
   shapeFits: (offer: Record<string, unknown>) => boolean
 ): string | null {
@@ -95,9 +109,10 @@ function priceOfFeature(
   const variants = Array.isArray(offer.pricingVariants)
     ? offer.pricingVariants.filter(isRecord)
     : [];
+  const inCurrency = (code: string) =>
+    variants.find((one) => String(one.currency).toLowerCase() === code);
   const variant =
-    variants.find((one) => String(one.currency).toLowerCase() === 'usd') ??
-    variants[0];
+    inCurrency(currency) ?? inCurrency(DEFAULT_CURRENCY) ?? variants[0];
   const amount = isRecord(variant?.prices) ? variant.prices.oneTime : undefined;
   if (
     !variant ||
@@ -128,8 +143,8 @@ export interface PriceConfig {
 const DEFAULT_SERVER = 'https://api.console.buildbase.app';
 
 /**
- * What one page costs, for levuche.page's intro (#284) and the claim
- * screen (#566), or null when the
+ * What one page costs in `currency`, for levuche.page's intro (#284) and the
+ * claim screen (#566), or null when the
  * org isn't set, Buildbase doesn't answer within two seconds, or the answer
  * names no price: they then say "pay once" without one. Cloudflare
  * keeps the answer for five minutes, as Buildbase does.
@@ -137,7 +152,11 @@ const DEFAULT_SERVER = 'https://api.console.buildbase.app';
 export async function sitePrice(
   env: PriceConfig,
   fetcher: typeof fetch = fetch,
-  priceFrom: (answer: unknown) => string | null = sitePriceFrom
+  priceFrom: (
+    answer: unknown,
+    currency?: string
+  ) => string | null = sitePriceFrom,
+  currency = DEFAULT_CURRENCY
 ): Promise<string | null> {
   const orgId = env.BUILDBASE_ORG_ID?.trim();
   if (!orgId) return null;
@@ -155,7 +174,7 @@ export async function sitePrice(
       } as RequestInit
     );
     if (!response.ok) return null;
-    return priceFrom(await response.json());
+    return priceFrom(await response.json(), currency);
   } catch {
     return null;
   }

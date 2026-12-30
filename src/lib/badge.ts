@@ -11,7 +11,10 @@ import {
   NO_BADGE_FEATURE,
   NOT_SOLD_HERE,
   NOT_SOLD_HERE_WORDS,
+  PRICE_CHANGED,
+  PRICE_CHANGED_WORDS,
   priceWords,
+  shownPrice,
 } from './billing.ts';
 import { paidUntilFrom } from './domains.ts';
 
@@ -25,6 +28,8 @@ export interface BadgeShown {
    * so a page can renew before its year ends).
    */
   price: string | null;
+  /** The same as its button sends it (shownPrice), or null with no price. */
+  asked: string | null;
   /** When the last year it holds ends, while it holds one. */
   until: string | null;
 }
@@ -40,7 +45,8 @@ export function badgeShown(
 ): BadgeShown {
   const offer =
     owned !== null && offers ? addOnOffer(offers, NO_BADGE_FEATURE) : null;
-  const price = offer?.purchasable && offer.price ? priceWords(offer) : null;
+  const onSale = offer?.purchasable && offer.price ? offer.price : null;
+  const price = offer && onSale ? priceWords(offer) : null;
   const until =
     owned && offers
       ? paidUntilFrom(
@@ -52,7 +58,7 @@ export function badgeShown(
           NO_BADGE_FEATURE
         )
       : null;
-  return { owned, price, until };
+  return { owned, price, asked: onSale && shownPrice(onSale), until };
 }
 
 /**
@@ -92,6 +98,8 @@ export function badgeOutcome(
       return 'Hiding the badge isn’t on sale right now, so nothing was bought.';
     case `badge-${NOT_SOLD_HERE}`:
       return NOT_SOLD_HERE_WORDS;
+    case `badge-${PRICE_CHANGED}`:
+      return PRICE_CHANGED_WORDS;
     case 'badge-not-bought': {
       const safe =
         why && /^([A-Z][A-Z0-9_]{0,59}|\d{3})$/.test(why) ? why : null;

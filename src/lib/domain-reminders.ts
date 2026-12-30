@@ -107,6 +107,12 @@ export interface ReminderSettings {
   pathHost?: string;
   /** A year's price as people read it ("$12"), or null when unknown. */
   price: string | null;
+  /**
+   * The same in the currency one page pays in, when that isn't dollars
+   * (place-currency.ts): asked for each page that is due, `price` when it
+   * answers null.
+   */
+  priceFor?: (workspaceId: string) => Promise<string | null>;
   now?: Date;
   fetchFn?: typeof fetch;
 }
@@ -189,11 +195,13 @@ export async function sendDomainReminders(
         'domain-reminder-failed'
       );
       if (!to.length) continue;
+      const price =
+        (await settings.priceFor?.(row.workspaceId)) ?? settings.price;
       const data = {
         domain: row.hostname,
         endDate: endDateWords(row.paidUntil),
         daysWords: daysWords(row.paidUntil, now),
-        price: settings.price ?? 'the price shown in Levuche',
+        price: price ?? 'the price shown in Levuche',
         pageLink: pageLinkOf(row.handle as string, settings.pathHost),
         renewUrl: `${settings.appUrl.replace(/\/+$/, '')}/sites/${encodeURIComponent(row.workspaceId)}/domain`,
       };

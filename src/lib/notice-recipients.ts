@@ -68,6 +68,35 @@ export async function noticeRecipients(
   ].slice(0, MAX_RECIPIENTS);
 }
 
+/**
+ * The currency a workspace pays Levuche in ("inr"), kept by Buildbase from
+ * its first payment. Null before one, and when it can't be read.
+ */
+export async function paidCurrency(
+  config: RecipientsConfig,
+  workspaceId: string,
+  fetchFn: typeof fetch = fetch
+): Promise<string | null> {
+  try {
+    const response = await fetchFn(
+      `${config.serverUrl}/api/workspaces/${encodeURIComponent(workspaceId)}`,
+      {
+        headers: { authorization: `Bearer ${config.token}` },
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (!response.ok) return null;
+    const { billingCurrency } = (await response.json()) as {
+      billingCurrency?: unknown;
+    };
+    return typeof billingCurrency === 'string' && billingCurrency.trim()
+      ? billingCurrency.trim().toLowerCase()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Someone on a page's team, as Buildbase lists them. */
 export interface TeamMember {
   id: string;
