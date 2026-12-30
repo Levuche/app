@@ -113,7 +113,7 @@ export function AskAgent({
   const say = useSay();
   const count = stepCount(progress);
   const label = count
-    ? `${say('Ask an AI assistant')}, ${count}`
+    ? say('Ask an AI assistant, step {count}', { count })
     : say('Ask an AI assistant');
   const open = () => sheet.current?.showModal();
 

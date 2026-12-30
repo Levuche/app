@@ -697,4 +697,6 @@ export const gu: Words = {
   '“{link}” looks like an email address. Use {address}.':
     '“{link}” ઈમેલ લાગે છે. {address} લખો.',
   '{price}, paid once': '{price}, એક વાર',
+  'Before or after': 'પહેલાં કે પછી',
+  'Ask an AI assistant, step {count}': 'AI ની મદદ લો, પગલું {count}',
 };

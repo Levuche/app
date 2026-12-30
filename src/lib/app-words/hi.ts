@@ -701,4 +701,6 @@ export const hi: Words = {
   '“{link}” looks like an email address. Use {address}.':
     '“{link}” ईमेल लगता है। {address} लिखिए।',
   '{price}, paid once': '{price}, एक बार',
+  'Before or after': 'पहले या बाद में',
+  'Ask an AI assistant, step {count}': 'AI से मदद लें, कदम {count}',
 };
