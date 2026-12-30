@@ -23,12 +23,14 @@ test('the add-on is found by what it grants, and priced while it can be bought',
   assert.deepEqual(badgeShown(false, [offer()]), {
     owned: false,
     price: '$1 a year',
+    asked: 'usd 100',
     until: null,
   });
   // Unknown: nothing is priced or sold.
   assert.deepEqual(badgeShown(null, [offer()]), {
     owned: null,
     price: null,
+    asked: null,
     until: null,
   });
   // Not on sale, or not listed.
@@ -59,6 +61,7 @@ test('a page holding a year sees when it ends, and can renew up to the cap', () 
     {
       owned: true,
       price: '$1 a year',
+      asked: 'usd 100',
       until: '2027-12-08T00:00:00.000Z',
     }
   );
@@ -75,7 +78,7 @@ test('a page holding a year sees when it ends, and can renew up to the cap', () 
         false
       ),
     ]),
-    { owned: true, price: null, until: '2028-12-07T00:00:00.000Z' }
+    { owned: true, price: null, asked: null, until: '2028-12-07T00:00:00.000Z' }
   );
 });
 

@@ -7,7 +7,9 @@ import {
   NO_BADGE_FEATURE,
   NOT_SOLD_HERE,
   PAGES_FEATURE,
+  PRICE_CHANGED,
   refusalTag,
+  shownPrice,
   SITE_FEATURE,
 } from '@/lib/billing';
 import { badgePath } from '@/lib/badge';
@@ -65,7 +67,9 @@ function done(workspaceId: string, feature: string, outcome: string): never {
 async function checkBuy(
   access: SiteAccess,
   workspaceId: string,
-  slug: string
+  slug: string,
+  /** The price the button showed (`shown`); none on a form without one. */
+  shown: FormDataEntryValue | null
 ): Promise<{ offer: AddOn } | { outcome: string }> {
   if (!isSoldFeature(slug)) return { outcome: '' };
   // Levuche sells nothing in the closed places (buyer-countries.ts).
@@ -91,6 +95,9 @@ async function checkBuy(
   }
   const offer = await addOnFor(workspaceId, slug, { paid });
   if (!offer?.purchasable) return { outcome: 'not-for-sale' };
+  // The checkout asks what the button said, or it doesn't open.
+  if (shown && offer.price && shown !== shownPrice(offer.price))
+    return { outcome: PRICE_CHANGED };
   return { offer };
 }
 
@@ -132,7 +139,12 @@ export const buyAddOn = siteAction(
   async (access: SiteAccess, slug: string, form: FormData): Promise<never> => {
     // The page the guard loaded and checked.
     const workspaceId = fromForm(form);
-    const checked = await checkBuy(access, workspaceId, slug);
+    const checked = await checkBuy(
+      access,
+      workspaceId,
+      slug,
+      form.get('shown')
+    );
     if ('outcome' in checked) {
       if (!checked.outcome) redirect(`/sites/${workspaceId}`);
       done(workspaceId, slug, checked.outcome);
@@ -217,7 +229,12 @@ export const prepareBuy = siteAction(
     form: FormData
   ): Promise<BuyPlan> => {
     const workspaceId = fromForm(form);
-    const checked = await checkBuy(access, workspaceId, slug);
+    const checked = await checkBuy(
+      access,
+      workspaceId,
+      slug,
+      form.get('shown')
+    );
     if ('outcome' in checked) {
       revalidatePath(`/sites/${workspaceId}`, 'layout');
       return {

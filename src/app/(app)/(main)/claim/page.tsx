@@ -13,6 +13,7 @@ import { buttonClasses } from '@/lib/button';
 import { requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { CLAIM_COOKIE } from '@/lib/claim-cookie';
+import { currencyHere } from '@/lib/currency-here';
 import { finishPaidClaims } from '@/lib/claims';
 import { GUEST_WORDS, isGuest, newestOwnPage } from '@/lib/guest';
 import { siteAddress } from '@/lib/handle';
@@ -73,7 +74,8 @@ export default async function ClaimPage({ searchParams }: Props) {
         },
         fetch,
         // Several pages are bought with the site, in one checkout (#6).
-        found.draft.pages.length > 1 ? pagesPriceFrom : sitePriceFrom
+        found.draft.pages.length > 1 ? pagesPriceFrom : sitePriceFrom,
+        await currencyHere()
       )
     : null;
   const guest = found !== null && !heldUntil && isGuest(user);

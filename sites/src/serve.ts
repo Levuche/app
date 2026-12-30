@@ -66,7 +66,7 @@ import {
   sitemapXml,
   type SitemapPage,
 } from './visitor.ts';
-import { sitePrice, type PriceConfig } from './price.ts';
+import { type PriceConfig, sitePriceHere } from './price.ts';
 import { addPings, pingTarget, type LinkTable } from './pings.ts';
 import { previewAt, previewHeaders, type PreviewAt } from './preview.ts';
 import { carriedAdTags, carryAdTags, levucheHosts } from './ad-tags.ts';
@@ -1518,11 +1518,13 @@ export async function serve(
         url: home,
         app,
         website,
-        price: await sitePrice(env),
+        price: await sitePriceHere(env, request),
       }),
       200,
       headers(env, 'text/html; charset=utf-8', {
-        'Cache-Control': 'public, max-age=300',
+        // private: the price is the visitor's country's, so no shared
+        // copy may answer someone in another one.
+        'Cache-Control': 'private, max-age=300',
         Vary: 'User-Agent',
       })
     );
@@ -1743,7 +1745,7 @@ export async function serve(
         app,
         website,
         // Only a free address shows the intro, with its price.
-        price: why === 'free' ? await sitePrice(env) : null,
+        price: why === 'free' ? await sitePriceHere(env, request) : null,
       }),
       MISSING_STATUS[why],
       headers(env, 'text/html; charset=utf-8', {

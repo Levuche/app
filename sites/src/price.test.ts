@@ -7,7 +7,12 @@ import {
   publicAddOnsUrl,
   sitePriceFrom,
 } from '../../src/lib/site-price.ts';
-import { introDescription, payOnceWords, sitePrice } from './price.ts';
+import {
+  introDescription,
+  payOnceWords,
+  sitePrice,
+  sitePriceHere,
+} from './price.ts';
 
 const siteAddOn = (
   pricingVariants: unknown[],
@@ -93,6 +98,40 @@ test('the price is the site add-on’s, as people read it', () => {
     }),
     '$9'
   );
+});
+
+test('the visitor’s own currency when there is a price in it, else dollars', () => {
+  const both = answer(
+    siteAddOn([
+      { currency: 'inr', prices: { oneTime: 90000 } },
+      { currency: 'usd', prices: { oneTime: 900 } },
+    ])
+  );
+  assert.equal(sitePriceFrom(both, 'inr'), '₹900');
+  assert.equal(sitePriceFrom(both, 'gbp'), '$9');
+  // A caller that names none reads dollars, whatever comes first.
+  assert.equal(sitePriceFrom(both), '$9');
+});
+
+test('the intro reads the price for the visitor’s country', async () => {
+  const fetcher = (async () =>
+    Response.json(
+      answer(
+        siteAddOn([
+          { currency: 'inr', prices: { oneTime: 90000 } },
+          { currency: 'usd', prices: { oneTime: 900 } },
+        ])
+      )
+    )) as typeof fetch;
+  const from = (country?: string) => {
+    const request = new Request('https://levuche.page/');
+    if (country) Object.defineProperty(request, 'cf', { value: { country } });
+    return sitePriceHere({ BUILDBASE_ORG_ID: 'org1' }, request, fetcher);
+  };
+  assert.equal(await from('IN'), '₹900');
+  assert.equal(await from('US'), '$9');
+  assert.equal(await from('GB'), '$9');
+  assert.equal(await from(), '$9');
 });
 
 test('no price rather than a wrong one', () => {
