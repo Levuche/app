@@ -2,6 +2,7 @@
 
 import type { BlockGroup } from '@levuche/ui';
 import { memo, useId, useState } from 'react';
+import { useAppLanguage, useSay } from '@/components/app-words';
 import { SearchIcon } from '@/components/app-icons';
 import type { EditorBlockType, SellingBlockType } from '@/lib/blocks';
 import {
@@ -32,10 +33,12 @@ export const SectionPicker = memo(function SectionPicker({
   without?: readonly string[];
 }) {
   const id = useId();
+  const say = useSay();
+  const language = useAppLanguage();
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<BlockGroup | null>(null);
   const options = { selling, without };
-  const found = findSections(query, group ?? undefined, options);
+  const found = findSections(query, group ?? undefined, options, say);
   const searching = query.trim() !== '';
   const groups = shownGroups(options);
   const groupLabel = groups.find((g) => g.id === group)?.label;
@@ -58,8 +61,10 @@ export const SectionPicker = memo(function SectionPicker({
           <SectionDrawing type={choice.type} />
         </span>
         <span className="flex min-w-0 flex-col items-start">
-          <span className="font-semibold">{choice.label}</span>{' '}
-          <span className="text-lv-text-2 text-app-small">{choice.hint}</span>
+          <span className="font-semibold">{say(choice.label)}</span>{' '}
+          <span className="text-lv-text-2 text-app-small">
+            {say(choice.hint)}
+          </span>
         </span>
       </button>
     </li>
@@ -75,12 +80,12 @@ export const SectionPicker = memo(function SectionPicker({
       <div className="bg-lv-surface sticky top-0 z-10 flex flex-col gap-3 pt-1 pb-2">
         <form
           role="search"
-          aria-label="Sections"
+          aria-label={say('Sections')}
           onSubmit={(event) => event.preventDefault()}
           className="flex flex-col gap-1.5"
         >
           <label htmlFor={`${id}-find`} className="font-semibold">
-            Find a section
+            {say('Find a section')}
           </label>
           <div className="relative">
             <SearchIcon
@@ -102,7 +107,7 @@ export const SectionPicker = memo(function SectionPicker({
         </form>
         <div
           role="group"
-          aria-label="Groups"
+          aria-label={say('Groups')}
           className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap"
         >
           {[{ id: null, label: 'All' }, ...groups].map((option) => (
@@ -114,7 +119,7 @@ export const SectionPicker = memo(function SectionPicker({
               onClick={() => setGroup(option.id)}
               className="text-lv-text aria-pressed:border-lv-brand aria-pressed:bg-lv-surface-2 border-lv-line hover:border-lv-link text-app-small min-h-10 shrink-0 cursor-pointer rounded-full border bg-transparent px-3.5 font-[inherit] font-semibold whitespace-nowrap transition-colors"
             >
-              {option.label}
+              {say(option.label)}
             </button>
           ))}
         </div>
@@ -123,9 +128,13 @@ export const SectionPicker = memo(function SectionPicker({
           role="status"
           className="text-lv-text-2 text-app-small m-0"
         >
-          {found.length
-            ? `${sectionCount(found.length)}${searching ? ' found' : ''}${groupLabel ? ` in ${groupLabel}` : ''}`
-            : `No sections match “${query.trim()}”${groupLabel ? ` in ${groupLabel}` : ''}. Try other words${groupLabel ? ' or All' : ''}.`}
+          {language && language !== 'en'
+            ? found.length
+              ? say('{count} sections', { count: found.length })
+              : say('Nothing found. Try other words.')
+            : found.length
+              ? `${sectionCount(found.length)}${searching ? ' found' : ''}${groupLabel ? ` in ${groupLabel}` : ''}`
+              : `No sections match “${query.trim()}”${groupLabel ? ` in ${groupLabel}` : ''}. Try other words${groupLabel ? ' or All' : ''}.`}
         </p>
       </div>
 
@@ -141,7 +150,7 @@ export const SectionPicker = memo(function SectionPicker({
                 id={`${id}-${shown.id}`}
                 className="text-app-body m-0 font-semibold"
               >
-                {shown.label}
+                {say(shown.label)}
               </h3>
               {list(found.filter((choice) => choice.group === shown.id))}
             </section>

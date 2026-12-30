@@ -1,5 +1,6 @@
 'use client';
 
+import { Sentence, useSay } from '@/components/app-words';
 import {
   GRID_BREAKPOINTS,
   OUTSIDE_SERVICES,
@@ -1872,6 +1873,7 @@ export function PageEditor({
     router.refresh();
   }, [sellingAgain, router]);
   const changes = publishing.changes || changedHere || !published;
+  const say = useSay();
   const publishWord = published ? 'Update your page' : 'Publish';
   const sectionAction = buttonClasses('quiet', 'px-3');
   // On a wide screen an open section's settings sit in a panel at the
@@ -1891,7 +1893,11 @@ export function PageEditor({
     <div
       className={`font-app flex flex-col gap-6 ${barOnTop ? '' : 'max-md:pb-24'}`}
     >
-      <ScreenHeader title={heading} actions={help} hideTitle />
+      <ScreenHeader
+        title={typeof heading === 'string' ? say(heading) : heading}
+        actions={help}
+        hideTitle
+      />
       <TopBarActions
         phone={barOnTop}
         inline={(bar) => (
@@ -1925,10 +1931,10 @@ export function PageEditor({
             {readOnly
               ? readOnlyWords(ownerName)
               : save.kind === 'saving'
-                ? 'Saving…'
+                ? say('Saving…')
                 : save.kind === 'error'
-                  ? save.message
-                  : 'Saved'}
+                  ? say(save.message)
+                  : say('Saved')}
           </p>
           {agent && !readOnly ? (
             <AskAgent
@@ -1960,7 +1966,7 @@ export function PageEditor({
               ) : (
                 <PublishIcon />
               )}
-              {publishWord}
+              {say(publishWord)}
             </button>
           )}
         </div>
@@ -2014,7 +2020,7 @@ export function PageEditor({
           <form
             method="get"
             role="group"
-            aria-label="What to change"
+            aria-label={say('What to change')}
             data-editor-tabs
             className="bg-lv-surface-2 rounded-app-md grid grid-cols-3 gap-0.5 p-0.5 lg:grid-cols-2"
           >
@@ -2043,7 +2049,7 @@ export function PageEditor({
                   setView('edit');
                 }}
               >
-                {label}
+                {say(label)}
               </button>
             ))}
             {/* On a phone the preview is a third tab (app#845). */}
@@ -2057,7 +2063,7 @@ export function PageEditor({
                 window.scrollTo({ top: 0 });
               }}
             >
-              Preview
+              {say('Preview')}
             </button>
           </form>
           <div
@@ -2073,7 +2079,7 @@ export function PageEditor({
                     id="editor-design"
                     className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
                   >
-                    Design
+                    {say('Design')}
                   </h2>
                   {designHelp}
                 </div>
@@ -2110,7 +2116,7 @@ export function PageEditor({
                   id="editor-sections"
                   className="font-app-display text-app-heading text-lv-text m-0 font-semibold"
                 >
-                  Sections
+                  {say('Sections')}
                 </h2>
                 {agentAsks
                   .filter(
@@ -2124,7 +2130,7 @@ export function PageEditor({
                 <ol className="m-0 flex list-none flex-col gap-2 p-0">
                   {blocks.map((block, i) => {
                     const info = blockPanel(block.type);
-                    const name = info?.label ?? sectionName(block.type);
+                    const name = say(info?.label ?? sectionName(block.type));
                     const note = saleNote(
                       block,
                       addedByAgents.includes(block.id)
@@ -2240,7 +2246,7 @@ export function PageEditor({
                                     ?.focus();
                                 }}
                               >
-                                Done
+                                {say('Done')}
                               </button>
                             </div>
                             {block.type === 'link-card' && !readOnly ? (
@@ -2406,32 +2412,32 @@ export function PageEditor({
                               <div className="border-lv-line -mx-1 flex flex-wrap gap-1 border-t pt-3">
                                 <button
                                   type="button"
-                                  aria-label={`Move ${name} up`}
+                                  aria-label={say('Move {name} up', { name })}
                                   disabled={i === 0}
                                   className={sectionAction}
                                   onClick={() => move(block.id, -1)}
                                 >
                                   <ArrowUpIcon />
-                                  Up
+                                  {say('Up')}
                                 </button>
                                 <button
                                   type="button"
-                                  aria-label={`Move ${name} down`}
+                                  aria-label={say('Move {name} down', { name })}
                                   disabled={i === blocks.length - 1}
                                   className={sectionAction}
                                   onClick={() => move(block.id, 1)}
                                 >
                                   <ArrowDownIcon />
-                                  Down
+                                  {say('Down')}
                                 </button>
                                 <button
                                   type="button"
-                                  aria-label={`Duplicate ${name}`}
+                                  aria-label={say('Duplicate {name}', { name })}
                                   className={sectionAction}
                                   onClick={() => duplicate(block)}
                                 >
                                   <CopyIcon />
-                                  Duplicate
+                                  {say('Duplicate')}
                                 </button>
                                 <button
                                   type="button"
@@ -2443,7 +2449,7 @@ export function PageEditor({
                                   onClick={() => void removeSection(block.id)}
                                 >
                                   <TrashIcon />
-                                  Remove
+                                  {say('Remove')}
                                 </button>
                               </div>
                             )}
@@ -2483,7 +2489,7 @@ export function PageEditor({
                 </ol>
                 {blocks.length === 0 ? (
                   <p className="text-lv-text-2 text-app-body m-0">
-                    Your page is empty. Add a section to start.
+                    {say('Your page is empty. Add a section to start.')}
                   </p>
                 ) : null}
                 {readOnly ? null : (
@@ -2493,7 +2499,7 @@ export function PageEditor({
                     onClick={() => openAdd()}
                   >
                     <PlusIcon />
-                    Add a section
+                    {say('Add a section')}
                   </button>
                 )}
               </section>
@@ -2513,7 +2519,7 @@ export function PageEditor({
               id="editor-preview"
               className="font-app-display text-app-heading text-lv-text m-0 scroll-mt-4 font-semibold"
             >
-              Preview
+              {say('Preview')}
             </h2>
             {!readOnly && frame === 'beside' ? (
               <button
@@ -2523,7 +2529,7 @@ export function PageEditor({
                 className={buttonClasses(arranging ? 'primary' : 'outline')}
                 onClick={() => setArranging((was) => !was)}
               >
-                {arranging ? 'Done arranging' : 'Arrange'}
+                {say(arranging ? 'Done arranging' : 'Arrange')}
               </button>
             ) : null}
             {views.length > 0 && !arrangingHere ? (
@@ -2532,7 +2538,7 @@ export function PageEditor({
                   htmlFor="editor-preview-state"
                   className="font-semibold whitespace-nowrap"
                 >
-                  Show as
+                  {say('Show as')}
                 </label>
                 <select
                   id="editor-preview-state"
@@ -2553,7 +2559,7 @@ export function PageEditor({
                 computer page is drawn at its true width and zoomed to fit. */}
             <div
               role="group"
-              aria-label="Screen"
+              aria-label={say('Screen')}
               className="bg-lv-surface-2 rounded-app-md flex gap-0.5 p-0.5"
             >
               {(Object.keys(SCREENS) as Screen[]).map((key) => {
@@ -2561,7 +2567,7 @@ export function PageEditor({
                 return (
                   <IconButton
                     key={key}
-                    label={SCREENS[key].label}
+                    label={say(SCREENS[key].label)}
                     aria-pressed={!showsSideBySide && screen === key}
                     look={
                       !showsSideBySide && screen === key ? 'primary' : 'quiet'
@@ -2578,7 +2584,7 @@ export function PageEditor({
               })}
               {sideBySideFits && !arrangingHere ? (
                 <IconButton
-                  label="Every screen side by side"
+                  label={say('Every screen side by side')}
                   aria-pressed={sideBySide}
                   data-side-by-side-toggle
                   look={sideBySide ? 'primary' : 'quiet'}
@@ -2602,7 +2608,9 @@ export function PageEditor({
             }
           >
             {sendPressed
-              ? 'Forms send only on your live page. Nothing was sent from here.'
+              ? say(
+                  'Forms send only on your live page. Nothing was sent from here.'
+                )
               : ''}
           </p>
           <div className="bg-lv-surface-2 border-lv-line rounded-app-lg border p-2 sm:p-4">
@@ -2624,7 +2632,9 @@ export function PageEditor({
                     const block = blocks.find((b) => b.id === section.id);
                     return {
                       ...section,
-                      name: blockPanel(block?.type ?? '')?.label ?? 'Section',
+                      name: say(
+                        blockPanel(block?.type ?? '')?.label ?? 'Section'
+                      ),
                       ...sectionHint(block?.props),
                     };
                   })}
@@ -2668,7 +2678,7 @@ export function PageEditor({
           <Sheet
             ref={addSheet}
             id="add-section"
-            title="Add a section"
+            title={say('Add a section')}
             side
             onClose={() => setAddingAfter(null)}
             under={
@@ -2693,7 +2703,7 @@ export function PageEditor({
             >
               <div className="flex min-w-48 flex-1 flex-col gap-1.5">
                 <label htmlFor="paste-link" className="font-semibold">
-                  Paste a link
+                  {say('Paste a link')}
                 </label>
                 <input
                   ref={linkFieldRef}
@@ -2723,7 +2733,7 @@ export function PageEditor({
               </div>
               <button type="submit" className={buttonClasses('outline')}>
                 <LinkIcon />
-                Add from link
+                {say('Add from link')}
               </button>
               <p
                 id="paste-link-help"
@@ -2734,22 +2744,29 @@ export function PageEditor({
                     : 'text-lv-text-2 text-app-small m-0 w-full'
                 }
               >
-                {linkFieldError
-                  ? 'That isn’t a full link. Paste one that starts with https://.'
-                  : 'A video, song, profile or any page. You can also paste a link anywhere on the editor.'}
+                {say(
+                  linkFieldError
+                    ? 'That isn’t a full link. Paste one that starts with https://.'
+                    : 'A video, song, profile or any page. You can also paste a link anywhere on the editor.'
+                )}
               </p>
             </form>
             <p className="text-lv-text-2 text-app-small m-0">
-              Or{' '}
-              <a
-                href={galleryUrl}
-                target="_blank"
-                rel="noopener"
-                className="text-lv-link font-semibold underline-offset-4 hover:underline"
-              >
-                browse every section in the gallery
-              </a>
-              , copy one’s link and paste it here.
+              <Sentence
+                text={say('Or {gallery}, copy one’s link and paste it here.')}
+                slots={{
+                  gallery: (
+                    <a
+                      href={galleryUrl}
+                      target="_blank"
+                      rel="noopener"
+                      className="text-lv-link font-semibold underline-offset-4 hover:underline"
+                    >
+                      {say('browse every section in the gallery')}
+                    </a>
+                  ),
+                }}
+              />
             </p>
             {/* Every section with its drawing: only once it's opened. */}
             {addOpened ? (
@@ -2765,9 +2782,9 @@ export function PageEditor({
           <Sheet
             ref={publishSheet}
             id="publish-page"
-            title={
+            title={say(
               publishWord === 'Publish' ? 'Publish your page' : publishWord
-            }
+            )}
           >
             {status === 'paused' || publishing.showcase ? null : (
               <AccessibilityList
@@ -2824,19 +2841,20 @@ export function PageEditor({
               sellingHeld ? (
               <>
                 <p className="m-0">
-                  Fix these first. Nothing changes for visitors until you
-                  publish.
+                  {say(
+                    'Fix these first. Nothing changes for visitors until you publish.'
+                  )}
                 </p>
                 <ul className="m-0 flex flex-col gap-3 pl-5">
                   {blocks.length === 0 ? (
                     <li data-needs-fix>
-                      Add at least one section to your page.
+                      {say('Add at least one section to your page.')}
                     </li>
                   ) : null}
                   {fixes.map((fix) => (
                     <li key={fix.id} data-needs-fix>
-                      <span className="font-semibold">{fix.label}:</span>{' '}
-                      {fix.problems.join(' ')}{' '}
+                      <span className="font-semibold">{say(fix.label)}:</span>{' '}
+                      {fix.problems.map((one) => say(one)).join(' ')}{' '}
                       <button
                         type="button"
                         className="text-lv-link cursor-pointer border-0 bg-transparent p-0 font-[inherit] font-semibold underline-offset-4 hover:underline"
@@ -2845,7 +2863,9 @@ export function PageEditor({
                           showSettings(fix.id);
                         }}
                       >
-                        Fix {fix.label.toLowerCase()}
+                        {say('Fix {name}', {
+                          name: say(fix.label).toLowerCase(),
+                        })}
                       </button>
                     </li>
                   ))}
@@ -2879,8 +2899,9 @@ export function PageEditor({
             ) : !paid ? (
               <>
                 <p className="m-0">
-                  Building your page and previewing it are free. To put it at
-                  your link for everyone to see, buy your page first.
+                  {say(
+                    'Building your page and previewing it are free. To put it at your link for everyone to see, buy your page first.'
+                  )}
                 </p>
                 {canPublish ? (
                   <PreviewButton workspaceId={workspaceId} look="link" />
@@ -2889,13 +2910,14 @@ export function PageEditor({
                   href={`/sites/${workspaceId}/publish`}
                   className={buttonClasses('primary', 'self-start')}
                 >
-                  Buy your page
+                  {say('Buy your page')}
                 </Link>
               </>
             ) : !changes ? (
               <p className="m-0">
-                Nothing has changed since you last published. Your page is up to
-                date.
+                {say(
+                  'Nothing has changed since you last published. Your page is up to date.'
+                )}
               </p>
             ) : publishing.byAgents ? (
               <div className="flex flex-col gap-3" data-agent-changes>
@@ -2933,9 +2955,11 @@ export function PageEditor({
                     </p>
                   ) : (
                     <p className="m-0">
-                      {published
-                        ? 'Visitors see your changes as soon as you update.'
-                        : 'Your page goes up at your link for anyone to see.'}
+                      {say(
+                        published
+                          ? 'Visitors see your changes as soon as you update.'
+                          : 'Your page goes up at your link for anyone to see.'
+                      )}
                     </p>
                   )}
                   <SellingSummary
@@ -2951,7 +2975,7 @@ export function PageEditor({
                       htmlFor="publish-sheet-note"
                       className="font-semibold"
                     >
-                      What changed? (optional)
+                      {say('What changed? (optional)')}
                     </label>
                     <input
                       id="publish-sheet-note"
@@ -2964,17 +2988,19 @@ export function PageEditor({
                       id="publish-sheet-note-help"
                       className="text-lv-text-2 text-app-small m-0"
                     >
-                      Kept with your earlier versions, in Settings.
+                      {say('Kept with your earlier versions, in Settings.')}
                     </p>
                   </div>
                   <PressOnce
                     disabled={!settled}
                     className={buttonClasses('primary', 'self-start')}
-                    busy="Publishing…"
+                    busy={say('Publishing…')}
                   >
-                    {settled
-                      ? publishLabel(sellingCheck, publishWord)
-                      : 'Saving your last change…'}
+                    {say(
+                      settled
+                        ? publishLabel(sellingCheck, publishWord)
+                        : 'Saving your last change…'
+                    )}
                   </PressOnce>
                   {published ? (
                     <p className="text-lv-text-2 text-app-small m-0">
@@ -3015,11 +3041,13 @@ export function PageEditor({
               pastedNote?.kind === 'deleted' ? (
                 <button
                   type="button"
-                  aria-label={`Undo removing ${pastedNote.label}`}
+                  aria-label={say('Undo removing {name}', {
+                    name: say(pastedNote.label),
+                  })}
                   className={buttonClasses('outline', 'px-3')}
                   onClick={() => void undoPaste()}
                 >
-                  Undo
+                  {say('Undo')}
                 </button>
               ) : pastedNote?.kind === 'added' ? (
                 <>
@@ -3036,11 +3064,13 @@ export function PageEditor({
                   ) : null}
                   <button
                     type="button"
-                    aria-label={`Undo adding ${pastedNote.label}`}
+                    aria-label={say('Undo adding {name}', {
+                      name: say(pastedNote.label),
+                    })}
                     className={buttonClasses('outline', 'px-3')}
                     onClick={() => void undoPaste()}
                   >
-                    Undo
+                    {say('Undo')}
                   </button>
                 </>
               ) : null
@@ -3057,10 +3087,10 @@ export function PageEditor({
                       ? pastedNote.from
                         ? `Added ${pastedNote.label}. It couldn’t be read from ${pastedNote.from.site}, so choose ${pastedNote.from.button} in it.`
                         : `Added ${pastedNote.label}. The page couldn’t be read, so check its title.`
-                      : `Added ${pastedNote.label}.`
+                      : say('Added {name}.', { name: say(pastedNote.label) })
                 : pastedNote?.kind === 'removed' ||
                     pastedNote?.kind === 'deleted'
-                  ? `Removed ${pastedNote.label}.`
+                  ? say('Removed {name}.', { name: say(pastedNote.label) })
                   : pastedNote?.kind === 'opening'
                     ? `Opening the ${pastedNote.service} Share link…`
                     : pastedNote?.kind === 'unopened'
@@ -3080,6 +3110,7 @@ export function PageEditor({
  */
 function SectionHelp({ type, name }: { type: string; name: string }) {
   const href = sectionHelpHref(galleryUrl, type);
+  const say = useSay();
   if (!href) return null;
   return (
     <a
@@ -3087,11 +3118,11 @@ function SectionHelp({ type, name }: { type: string; name: string }) {
       target="_blank"
       rel="noopener"
       data-section-help={type}
-      aria-label={`Help with this section: ${name}, on levuche.com (opens in a new tab)`}
+      aria-label={`${say('Help with this section')}: ${name}, levuche.com ${say('(opens in a new tab)')}`}
       className="text-lv-link text-app-small inline-flex items-center gap-1.5 self-start font-semibold underline-offset-4 hover:underline"
     >
       <HelpIcon aria-hidden />
-      Help with this section
+      {say('Help with this section')}
     </a>
   );
 }

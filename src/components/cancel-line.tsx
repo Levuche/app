@@ -1,3 +1,4 @@
+import { sayHere } from '@/lib/app-words/here';
 import { cn } from '@levuche/kit';
 import { CANCEL_LINE, REFUND_POLICY_URL } from '@/lib/cancel';
 
@@ -7,21 +8,22 @@ import { CANCEL_LINE, REFUND_POLICY_URL } from '@/lib/cancel';
  * paying, and Levuche's Refund policy gives it to everyone. Settings has the
  * button itself (cancel-purchases.tsx).
  */
-export function CancelLine({ className }: { className?: string }) {
+export async function CancelLine({ className }: { className?: string }) {
+  const say = await sayHere();
   return (
     <p
       data-cancel-line=""
       className={cn('text-lv-text-2 text-app-small m-0', className)}
     >
-      {CANCEL_LINE}{' '}
+      {say(CANCEL_LINE)}{' '}
       <a
         href={REFUND_POLICY_URL}
         target="_blank"
         rel="noopener"
         className="text-lv-link font-semibold underline-offset-4 hover:underline"
       >
-        Refund policy
-        <span className="sr-only"> (opens in a new tab)</span>
+        {say('Refund policy')}
+        <span className="sr-only"> {say('(opens in a new tab)')}</span>
       </a>
     </p>
   );

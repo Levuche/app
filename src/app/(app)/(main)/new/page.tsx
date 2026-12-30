@@ -1,3 +1,6 @@
+import { AppWords } from '@/components/app-words';
+import { languageHere, wordsOf } from '@/lib/app-words/here';
+import { appLanguage, sayFrom } from '@/lib/app-words/say';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { GuideLink } from '@/components/guide-link';
@@ -44,6 +47,7 @@ interface Props {
     showcase?: string | string[];
     quick?: string | string[];
     made?: string | string[];
+    lang?: string | string[];
   }>;
 }
 
@@ -58,6 +62,7 @@ export default async function NewSite({ searchParams }: Props) {
     showcase: copied,
     quick,
     made,
+    lang,
   } = await searchParams;
   const wanted = (typeof asked === 'string' ? asked : '').trim().toLowerCase();
   const example = exampleFrom(picked);
@@ -80,26 +85,32 @@ export default async function NewSite({ searchParams }: Props) {
         : null;
     if (existing) redirect(`/sites/${existing}/edit`);
     const token = showcase && typeof copied === 'string' ? copied : undefined;
+    // The language of the page they came from, or the one they chose before.
+    const language = appLanguage(lang) ?? (await languageHere());
+    const words = wordsOf(language);
     return (
-      <main className="font-app mx-auto flex w-full max-w-[40rem] flex-1 flex-col gap-6 p-4 md:p-6">
-        <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
-          Make a page
-        </h1>
-        {showcase && token && !making ? (
-          <ShowcaseChoice showcase={showcase} token={token} />
-        ) : null}
-        <QuickCopyForm
-          token={token}
-          name={
-            showcase && quickHome
-              ? inspiredName(quickHome, showcase.handle)
-              : ''
-          }
-          made={making}
-          guest={isGuest(user)}
-          userId={user.id}
-        />
-      </main>
+      <AppWords language={language} words={words}>
+        <main className="font-app mx-auto flex w-full max-w-[40rem] flex-1 flex-col gap-6 p-4 md:p-6">
+          <h1 className="font-app-display text-app-display text-lv-text m-0 font-semibold">
+            {sayFrom(words)('Make a page')}
+          </h1>
+          {showcase && token && !making ? (
+            <ShowcaseChoice showcase={showcase} token={token} />
+          ) : null}
+          <QuickCopyForm
+            token={token}
+            name={
+              showcase && quickHome
+                ? inspiredName(quickHome, showcase.handle)
+                : ''
+            }
+            made={making}
+            language={appLanguage(lang) ?? undefined}
+            guest={isGuest(user)}
+            userId={user.id}
+          />
+        </main>
+      </AppWords>
     );
   }
   const typedName =

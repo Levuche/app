@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { PictureIcon } from '@/components/app-icons';
+import { useSay } from '@/components/app-words';
 import { buttonClasses } from '@/lib/button';
 import { textLimit } from '@/lib/field-limits';
 import { fullLink } from '@/lib/full-link';
@@ -52,6 +53,7 @@ export function PictureControl({
   const id = useId();
   const upload = useContext(PictureUploads);
   const canUpload = Boolean(upload) && !disabled;
+  const say = useSay();
   const address = asText(value ?? fallbackOf(field));
   const [typing, setTyping] = useState(
     () => address !== '' && !UPLOADED.test(address)
@@ -72,7 +74,7 @@ export function PictureControl({
           <UploadStatus state={sending.state} />
           <div hidden={!boxShown} className="flex flex-col gap-1.5">
             <label htmlFor={boxId} className="text-app-small font-semibold">
-              {field.label} address
+              {say('{name} address', { name: field.label })}
             </label>
             <input
               id={boxId}
@@ -120,7 +122,7 @@ export function PictureControl({
             describedBy={describedBy(id, field)}
             className="min-h-app-control"
           >
-            {address ? 'Replace' : 'Upload'}
+            {say(address ? 'Replace' : 'Upload')}
             <span className="sr-only"> {label}</span>
           </UploadButton>
         ) : null}
@@ -130,7 +132,8 @@ export function PictureControl({
             className={buttonClasses('quiet', 'min-h-app-control')}
             onClick={() => onChange(undefined)}
           >
-            Remove<span className="sr-only"> {label}</span>
+            {say('Remove')}
+            <span className="sr-only"> {label}</span>
           </button>
         ) : null}
         {canUpload ? (
@@ -143,7 +146,7 @@ export function PictureControl({
             className="text-lv-link text-app-small min-h-app-control cursor-pointer bg-transparent px-1 underline underline-offset-2"
             onClick={() => setTyping((was) => !was)}
           >
-            Use an address
+            {say('Use an address')}
           </button>
         ) : null}
       </div>
@@ -154,6 +157,7 @@ export function PictureControl({
 /** A small square of the picture, or what stands in for it. */
 function Thumbnail({ src }: { src: string }) {
   const [broken, setBroken] = useState<string | null>(null);
+  const say = useSay();
   const tile = 'rounded-app-md size-12 shrink-0 border border-lv-line-strong';
   if (!src)
     return (
@@ -163,8 +167,8 @@ function Thumbnail({ src }: { src: string }) {
     return (
       <span
         role="img"
-        aria-label="Can’t show this picture"
-        title="Can’t show this picture"
+        aria-label={say('Can’t show this picture')}
+        title={say('Can’t show this picture')}
         className={`${tile} text-lv-text-2 grid place-items-center border-dashed`}
       >
         <PictureIcon size={20} />
@@ -256,17 +260,18 @@ function UploadButton({
 
 /** How an upload went, read out as it changes. */
 export function UploadStatus({ state }: { state: UploadState }) {
+  const say = useSay();
   return (
     <p
       role="status"
       className={`text-app-small m-0 empty:hidden ${state.kind === 'error' ? 'text-lv-danger font-semibold' : 'text-lv-text-2'}`}
     >
       {state.kind === 'uploading'
-        ? 'Uploading…'
+        ? say('Uploading…')
         : state.kind === 'done'
-          ? 'Uploaded.'
+          ? say('Uploaded.')
           : state.kind === 'error'
-            ? state.message
+            ? say(state.message)
             : ''}
     </p>
   );

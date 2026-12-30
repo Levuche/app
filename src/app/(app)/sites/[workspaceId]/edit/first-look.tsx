@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useSay } from '@/components/app-words';
 import { buttonClasses } from '@/lib/button';
 
 /**
@@ -13,6 +16,7 @@ export function FirstLook({
   workspaceId: string;
   onNext: () => void;
 }) {
+  const say = useSay();
   return (
     <section
       aria-labelledby="first-look"
@@ -21,14 +25,15 @@ export function FirstLook({
     >
       <div className="flex max-w-xl flex-col gap-1">
         <p data-first-run-step className="text-lv-text-2 text-app-small m-0">
-          Step 2 of 2
+          {say('Step 2 of 2')}
         </p>
         <h2 id="first-look" className="text-app-heading m-0 font-semibold">
-          Make it look like yours
+          {say('Make it look like yours')}
         </h2>
         <p className="text-lv-text-2 m-0">
-          Pick a look, colours and a background. You can change them any time
-          under Design.
+          {say(
+            'Pick a look, colours and a background. You can change them any time under Design.'
+          )}
         </p>
       </div>
       <Link
@@ -41,7 +46,7 @@ export function FirstLook({
           onNext();
         }}
       >
-        Next: fill in your page
+        {say('Next: fill in your page')}
       </Link>
     </section>
   );

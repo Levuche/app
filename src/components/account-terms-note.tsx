@@ -1,4 +1,9 @@
+import { Sentence } from '@/components/app-words';
+import { type Say, sayFrom } from '@/lib/app-words/say';
 import { privacyUrl, termsUrl } from '@/lib/site';
+
+const ACCOUNT_TERMS =
+  "By continuing, you confirm you're 18 or over and agree to Levuche's {terms}. Our {privacy} says how we use your details.";
 
 const link = 'text-lv-link underline underline-offset-2';
 
@@ -13,23 +18,31 @@ const link = 'text-lv-link underline underline-offset-2';
 export function AccountTermsNote({
   className = 'text-lv-text-2 text-app-small',
   linkClassName = link,
+  say = sayFrom(null),
 }: {
   /** Its colours and size, on a page in a creator's look. */
   className?: string;
   linkClassName?: string;
+  /** The app's words in the person's language; English without it. */
+  say?: Say;
 }) {
   return (
     <p data-legal-note="account" className={`${className} m-0`}>
-      By continuing, you confirm you&apos;re 18 or over and agree to
-      Levuche&apos;s{' '}
-      <a href={termsUrl} className={linkClassName}>
-        Terms
-      </a>
-      . Our{' '}
-      <a href={privacyUrl} className={linkClassName}>
-        Privacy policy
-      </a>{' '}
-      says how we use your details.
+      <Sentence
+        text={say(ACCOUNT_TERMS)}
+        slots={{
+          terms: (
+            <a href={termsUrl} className={linkClassName}>
+              {say('Terms')}
+            </a>
+          ),
+          privacy: (
+            <a href={privacyUrl} className={linkClassName}>
+              {say('Privacy policy')}
+            </a>
+          ),
+        }}
+      />
     </p>
   );
 }
