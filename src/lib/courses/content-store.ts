@@ -329,10 +329,7 @@ interface Deep {
   inside?: readonly Deep[];
 }
 /** How many levels a tree has; it stops counting past what may be. */
-const deepOf = (
-  trees: readonly Deep[],
-  most = LEVELS_MAX + 1
-): number =>
+const deepOf = (trees: readonly Deep[], most = LEVELS_MAX + 1): number =>
   !trees.length || most === 0
     ? 0
     : 1 + Math.max(...trees.map((one) => deepOf(one.inside ?? [], most - 1)));

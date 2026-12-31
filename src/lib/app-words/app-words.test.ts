@@ -157,7 +157,7 @@ const LISTED = [
     ].map((code) => ({ code })),
   ].map((refusal) => upgradeRefusalLine(refusal)),
   ...Object.values(SITE_STATUS).map(({ label }) => label),
-  ...['Home', 'Page', 'Stats', 'Answers', 'Sales', 'Settings'],
+  ...['Home', 'Page', 'Stats', 'Answers', 'Sales', 'Courses', 'Settings'],
   ...['Phone', 'Tablet', 'Computer', 'Small', 'Wide', 'Tall', 'Large'],
   ...['Add a section below', 'Edit', 'Remove', 'Size'],
   ...['Drag to move on the page', 'Drag to resize'],

@@ -640,6 +640,7 @@ export const gu: Words = {
   'A band of words that scrolls across': 'શબ્દોની ચાલતી પટ્ટી',
   Offers: 'ઓફર',
   Store: 'દુકાન',
+  Courses: 'કોર્સ',
   'Pictures and video': 'ફોટા અને વિડિયો',
   Trust: 'ભરોસો',
   Contact: 'સંપર્ક',

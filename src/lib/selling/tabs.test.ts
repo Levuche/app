@@ -34,6 +34,10 @@ test('Overview is /selling; the others are under it', () => {
 test('an address names its screen', () => {
   for (const tab of SELLING_TABS)
     assert.equal(sellingTabAt(sellingTabPath('w1', tab)), tab);
+  // A course's own screens, and a lesson's.
+  for (const path of ['new', 'c1', 'c1/details', 'c1/lessons/l1'])
+    assert.equal(sellingTabAt(`/sites/w1/selling/courses/${path}`), 'courses');
+  assert.equal(sellingTabAt('/sites/w1/selling/orders/o1'), null);
   assert.equal(sellingTabAt('/sites/w1/selling/'), 'overview');
   assert.equal(sellingTabAt('/sites/w1/selling/nope'), null);
   assert.equal(sellingTabAt('/sites/w1/settings'), null);

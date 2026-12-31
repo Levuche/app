@@ -10,6 +10,7 @@
 import aiAgents from '../../docs/help/ai-agents.md';
 import answers from '../../docs/help/answers.md';
 import brand from '../../docs/help/brand.md';
+import courses from '../../docs/help/courses.md';
 import emailTools from '../../docs/help/email-tools.md';
 import editing from '../../docs/help/editing.md';
 import freeDownloads from '../../docs/help/free-downloads.md';
@@ -58,6 +59,8 @@ const SOURCES = {
   policies,
   selling,
   'selling-downloads': sellingDownloads,
+  // Only where creators make courses (COURSES).
+  courses,
   'selling-tax': sellingTax,
   'free-downloads': freeDownloads,
   'short-links': shortLinks,
@@ -77,7 +80,9 @@ const SOURCES = {
 export type GuideSlug = keyof typeof SOURCES;
 
 export const GUIDES: readonly Guide[] = Object.entries(SOURCES)
-  .filter(([slug]) => guideShown(slug, { agentsOn }))
+  .filter(([slug]) =>
+    guideShown(slug, { agentsOn, coursesOn: process.env.COURSES === 'on' })
+  )
   .map(([slug, source]) => readGuide(slug, source));
 
 /**

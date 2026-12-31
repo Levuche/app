@@ -1,5 +1,6 @@
 import { buyerEmailsOn } from '@/lib/selling/buyer-news';
 import {
+  coursesOn,
   discountCodesOn,
   ownerAffiliatesOn,
   sellingVisible,
@@ -32,6 +33,7 @@ export default async function SellingLayout({
         workspaceId={workspaceId}
         emails={buyerEmailsOn(process.env)}
         codes={discountCodesOn(process.env)}
+        courses={coursesOn(process.env)}
         affiliates={ownerAffiliatesOn(process.env)}
       />
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>

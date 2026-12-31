@@ -33,15 +33,18 @@ test('the order is SOURCES, with every guide in docs/help once', () => {
   assert.equal(order[0], 'signing-in');
 });
 
-const ALL_ON = { agentsOn: true };
+const ALL_ON = { agentsOn: true, coursesOn: true };
 
 test('a guide is copied only where what it is about is on', () => {
   assert.deepEqual(guidesToSync(order, ALL_ON), order);
   assert.deepEqual(
     order.filter(
-      (slug) => !guidesToSync(order, { agentsOn: false }).includes(slug)
+      (slug) =>
+        !guidesToSync(order, { agentsOn: false, coursesOn: false }).includes(
+          slug
+        )
     ),
-    ['ai-agents']
+    ['courses', 'ai-agents']
   );
 });
 
@@ -60,7 +63,7 @@ test('links go to the docs, the app or stay as they are', () => {
   // A guide that isn't copied here is read in the app's Help.
   const noAgents = {
     ...links,
-    synced: new Set(guidesToSync(order, { agentsOn: false })),
+    synced: new Set(guidesToSync(order, { agentsOn: false, coursesOn: true })),
   };
   assert.equal(
     docHref('ai-agents.md#connect', noAgents),

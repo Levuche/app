@@ -647,6 +647,7 @@ export const bn: Words = {
   'A band of words that scrolls across': 'পাশ দিয়ে চলতে থাকা লেখা',
   Offers: 'অফার',
   Store: 'দোকান',
+  Courses: 'কোর্স',
   'Pictures and video': 'ছবি আর ভিডিও',
   Trust: 'বিশ্বাস',
   Contact: 'যোগাযোগ',
