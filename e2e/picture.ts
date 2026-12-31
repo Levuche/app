@@ -45,5 +45,19 @@ export async function picture(
     ),
     animations: 'disabled',
   });
+  // In dark too, on this pictures branch.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(250);
+  await page.screenshot({
+    path: join(
+      'test-results',
+      'help-pictures',
+      'tools',
+      `${name}-dark-${info.project.name}.png`
+    ),
+    animations: 'disabled',
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(150);
   if (size) await page.setViewportSize(size);
 }

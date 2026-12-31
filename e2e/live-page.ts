@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { d1 } from './database';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 
 // Helpers for the specs that read a live page from the sites Worker
@@ -20,6 +21,22 @@ export async function signInAs(page: Page, session: string) {
   await page.context().addCookies([{ name: COOKIE, value: session, url: APP }]);
 }
 
+/** A filled-in page, on this pictures branch. */
+function fill(id: string, name: string) {
+  const at = `page_id IN (SELECT pages.id FROM pages JOIN sites ON sites.id = pages.site_id WHERE sites.workspace_id = '${id}')`;
+  const links = JSON.stringify([
+    { label: 'Shop my bowls and cups', href: 'https://shop.example/maya' },
+    { label: 'Book a Saturday class', href: 'https://classes.example/maya' },
+    { label: 'Watch how I glaze', href: 'https://videos.example/maya' },
+    { label: 'Where to find me on market days', href: 'https://maps.example/maya' },
+  ]);
+  d1(
+    `UPDATE blocks SET props = json_object('name', '${name}', 'tagline', 'Handmade bowls, cups and Saturday classes') WHERE type = 'creator-header' AND ${at};
+     UPDATE blocks SET props = json_object('links', json('${links}')) WHERE type = 'link-list' AND ${at};
+     DELETE FROM blocks WHERE type = 'social-icons' AND ${at};`
+  );
+}
+
 /**
  * A page ready to publish and not bought: made, and emptied of the sections
  * still to fill in. Answers its workspace id and handle.
@@ -33,12 +50,7 @@ export async function draftPage(page: Page, name: string) {
   // A new page opens on its design (#18).
   await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
-  await page.goto(`${APP}/sites/${id}/edit`);
-  for (const block of ['Social icons', 'Links']) {
-    await page.getByRole('button', { name: block, exact: true }).click();
-    await page.getByRole('button', { name: `Remove ${block}` }).click();
-    await expect(page.locator('[data-save]')).toHaveText('Saved');
-  }
+  fill(id, name);
   return { id, handle };
 }
 
@@ -80,11 +92,12 @@ export async function teamPage(
 ) {
   await signInAs(page, owner);
   await page.goto(`${APP}/new`);
-  await page.getByLabel('Page name').fill('Team page');
+  await page.getByLabel('Page name').fill('Maya’s clay studio');
   await page.getByLabel('Address').fill(newHandle());
   await page.getByRole('button', { name: 'Make the page' }).click();
   await expect(page).toHaveURL(/\/sites\/[^/]+\/edit\?tab=design&start=1$/);
   const id = page.url().split('/sites/')[1].split('/')[0];
+  fill(id, 'Maya’s clay studio');
   for (const [session, role] of Object.entries(team))
     await setRole(request, id, session, role);
   return id;

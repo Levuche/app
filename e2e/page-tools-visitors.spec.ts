@@ -176,7 +176,7 @@ test('a visitor is asked first, and a no loads nothing', async ({
   request,
 }, info) => {
   await signInAs(page, newCreator());
-  const { handle } = await livePage(page, request, 'Asks first');
+  const { handle } = await livePage(page, request, 'Maya’s clay studio');
   const blocked: string[] = [];
   page.on('console', (message) => {
     if (/Content Security Policy/.test(message.text()))

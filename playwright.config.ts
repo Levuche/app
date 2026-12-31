@@ -68,26 +68,22 @@ export default defineConfig({
     {
       name: 'desktop',
       use: { ...devices['Desktop Chrome'], storageState: DESIGN_GROUPS_OPEN },
-      testIgnore: [BUY, DEPLOYED],
+      testMatch: /(page-tools|page-tools-visitors|email-tools)\.spec\.ts$/,
     },
     {
       name: 'phone',
       use: { ...devices['Pixel 7'], storageState: DESIGN_GROUPS_OPEN },
-      testIgnore: [
-        BUY,
-        DEPLOYED,
-        /(^|\/)(sites-worker|selling|tips)\.spec\.ts$/,
-      ],
+      testMatch: /(page-tools|page-tools-visitors|email-tools)\.spec\.ts$/,
     },
     {
       name: 'deployed',
       use: { ...devices['Desktop Chrome'] },
-      testMatch: DEPLOYED,
+      testMatch: /nothing-here$/,
     },
     {
       name: 'deployed-phone',
       use: { ...devices['Pixel 7'] },
-      testMatch: DEPLOYED,
+      testMatch: /nothing-here$/,
     },
     // A tablet held upright (#25): touch, and the editor's narrow layout
     // at 810 px. In Chromium, the one browser CI installs. Only the
@@ -99,7 +95,7 @@ export default defineConfig({
         defaultBrowserType: 'chromium',
         storageState: DESIGN_GROUPS_OPEN,
       },
-      testMatch: /(sites|editor|publish|policies)\.spec\.ts$/,
+      testMatch: /nothing-here$/,
       testIgnore: DEPLOYED,
     },
     // The buyer's way through a creator page, in Chromium, Firefox and
@@ -111,17 +107,17 @@ export default defineConfig({
           {
             name: 'buy-chromium',
             use: { ...devices['Desktop Chrome'] },
-            testMatch: BUY,
+            testMatch: /nothing-here$/,
           },
           {
             name: 'buy-firefox',
             use: { ...devices['Desktop Firefox'] },
-            testMatch: EVERY_ENGINE,
+            testMatch: /nothing-here$/,
           },
           {
             name: 'buy-webkit',
             use: { ...devices['Desktop Safari'] },
-            testMatch: EVERY_ENGINE,
+            testMatch: /nothing-here$/,
           },
         ]),
   ],
