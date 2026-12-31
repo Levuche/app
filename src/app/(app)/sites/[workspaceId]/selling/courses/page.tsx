@@ -69,7 +69,7 @@ export default async function SellingCourses({ params }: Props) {
       }
     >
       {canEdit ? null : (
-        <ReadOnlyNotice ownerName={access.ownerName} thing="these courses" />
+        <ReadOnlyNotice ownerName={access.ownerName} thing="this course list" />
       )}
       {list.length ? (
         <CoursesTable

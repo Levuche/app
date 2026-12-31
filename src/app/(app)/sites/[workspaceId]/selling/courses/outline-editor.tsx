@@ -93,7 +93,9 @@ export function OutlineEditor({
   const uploads = useUploads();
   const outline = useOutline({ workspaceId, courseId, draft });
   const { items, keyOf, ops, undoes } = outline;
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() =>
+    foldedAtFirst(draft.items)
+  );
   const [naming, setNaming] = useState<string | null>(null);
   const [find, setFind] = useState('');
   const [composer, setComposer] = useState<{
@@ -171,10 +173,18 @@ export function OutlineEditor({
     onDrop: move,
   });
 
-  const openComposer = useCallback((parent: string | null, kind: ItemKind) => {
-    setComposer({ parent, kind });
-    requestAnimationFrame(() => box.current?.focus());
-  }, []);
+  /** Opens the box for the next lesson, in the section with this key. */
+  const openComposer = useCallback(
+    (parent: string | null, kind: ItemKind) => {
+      setComposer({ parent, kind });
+      if (parent !== null)
+        setFolded(
+          (was) => new Set([...was].filter((one) => ops.keyOf(one) !== parent))
+        );
+      requestAnimationFrame(() => box.current?.focus());
+    },
+    [ops]
+  );
 
   const asks = useMemo<RowAsks>(
     () => ({
@@ -211,7 +221,7 @@ export function OutlineEditor({
         move(id, movesOf(ops.items(), id)[way]);
       },
       grab,
-      addIn: (id) => openComposer(id, 'lesson'),
+      addIn: (id) => openComposer(ops.keyOf(id), 'lesson'),
     }),
     // `grab` only reads what is newest when it's pressed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -638,6 +648,20 @@ export function OutlineEditor({
     </div>
   );
 }
+
+/** Where a long course starts to open with its sections folded. */
+const FOLD_FROM = 150;
+
+/** A long course opens on its first section, so a phone draws it at once. */
+const foldedAtFirst = (items: Draft['items']): ReadonlySet<string> =>
+  items.length < FOLD_FROM
+    ? new Set()
+    : new Set(
+        items
+          .filter((one) => one.kind === 'section' && one.parent === null)
+          .slice(1)
+          .map((one) => one.id)
+      );
 
 /** How deep a section's own inside would be; 0 at the top. */
 const placesFor = (

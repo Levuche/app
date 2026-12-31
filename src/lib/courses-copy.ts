@@ -458,7 +458,7 @@ export const COURSE_WORDS = {
       live: 'Learners get it when you publish.',
       done: 'Changed when lessons open',
     },
-    zone: (place: string) => `Hours are ${place} time.`,
+    zone: (place: string) => `Hours follow the clock in ${place}.`,
   },
 
   details: {
