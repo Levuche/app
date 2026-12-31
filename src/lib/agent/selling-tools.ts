@@ -41,7 +41,7 @@ export const getSellingStatus = defineMcpTool<never, AgentContext>({
   name: 'get_selling_status',
   title: 'Read where selling stands on a page',
   description:
-    'Reads where selling stands on one page, without changing anything: whether the page sells at all, whether the creator is ready to sell, whether their Seller terms are current, which sections are on the live page for buyers, each selling section of the draft and what holds it back, and what the fee is made of. Only the creator takes the next steps, in Levuche: pass on what this says is left.',
+    'Reads where selling stands on one page, without changing anything: whether the page sells at all, whether the creator is ready to sell, whether their Seller terms are current, which sections are on the live page for buyers, each selling section of the draft and what holds it back, and what the fee is made of. Only the creator takes the next steps, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },

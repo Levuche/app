@@ -21,7 +21,7 @@ export const suggestFontPairsTool = defineMcpTool<never, AgentContext>({
   name: 'suggest_font_pairs',
   title: 'Suggest font pairs for a page',
   description:
-    'Suggests pairs of free fonts (one for headings, one for words) for a site, best first: pairs with the letters the page needs (its language, or the script most of its words are in, as Hindi, Arabic or Japanese), suited to the mood the creator asks for (as "calm", "playful", "elegant", "bold") and to the page’s look. Each pair has why it fits, words in the page’s script to show in each font, and apply: what set_design takes to use it. Show the creator the pairs and apply one with set_design only once they pick it. Reads only.',
+    'Suggests pairs of free fonts (one for headings, one for words) for a site, best first: pairs with the letters the page needs (its language, or the script most of its words are in, as Hindi, Arabic or Japanese), suited to the mood the creator asks for (as "calm", "playful", "elegant", "bold") and to the page’s look. Each pair has why it fits, words in the page’s script to show in each font, and apply: what set_design takes to use it. Reads only.',
   inputSchema: {
     type: 'object',
     properties: {

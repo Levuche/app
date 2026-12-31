@@ -1721,7 +1721,10 @@ test('arrange_sections says how rows are sized, and each tile shape on even rows
   assert.equal((await shapes('desktop'))?.square, 'w 2, h 3');
   assert.equal((await shapes('tablet'))?.square, 'w 5, h 3');
   assert.equal((await shapes('phone'))?.square, 'w 5, h 3');
-  assert.match(arrangeSections.description, /never reuse a computer’s sizes/);
+  assert.match(
+    arrangeSections.description,
+    /a computer’s sizes don’t carry over/
+  );
 
   // On a tablet's even rows a short card keeps one row (ui#281); with rows
   // that fit their content its kind's smallest is two.

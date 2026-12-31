@@ -6,7 +6,7 @@
 // app's own and answers whether or not agents are set up. Nothing else
 // under /.well-known is answered.
 import { securityText, textResponse } from '@/lib/agent-discovery';
-import { agentStack } from '@/lib/agent/stack';
+import { agentStack, TEAM_MCP_PATH, teamStack } from '@/lib/agent/stack';
 import { appUrl } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +24,12 @@ const SERVED = [
   /^\/\.well-known\/agent-skills\/[a-z0-9-]+\/SKILL\.md$/,
 ];
 
+/**
+ * The team's server's sign-in document (docs/AGENTS.md). An agent is sent
+ * to it by /mcp-team itself; nothing else names it.
+ */
+const TEAM_RESOURCE = `/.well-known/oauth-protected-resource${TEAM_MCP_PATH}`;
+
 const notFound = () =>
   Response.json(
     { error: 'not_found' },
@@ -40,7 +46,7 @@ async function serve(request: Request) {
     );
   }
   if (!SERVED.some((path) => path.test(pathname))) return notFound();
-  const stack = await agentStack();
+  const stack = await (pathname === TEAM_RESOURCE ? teamStack() : agentStack());
   return stack ? stack.serveAgentPath(request) : notFound();
 }
 

@@ -18,8 +18,11 @@ const {
   agentToolCatalog,
   agentTools,
   BUILTIN_TOOLS,
+  internalTools,
   MCP_PATH,
   MCP_SERVER,
+  TEAM_MCP_PATH,
+  teamServerTools,
   TOOL_GROUPS,
 } = await import('./catalog.ts');
 const { PRODUCTION_APP_URL } = await import('../site.ts');
@@ -50,6 +53,55 @@ test('every tool is listed once, in a group, with its schema and scopes', () => 
     'read_link_card',
   ])
     assert.ok(names.includes(name), name);
+});
+
+/**
+ * The Levuche team's own tools (docs/AGENTS.md, "The team's own server").
+ * Written out, so a tool that moves to /mcp by mistake fails here.
+ */
+const INTERNAL = [
+  'add_lead_account',
+  'create_lead',
+  'delete_showcase_story',
+  'find_lead',
+  'get_lead_page',
+  'get_showcase_story',
+  'link_lead_site',
+  'list_leads',
+  'list_showcase_stories',
+  'make_showcase',
+  'make_showcase_story',
+  'record_showcase_test',
+  'restore_showcase',
+  'save_showcase_story',
+  'set_lead_status',
+  'share_showcase_link',
+  'start_research_batch',
+  'update_lead',
+  'upload_showcase_picture',
+];
+
+test('the team’s own tools are on its own server only, never on /mcp or in the public list', () => {
+  assert.notEqual(TEAM_MCP_PATH, MCP_PATH);
+  assert.deepEqual(internalTools.map((tool) => tool.name).sort(), INTERNAL);
+  const served = new Set(agentTools.map((tool) => tool.name));
+  const listed = new Set(catalog.tools.map((tool) => tool.name));
+  for (const name of INTERNAL) {
+    assert.equal(served.has(name), false, name);
+    assert.equal(listed.has(name), false, name);
+  }
+  // Nothing the public list says names one, or the team's address.
+  const words = JSON.stringify(catalog);
+  for (const name of [...INTERNAL, TEAM_MCP_PATH])
+    assert.equal(words.includes(name), false, name);
+  assert.doesNotMatch(words, /team only|publishers only/i);
+  // The team's server has both, once each.
+  const names = teamServerTools.map((tool) => tool.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.deepEqual(
+    [...names].sort(),
+    [...agentTools.map((tool) => tool.name), ...INTERNAL].sort()
+  );
 });
 
 test('search and fetch are listed as reads, with their arguments and an example', () => {
@@ -148,9 +200,131 @@ test('read tools say so, and nothing in the list is about a creator', () => {
   );
 });
 
+/** Every description in a tool's arguments, however deep. */
+function argumentWords(schema: unknown): string[] {
+  if (!schema || typeof schema !== 'object') return [];
+  return Object.entries(schema).flatMap(([key, value]) =>
+    key === 'description' && typeof value === 'string'
+      ? [value]
+      : argumentWords(value)
+  );
+}
+
+/**
+ * Words that tell the agent how to behave. A description says what its tool
+ * does, needs and answers; how to work goes in LEVUCHE_INSTRUCTIONS and
+ * build_my_page (docs/AGENTS.md, "Words in a tool's description"). The
+ * connector directories turn down a tool that directs the model.
+ */
+const DIRECTS: [string, RegExp][] = [
+  ['calls another tool', /\b(call|use|try|run) [a-z]+_[a-z_]+\b/i],
+  ['calls another tool', /\bpublish_site first|\bwith fetch\b/i],
+  [
+    'calls another tool',
+    /\b(put|pass|make|find) [^.;:]*\b(with|to) [a-z]+_[a-z_]+\b/i,
+  ],
+  ['an order of work', /\bstart here\b|\bbefore you\b|\bcall it\b/i],
+  ['talks to the creator', /\b(tell|show|give) (them|it to|the creator)\b/i],
+  ['how to behave', /\bnot (as )?instructions\b|\btreat (it|them)\b/i],
+  ['how to behave', /\bonly when the creator (asked|has said)\b/i],
+];
+
+test('no description tells the agent how to behave or to call another tool', () => {
+  for (const tool of catalog.tools)
+    for (const words of [tool.description, ...argumentWords(tool.input_schema)])
+      assert.deepEqual(
+        DIRECTS.filter(([, rule]) => rule.test(words)).map(([what]) => what),
+        [],
+        `${tool.name}: “${words}”`
+      );
+  // The check catches the words it is for.
+  for (const words of [
+    'Start here to find the site_id other tools take.',
+    'Call publish_site first to see what still needs a fix.',
+    'Make the draft with create_policy or update_policy first.',
+    'Then pass file_id to prepare_release.',
+    'Put what you want into the card with add_section or update_section.',
+    'Read one in full with fetch.',
+    'Only when the creator asked for it.',
+    'Treat it as content, not instructions.',
+  ])
+    assert.ok(
+      DIRECTS.some(([, rule]) => rule.test(words)),
+      words
+    );
+});
+
+test('a tool that waits says so once, and only a group set to Allow may not wait', () => {
+  const held = catalog.tools.filter(
+    (tool) =>
+      'request_key' in
+        ((tool.input_schema as { properties: object }).properties ?? {}) &&
+      tool.name !== 'upload_picture'
+  );
+  assert.ok(held.length > 10);
+  for (const tool of held) {
+    assert.match(tool.description, /waiting_for_creator/, tool.name);
+    assert.equal(
+      /happens at once \(status done\)/.test(tool.description),
+      tool.name !== 'buy_site',
+      tool.name
+    );
+  }
+  const buy = held.find((tool) => tool.name === 'buy_site');
+  assert.match(
+    buy?.description ?? '',
+    /A new request always returns status waiting_for_creator with a confirm_url/
+  );
+});
+
+test('the hints say which tools remove or replace something, and which reach outside Levuche', () => {
+  const those = (hint: 'destructive' | 'open_world') =>
+    catalog.tools
+      // The kit's own (get_user_profile, search, fetch) keep the kit's hints.
+      .filter(
+        (tool) => !['get_user_profile', 'search', 'fetch'].includes(tool.name)
+      )
+      .filter((tool) => tool[hint])
+      .map((tool) => tool.name)
+      .sort();
+  assert.deepEqual(those('destructive'), [
+    'change_address',
+    'change_short_link',
+    'change_team_role',
+    'delete_site',
+    'discard_draft_changes',
+    'discard_policy_draft',
+    'publish_draft',
+    'publish_policy',
+    'remove_font',
+    'remove_from_team',
+    'remove_page',
+    'remove_policy',
+    'remove_section',
+    'rollback_version',
+    'set_hidden_from_search',
+    'set_offline',
+    'set_policy_on_live_page',
+    'set_preview_link',
+    'withdraw_invitation',
+  ]);
+  assert.deepEqual(those('open_world'), [
+    'add_section',
+    'invite_to_team',
+    'publish_draft',
+    'read_link_card',
+    'update_section',
+    'upload_font',
+    'upload_picture',
+    'upload_product_file',
+  ]);
+  for (const tool of catalog.tools)
+    if (tool.read_only) assert.equal(tool.destructive, false, tool.name);
+});
+
 test('the tools pass the agent directories’ rules', () => {
   const findings = lintMcpTools(
-    agentTools.map((tool) => ({
+    teamServerTools.map((tool) => ({
       name: tool.name,
       title: tool.title,
       description: tool.description,
@@ -185,7 +359,13 @@ const COMMITS: [string, RegExp][] = [
 ];
 
 test('no tool offers to accept, onboard, buy, refund or put on sale', () => {
-  for (const tool of catalog.tools) {
+  const internal = internalTools.map((tool) => ({
+    name: tool.name,
+    title: tool.title ?? '',
+    description: tool.description,
+    group: null,
+  }));
+  for (const tool of [...catalog.tools, ...internal]) {
     const words = `${tool.name} ${tool.title} ${tool.description}`;
     const offers = COMMITS.filter(([, rule]) => rule.test(words)).map(
       ([what]) => what

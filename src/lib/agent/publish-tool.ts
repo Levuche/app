@@ -49,7 +49,7 @@ export const publishSite = defineMcpTool<never, AgentContext>({
   name: 'publish_site',
   title: 'Ask the creator to publish',
   description:
-    'Gets a site ready to publish: says what still needs fixing and gives publish_url, where the creator looks over what changed and presses Publish themselves. privacy_reminder, when there is one, says the page sells products or asks visitors for their details and has no Privacy policy yet: a reminder, never a block. It never publishes: give the creator publish_url, or publish with publish_draft, which asks them first unless they chose otherwise. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.',
+    'Checks whether a site is ready to publish and says what still needs fixing. Returns publish_url, where the creator can look over what changed and publish. It publishes nothing itself. privacy_reminder, when there is one, says the page sells products or asks visitors for their details and has no Privacy policy yet: a reminder, never a block. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },

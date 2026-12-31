@@ -150,6 +150,8 @@ const ROUTES: Record<string, How> = {
   'api/webhooks/buildbase/route.ts': 'public',
   // An agent's sign-in, which a guest never gets (api/agent/token).
   'mcp/[[...card]]/route.ts': 'email',
+  // The Levuche team's own agents: a guest is never on the team (isStaff).
+  'mcp-team/route.ts': 'team',
   // A mailbox's unsubscribe button: the code in the link, not an account.
   'stop-emails/[code]/now/route.ts': 'public',
 };

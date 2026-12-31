@@ -2,7 +2,8 @@
 // Buildbase's agent kit. Buildbase signs the creator in and asks their
 // consent; the app mints the agent's token (api/agent/token) and checks it
 // here on every call. Built once per Worker isolate, from the Worker's
-// secrets, since they aren't known at build time.
+// secrets, since they aren't known at build time. The Levuche team has a
+// second server at /mcp-team, with the team's own tools too.
 import {
   buildbaseAuth,
   createAgentStack,
@@ -10,21 +11,30 @@ import {
   type AgentStack,
 } from '@buildbase/sdk/mcp';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
+import { bb } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
 import { appUrl } from '@/lib/site';
 import { agentSkill } from '@/lib/agent-discovery';
 import { agentCallsUsedUp, creatorAgentCallsUsedUp } from '@/lib/limiters';
 import { database, fileBucket, fontQueue } from '@/lib/sites';
+import { isStaff } from '@/lib/staff';
 import { tellTeamAs } from '@/lib/tell-team';
 import { logFailedCall } from './call-log';
 import { agentRevocations } from './revocations';
-import { agentTools, BUILTIN_TOOLS, MCP_PATH, MCP_SERVER } from './catalog';
+import {
+  agentTools,
+  BUILTIN_TOOLS,
+  MCP_PATH,
+  MCP_SERVER,
+  TEAM_MCP_PATH,
+  teamServerTools,
+} from './catalog';
 import { compactAnswers } from './compact-answers';
 import { GROUP_SCOPES } from './held';
 import { agentPrompts, LEVUCHE_INSTRUCTIONS } from './prompts';
 import { type AgentContext, SCOPES } from './tools';
 
-export { MCP_PATH };
+export { MCP_PATH, TEAM_MCP_PATH };
 
 interface AgentSecrets {
   /** Signs agents' tokens and seals the Buildbase session inside them. */
@@ -49,19 +59,46 @@ export async function agentSecrets() {
   };
 }
 
-let built: { secret: string; stack: AgentStack } | undefined;
+type ServerPath = typeof MCP_PATH | typeof TEAM_MCP_PATH;
+
+const built = new Map<ServerPath, { secret: string; stack: AgentStack }>();
 
 /** The agent stack, or null when this deployment has no agent secrets yet. */
-export async function agentStack(): Promise<AgentStack | null> {
+export const agentStack = () => stackAt(MCP_PATH);
+
+/**
+ * The Levuche team's own stack at /mcp-team, or null as above. It serves
+ * its sign-in document and its calls, nothing else: no public document
+ * names it.
+ */
+export const teamStack = () => stackAt(TEAM_MCP_PATH);
+
+/**
+ * Whether the person behind an agent's session is on the Levuche team, from
+ * their Buildbase profile now. A profile that can't be read is a no.
+ */
+async function onTheTeam(sessionId: string) {
+  const profile = await bb
+    .withSession(sessionId)
+    .users.getProfile()
+    .catch(() => null);
+  return profile !== null && isStaff(profile);
+}
+
+async function stackAt(path: ServerPath): Promise<AgentStack | null> {
   const { systemSecret } = await agentSecrets();
   if (!systemSecret || !buildbase.orgId) return null;
-  if (built?.secret === systemSecret) return built.stack;
+  const ready = built.get(path);
+  if (ready?.secret === systemSecret) return ready.stack;
 
-  const endpoint = `${appUrl}${MCP_PATH}`;
+  const forTeam = path === TEAM_MCP_PATH;
+  // A token's audience is one server's address, so a creator's token for
+  // /mcp is refused at /mcp-team before anything else is asked.
+  const endpoint = `${appUrl}${path}`;
   const verifier = buildbaseAuth({
     secret: systemSecret,
     resource: endpoint,
-    resourceMetadataUrl: `${appUrl}/.well-known/oauth-protected-resource${MCP_PATH}`,
+    resourceMetadataUrl: `${appUrl}/.well-known/oauth-protected-resource${path}`,
     requireAudience: true,
   });
 
@@ -84,10 +121,14 @@ export async function agentStack(): Promise<AgentStack | null> {
       skills: [agentSkill({ appUrl })],
     },
     mcp: {
-      path: MCP_PATH,
-      serverInfo: { name: MCP_SERVER.name, version: MCP_SERVER.version },
-      // catalog.ts lists them, so GET /api/agent/tools shows the same.
-      tools: agentTools.map(compactAnswers),
+      path,
+      serverInfo: {
+        name: forTeam ? `${MCP_SERVER.name}-team` : MCP_SERVER.name,
+        version: MCP_SERVER.version,
+      },
+      // catalog.ts lists them, so GET /api/agent/tools shows the same as
+      // /mcp serves.
+      tools: (forTeam ? teamServerTools : agentTools).map(compactAnswers),
       builtinTools: { include: [...BUILTIN_TOOLS] },
       scopes: [
         SCOPES.read,
@@ -133,6 +174,9 @@ export async function agentStack(): Promise<AgentStack | null> {
             )
           )
             return null;
+          // The team's server is for the team: anyone else is refused here,
+          // before its tools are listed.
+          if (forTeam && !(await onTheTeam(auth.sessionId))) return null;
           return auth;
         },
       },
@@ -182,7 +226,7 @@ export async function agentStack(): Promise<AgentStack | null> {
       },
     },
   });
-  built = { secret: systemSecret, stack };
+  built.set(path, { secret: systemSecret, stack });
   return stack;
 }
 

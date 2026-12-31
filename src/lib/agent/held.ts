@@ -22,6 +22,7 @@ import {
   type AgentGroup,
   agentRequests,
   type AgentRequest,
+  isSettableGroup,
 } from './requests.ts';
 import {
   type Approver,
@@ -60,7 +61,18 @@ export interface HeldAction {
   /** The tool's own arguments; request_key is added by heldTool. */
   properties: Record<string, unknown>;
   required: string[];
+  /**
+   * The destructiveHint: true when it removes or replaces something that
+   * visitors, the team or the account have now (a live version, an address, a
+   * role), false when it only adds. AI apps ask the person before each
+   * destructive call.
+   */
   destructive: boolean;
+  /**
+   * The openWorldHint: true when it reaches someone or something outside
+   * Levuche, as an email to a person or a read of another site. Left out, no.
+   */
+  openWorld?: boolean;
   /**
    * Who may approve it whoever asks (#786): the owner alone (Seller terms,
    * payments) or an owner or admin (Put on sale, refunds, a publish that
@@ -198,6 +210,19 @@ const REQUEST_KEY = {
   pattern: '^[A-Za-z0-9_-]{1,100}$',
 } as const;
 
+/**
+ * What a held tool says about waiting, after its own description: facts
+ * about the answer, never what the agent should do. Only a group the creator
+ * can set to Allow (requests.ts) says that it may happen at once.
+ */
+function waitingWords(action: HeldAction) {
+  if (action.approver)
+    return 'It always waits for someone who may decide to confirm it in Levuche (status waiting_for_creator, or waiting_for_owner or waiting_for_owner_or_admin when that is someone else, with confirm_url and waiting_on).';
+  if (!isSettableGroup(action.group))
+    return 'A new request always returns status waiting_for_creator with a confirm_url, and nothing happens until the creator confirms it in Levuche.';
+  return 'By default it returns status waiting_for_creator with a confirm_url, and nothing happens until the creator confirms it in Levuche. Where the creator has chosen in Levuche to allow it without asking, it happens at once (status done).';
+}
+
 /** The agent's tool for an action: run at once or ask the creator. */
 export function heldTool(
   action: HeldAction
@@ -205,9 +230,7 @@ export function heldTool(
   return defineMcpTool<never, AgentContext>({
     name: action.tool,
     title: action.title,
-    description: action.approver
-      ? `${action.description} Only when the creator asked for it. It always waits for someone who may decide to confirm it in Levuche (status waiting_for_creator, or waiting_for_owner or waiting_for_owner_or_admin when that is someone else, with confirm_url and waiting_on).`
-      : `${action.description} Only when the creator asked for it. Depending on the creator's choice in Levuche, it happens at once (status done) or waits for them to confirm (status waiting_for_creator, with confirm_url to give them).`,
+    description: `${action.description} ${waitingWords(action)}`,
     inputSchema: {
       type: 'object',
       properties: { ...action.properties, request_key: REQUEST_KEY },
@@ -218,7 +241,7 @@ export function heldTool(
       readOnlyHint: false,
       destructiveHint: action.destructive,
       idempotentHint: true,
-      openWorldHint: false,
+      openWorldHint: action.openWorld ?? false,
     },
     requiredScopes: [GROUP_SCOPES[action.group]],
     async execute(input, ctx) {

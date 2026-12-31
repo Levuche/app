@@ -211,6 +211,7 @@ export const inviteToTeam: HeldAction = {
   },
   required: ['site_id', 'email', 'role'],
   destructive: false,
+  openWorld: true,
   async prepare(actor, env, input) {
     const email = emailOf(input.email);
     const access = await actorSite(actor, env.db, input.site_id, {
@@ -310,7 +311,7 @@ export const changeTeamRole: HeldAction = {
     'Gives a teammate another role on the page. Only the owner or an admin of the page can, and never for the creator themselves.',
   properties: { site_id: siteIdInput, user_id: USER_INPUT, role: ROLE_INPUT },
   required: ['site_id', 'user_id', 'role'],
-  destructive: false,
+  destructive: true,
   async prepare(actor, env, input) {
     const id = userIdOf(input.user_id);
     const access = await actorSite(actor, env.db, input.site_id, {
@@ -428,7 +429,7 @@ export const withdrawInvitation: HeldAction = {
     },
   },
   required: ['site_id', 'invitation_id'],
-  destructive: false,
+  destructive: true,
   async prepare(actor, env, input) {
     const id = invitationIdOf(input.invitation_id);
     const { site } = await actorSite(actor, env.db, input.site_id, {
