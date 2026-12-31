@@ -63,6 +63,40 @@ test('anything else is not a page', () => {
     assert.equal(readHomeStart(value), null);
 });
 
+test('how people reach them comes along, and nothing that only looks like it', () => {
+  const kept = [
+    'https://wa.me/919825055501',
+    'tel:+442079460018',
+    'https://www.instagram.com/asha.tiffin',
+    'https://facebook.com/ashatiffin/',
+  ];
+  const dropped = [
+    'https://wa.me/919825055501?text=https://bad.example',
+    'https://wa.me/919825055501/../x',
+    'https://wa.me.bad.example/919825055501',
+    'http://wa.me/919825055501',
+    'tel:123;ext=javascript:1',
+    'https://www.instagram.com/a/../../l?u=bad',
+    'https://l.facebook.com/l.php?u=https://bad.example',
+    'https://instagram.com.bad.example/asha',
+    'https://www.instagram.com/asha\nhttps://bad.example',
+  ];
+  const start = readHomeStart(
+    encode({
+      ...ana,
+      blocks: [...kept, ...dropped].map((href) => ({
+        type: 'action-card',
+        props: { title: 'Message me', href },
+      })),
+      places: [],
+    })
+  );
+  assert.deepEqual(
+    start?.blocks.map(({ props }) => props.href),
+    [...kept, ...dropped.map(() => undefined)]
+  );
+});
+
 test('nothing in it leads anywhere: no address, no CSS, no product', () => {
   const start = readHomeStart(
     encode({
@@ -120,7 +154,7 @@ test('Levuche’s own pictures and samples stay, and made-up links to change', (
     a: 'https://levuche.com/home/pages/../../dashboard',
     b: 'https://levuche.com.bad.example/home/pages/loaf-0.webp',
     c: 'https://levuche.com/examples/other.mp4',
-    d: 'https://instagram.com/somebody',
+    d: 'https://instagram.com/somebody/else',
     e: 'https://notexample.com/your-link',
     f: 'mailto:you@bad.test',
     g: 'https://example.com/?to=https://bad.test',
