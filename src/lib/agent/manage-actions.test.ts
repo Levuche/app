@@ -148,6 +148,38 @@ test('by default a new page and a delete only ask', async () => {
   assert.equal((await site(OWN)).status, 'unpublished');
 });
 
+test('a delete takes the page’s address as list_sites gives it, and no other page’s', async () => {
+  const typed = [
+    'https://ravi.levuche.page',
+    'https://ravi.levuche.page/',
+    'ravi.levuche.page',
+    ' Ravi ',
+  ];
+  for (const [at, confirm_address] of typed.entries()) {
+    const asked = await call('delete_site', {
+      site_id: OWN,
+      confirm_address,
+      request_key: `del-as-${at}`,
+    });
+    assert.equal(asked.status, 'waiting_for_creator', confirm_address);
+  }
+  const others = [
+    'https://raviedits.levuche.page',
+    'https://ravi.levuche.page/shop',
+    'https://ravi.example.com',
+    'https://ravi.levuche.page.example.com',
+    'levuche.page',
+    '',
+  ];
+  for (const [at, confirm_address] of others.entries())
+    await fails(
+      'delete_site',
+      { site_id: OWN, confirm_address, request_key: `del-not-${at}` },
+      'invalid_arguments'
+    );
+  assert.equal((await site(OWN)).status, 'unpublished');
+});
+
 test('bad or unsafe arguments are refused before anything is filed', async () => {
   await fails(
     'create_site',
