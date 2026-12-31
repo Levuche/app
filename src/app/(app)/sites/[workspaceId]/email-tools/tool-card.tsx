@@ -85,7 +85,11 @@ function Said({ state }: { state: ToolState }) {
         </p>
       ) : state.said ? (
         <p data-tools-said="said" className="m-0 wrap-anywhere">
-          <strong className="font-semibold">{state.said}</strong>
+          <strong className="font-semibold">
+            {state.detail && !state.said.endsWith('.')
+              ? `${state.said}.`
+              : state.said}
+          </strong>
           {state.detail ? ` ${state.detail}` : ''}
         </p>
       ) : null}

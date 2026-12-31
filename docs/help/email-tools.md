@@ -111,7 +111,7 @@ If [your policy](policies.md) is on another site, copy the words from the
 
 Each tool has a card that says how it's doing:
 
-- **Not tried yet**: it's connected, and nobody has signed up since.
+- **Connected**: it's ready, and nobody has signed up since.
 - **Working**: the last sign-up arrived.
 - **Last one failed**: the card says why. Levuche tries again by itself.
 - **Choose a list**: pick where new sign-ups go.

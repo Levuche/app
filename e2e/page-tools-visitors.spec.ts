@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   toolsPolicyHeader,
   toolsScript,
@@ -50,7 +50,7 @@ test('a page never bought tries its tools on a test page', async ({
   const box = page.locator('[data-tools-test]');
   await box.getByRole('button', { name: 'Make a test link' }).click();
   await expect(box).toContainText('Turn on a tool first');
-  await picture(page, info, 'try-1-needs-a-tool', true);
+  await picture(page, info, 'try-1-needs-a-tool', { at: box });
 
   for (const [tool, label] of [
     ['crisp', 'Website ID'],
@@ -70,7 +70,7 @@ test('a page never bought tries its tools on a test page', async ({
   ).toBeVisible();
   await expectNoA11yViolations(page);
   await expectCleanLayout(page, info, 'tools-test-link');
-  await picture(page, info, 'try-2-link', true);
+  await picture(page, info, 'try-2-link', { at: box });
   const href = (await page.locator('[data-test-link]').innerText()).trim();
 
   // The page was never published: only the link shows it.
@@ -87,8 +87,13 @@ test('a page never bought tries its tools on a test page', async ({
   );
   await expect(line('crisp')).toHaveText('Press the chat button to try it.');
   expect(asked).toEqual([]);
+  // Each tool's line starts where the strip's title does.
+  const left = async (what: Locator) => (await what.boundingBox())!.x;
+  expect(await left(strip.locator('[data-test-tool="crisp"]'))).toBe(
+    await left(strip.locator('#lv-test-title'))
+  );
   await expectNoA11yViolations(page);
-  await picture(page, info, 'try-3-asked', true);
+  await picture(page, info, 'try-3-asked', { view: true });
 
   await page.getByRole('button', { name: 'Yes, that’s fine' }).click();
   await expect(line('google-analytics')).toContainText('Loaded.');
@@ -98,7 +103,7 @@ test('a page never bought tries its tools on a test page', async ({
       expect.stringContaining('googletagmanager.com/gtag/js?id=G-'),
     ])
   );
-  await picture(page, info, 'try-4-loaded', true);
+  await picture(page, info, 'try-4-loaded', { view: true });
 
   await page.getByRole('link', { name: 'Cookies and tools' }).click();
   await expect(
@@ -120,7 +125,7 @@ test('a page never bought tries its tools on a test page', async ({
   await expect(
     page.getByRole('heading', { name: 'This test page has ended' })
   ).toBeVisible();
-  await picture(page, info, 'try-6-ended', true);
+  await picture(page, info, 'try-6-ended', { view: true });
 });
 
 const HOME = 'https://www.e2e-tools.example.com';
@@ -189,7 +194,7 @@ test('a visitor is asked first, and a no loads nothing', async ({
   await expect(box).toBeVisible();
   expect(asked).toEqual([]);
   await expectNoA11yViolations(page);
-  await picture(page, info, 'visitor-1-asked', true);
+  await picture(page, info, 'visitor-1-asked', { view: true });
 
   // Refusing is one press, and the page stays as it was.
   await box.getByRole('button', { name: 'No, thanks' }).click();
@@ -208,7 +213,7 @@ test('a visitor is asked first, and a no loads nothing', async ({
   ];
   expect(one.y + one.height).toBeLessThanOrEqual(other.y);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await picture(page, info, 'visitor-2-chat', true);
+  await picture(page, info, 'visitor-2-chat', { view: true });
 
   // A change of mind, from the footer's link.
   await page.getByRole('link', { name: 'Cookies and tools' }).click();

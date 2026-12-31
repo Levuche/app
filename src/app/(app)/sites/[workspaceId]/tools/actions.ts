@@ -1,6 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { domainStore } from '@/lib/domain-store';
+import { domainState } from '@/lib/domains';
 import {
   isToolName,
   pageTools,
@@ -53,6 +55,17 @@ const toolOf = (form: FormData): ToolName | null => {
 const redraw = ({ site }: Site) =>
   revalidatePath(`/sites/${site.workspaceId}/tools`);
 
+/**
+ * When a tool that's on starts: visitors get it on the page's own domain
+ * only, so without a ready one the message never says that it counts.
+ */
+async function whenItStarts({ site }: Site) {
+  const domain = await domainStore(await database(), site.id).get();
+  return domain && domainState(domain) === 'live'
+    ? 'It counts from the next visit. No need to publish.'
+    : 'It starts once your own domain is ready. Until then, try it with a test link.';
+}
+
 /** Keeps a tool's ID and turns it on. */
 export const saveTool = siteAction(
   'pageTools',
@@ -77,13 +90,13 @@ export const saveTool = siteAction(
     if (what === 'added')
       return {
         said: `${name} is on`,
-        detail: 'It counts from the next visit. No need to publish.',
+        detail: await whenItStarts(access),
       };
     const on = (await store.list()).find((one) => one.tool === tool)?.on;
     return {
       said: 'ID changed',
       detail: on
-        ? 'It counts from the next visit. No need to publish.'
+        ? await whenItStarts(access)
         : `${name} is still off. Turn it on when you’re ready.`,
     };
   }
@@ -104,7 +117,7 @@ export const turnTool = siteAction(
     return {
       said: `${TOOLS[tool].name} is ${on ? 'on' : 'off'}`,
       detail: on
-        ? 'It counts from the next visit.'
+        ? await whenItStarts(access)
         : 'Your page no longer loads it. Its ID is kept.',
     };
   }
