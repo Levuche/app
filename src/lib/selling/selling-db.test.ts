@@ -1,19 +1,22 @@
 // Selling tables are read and written through one door (sellingDb in
 // ./db.ts) and never together with the tables of pages (docs/DATABASE.md,
 // "Two groups of tables"). This reads every SQL text in the app, the sites
-// Worker and the scripts. Run with `npm test`.
+// Worker and the scripts. The learners' tables are in a database of their
+// own (LEARNING_DB), asked only through learningDb. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { groupsOf, mixOf } from '../../test/selling-groups.ts';
+import { groupsOf, learningIn, mixOf } from '../../test/selling-groups.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 /** What the one door's answer is called everywhere it's used. */
 const DOOR = 'selling';
+/** And the learners' database, answered by learningDb(). */
+const LEARNERS = 'learning';
 
 /**
  * Exported functions that take the selling database first, as
@@ -83,10 +86,14 @@ function problemsIn(code: string, exported: Stores): string[] {
     });
     return all;
   };
-  const throughDoor = (node: ts.Node | undefined): boolean =>
-    node !== undefined &&
-    ((ts.isIdentifier(node) && node.text === DOOR) ||
-      (ts.isCallExpression(node) && node.expression.getText() === 'sellingDb'));
+  const through =
+    (door: string, asks: string) =>
+    (node: ts.Node | undefined): boolean =>
+      node !== undefined &&
+      ((ts.isIdentifier(node) && node.text === door) ||
+        (ts.isCallExpression(node) && node.expression.getText() === asks));
+  const throughDoor = through(DOOR, 'sellingDb');
+  const toLearners = through(LEARNERS, 'learningDb');
   const say = (node: ts.Node, what: string) =>
     problems.push(
       `line ${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${what}`
@@ -118,7 +125,16 @@ function problemsIn(code: string, exported: Stores): string[] {
     if (!ts.isPropertyAccessExpression(node.expression)) return;
     const { name, expression: asked } = node.expression;
     if (name.text === 'prepare' && node.arguments[0]) {
-      const groups = groupsOf(textOf(node.arguments[0]));
+      const sql = textOf(node.arguments[0]);
+      const groups = groupsOf(sql);
+      const learners = learningIn(sql);
+      if (learners.length && !toLearners(asked))
+        say(node, `${learners.join(', ')} asked past learningDb()`);
+      if (toLearners(asked) && (groups.pages.length || groups.selling.length))
+        say(
+          node,
+          `${[...groups.pages, ...groups.selling].join(', ')} asked of the learners’ database`
+        );
       if (groups.selling.length && !throughDoor(asked))
         say(node, `${groups.selling.join(', ')} asked past sellingDb()`);
       if (groups.pages.length && throughDoor(asked))
@@ -192,6 +208,24 @@ test('the check finds what it looks for', () => {
   finds(`tipMessageStore(env.DB).read(id, [])`, /tipMessageStore without/);
   finds(`const selling = env.DB;`, /isn’t from sellingDb/);
   finds(
+    `db.prepare('SELECT id FROM enrolments')`,
+    /enrolments asked past learningDb/
+  );
+  finds(
+    `learning.prepare('SELECT id FROM courses')`,
+    /courses asked of the learners’ database/
+  );
+  finds(
+    `learning.prepare(\`SELECT e.id FROM enrolments e
+       JOIN courses c ON c.id = e.course_id\`)`,
+    /one statement over both: enrolments with courses/
+  );
+  finds(
+    `db.batch([learning.prepare('DELETE FROM attempts'),
+       db.prepare('DELETE FROM courses')])`,
+    /one batch over both: attempts with courses/
+  );
+  finds(
     `sellingDb(env).prepare('SELECT id FROM sites')`,
     /sites asked of the selling database/
   );
@@ -199,7 +233,8 @@ test('the check finds what it looks for', () => {
     problemsIn(
       `sellingDb(env).prepare('SELECT message FROM tip_messages');
        env.DB.prepare('SELECT id FROM sites');
-       tipMessageStore(sellingDb(env));`,
+       tipMessageStore(sellingDb(env));
+       learningDb(env).prepare('SELECT id FROM enrolments');`,
       stores
     ),
     []

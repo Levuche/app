@@ -48,6 +48,25 @@ export const TRIMMED_TABLES: readonly string[] = [
   'buyer_email_recipients',
 ];
 
+/** What a copy of the learners' database must hold (docs/COURSES.md). */
+export const LEARNING_NEEDED_TABLES = [
+  'learners',
+  'learner_identities',
+  'enrolments',
+  'course_access',
+  'access_holds',
+  'item_progress',
+  'learning_events',
+  'attempts',
+  'certificates',
+] as const;
+
+/**
+ * There, the app itself clears who was playing after a day. An erased
+ * person's rows go too, but one person isn't half of a table.
+ */
+export const LEARNING_TRIMMED_TABLES: readonly string[] = ['play_sessions'];
+
 /** The sizes at which somebody should look (docs/DATABASE.md, Size). */
 const SIZE_LINES = [
   { bytes: 3e9, name: '3 GB' },

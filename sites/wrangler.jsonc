@@ -101,6 +101,10 @@
       "database_name": "levuche-app",
       "database_id": "1b7f401f-6ef9-4dda-83e7-a7f45f7aaa75",
     },
+    // Creators' courses: who learns what (docs/COURSES.md). The deploy fills
+    // in its database_id (scripts/learning-database.mjs); local runs share
+    // the app's by the binding's name.
+    { "binding": "LEARNING_DB", "database_name": "levuche-learning" },
   ],
   // Page views, short-link clicks and link presses, one data point each,
   // with no IP, full user agent, query string (but utm_ tags) or cookie (sites/src/stats.ts, docs/SITES.md
@@ -183,6 +187,7 @@
           "database_name": "levuche-app-dev",
           "database_id": "4ee5a7b5-da54-41f2-920f-fff0a7f0bbea",
         },
+        { "binding": "LEARNING_DB", "database_name": "levuche-learning-dev" },
       ],
       "analytics_engine_datasets": [
         { "binding": "PAGE_STATS", "dataset": "levuche_page_stats_dev" },

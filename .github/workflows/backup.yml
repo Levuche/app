@@ -67,6 +67,16 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: node scripts/backup-database.mjs "$TARGET"
 
+      # Who learns what (docs/COURSES.md) is in a database of its own, found
+      # by its name. Tried even when the first one's copy failed.
+      - name: Back up the ${{ matrix.target }} database of learners
+        if: ${{ !cancelled() }}
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          node scripts/learning-database.mjs "$TARGET" --find
+          node scripts/backup-database.mjs "learning-$TARGET"
+
   size:
     name: Check the database's size
     if: ${{ github.event.schedule != '30 21 * * *' }}
@@ -74,6 +84,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       passed: ${{ steps.size.outputs.passed }}
+      learning: ${{ steps.learning.outputs.passed }}
     environment: backup
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BACKUP_TOKEN }}
@@ -94,6 +105,13 @@ jobs:
         id: size
         run: node scripts/database-size.mjs
 
+      - name: Compare the size of the learners' database with the lines
+        id: learning
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/learning-database.mjs production --find
+          node scripts/database-size.mjs LEARNING_DB
+
   # GitHub mails a failed schedule only to whoever last changed its cron, so
   # an issue tells everyone who watches this repository's issues.
   report:
@@ -102,7 +120,8 @@ jobs:
     # Not failure(): a job that hit its time limit reads "cancelled".
     if: >-
       ${{ always() && (contains(needs.*.result, 'failure')
-      || contains(needs.*.result, 'cancelled') || needs.size.outputs.passed) }}
+      || contains(needs.*.result, 'cancelled') || needs.size.outputs.passed
+      || needs.size.outputs.learning) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -115,6 +134,7 @@ jobs:
           BACKUP: ${{ needs.backup.result }}
           SIZE: ${{ needs.size.result }}
           PASSED: ${{ needs.size.outputs.passed }}
+          LEARNING: ${{ needs.size.outputs.learning }}
         run: |
           # A public issue: that it failed and where, never a size or a count.
           tell() {
@@ -131,4 +151,7 @@ jobs:
           case "$SIZE" in failure | cancelled) tell 'Database size check failed' "$RUN" ;; esac
           if [ -n "$PASSED" ]; then
             tell 'The database passed a size line' "levuche-app is past $PASSED. What to do then: docs/DATABASE.md, Size. $RUN"
+          fi
+          if [ -n "$LEARNING" ]; then
+            tell "The learners' database passed a size line" "levuche-learning is past $LEARNING. What to do then: docs/DATABASE.md, Size. $RUN"
           fi

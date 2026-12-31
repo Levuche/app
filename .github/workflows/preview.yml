@@ -112,6 +112,15 @@ jobs:
       - name: Build
         run: npx opennextjs-cloudflare build
 
+      # A preview reads the dev database of learners where it's there
+      # (scripts/learning-database.mjs). Where it isn't, or this key can't
+      # ask, it goes up without one and says "try again" where a course
+      # would be. It never makes a database.
+      - name: Find the learners' database
+        run: >-
+          node scripts/learning-database.mjs dev --find
+          || echo "::warning::This preview has no learners' database."
+
       - name: Upload a preview version of the dev Worker
         id: upload
         run: |

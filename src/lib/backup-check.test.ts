@@ -19,6 +19,8 @@ import { gunzipSync } from 'node:zlib';
 import {
   backupProblems,
   GONE_TABLES,
+  LEARNING_NEEDED_TABLES,
+  LEARNING_TRIMMED_TABLES,
   NEEDED_TABLES,
   sizeLinePassed,
   summarizeExport,
@@ -188,9 +190,9 @@ const bin = join(dir, 'bin');
 mkdirSync(bin);
 writeFileSync(join(bin, 'npx'), NPX, { mode: 0o755 });
 
-function world(name: string) {
+function world(name: string, target = 'dev', cwd = process.cwd()) {
   const buckets = join(dir, name);
-  const kept = join(buckets, 'private', 'dev');
+  const kept = join(buckets, 'private', target);
   mkdirSync(kept, { recursive: true });
   return {
     kept,
@@ -200,8 +202,9 @@ function world(name: string) {
       writeFileSync(file, sql);
       const ran = spawnSync(
         process.execPath,
-        [resolve('scripts/backup-database.mjs'), 'dev'],
+        [resolve('scripts/backup-database.mjs'), target],
         {
+          cwd,
           encoding: 'utf8',
           env: {
             ...process.env,
@@ -327,9 +330,36 @@ test('a step that breaks is named, and what Wrangler said is not repeated', () =
   assert.doesNotMatch(blind.log, /not what/);
 });
 
+test('the learners’ database is copied to a folder of its own', () => {
+  // As learning-database.mjs --find leaves the file with and without one.
+  const without = join(dir, 'without');
+  mkdirSync(without);
+  writeFileSync(join(without, 'wrangler.jsonc'), '{ "d1_databases": [] }');
+  const early = world('early', 'learning-production', without);
+  assert.deepEqual(early.run(''), {
+    status: 0,
+    log: 'learning-production: not made yet, so there is nothing to save\n',
+  });
+  assert.deepEqual(early.files(), []);
+
+  const tables = [...LEARNING_NEEDED_TABLES, ...LEARNING_TRIMMED_TABLES];
+  const { run, files } = world('learners', 'learning-production');
+  // Empty on its first day, and that is fine.
+  const first = run(dump(0, { tables, blocks: 0 }));
+  assert.equal(first.log, 'learning-production: saved, checks passed\n');
+  assert.equal(files().length, 2);
+  const short = run(dump(0, { tables: tables.slice(1), blocks: 0 }));
+  assert.equal(short.status, 1);
+  assert.match(short.log, /check failed/);
+  // There was a copy, and now there is no database.
+  const gone = world('learners', 'learning-production', without).run('');
+  assert.equal(gone.status, 1);
+  assert.match(gone.log, /the database is gone, and it was there before/);
+});
+
 // The Sunday look at the size.
 
-function sizeRun(answer: unknown, status = 200) {
+function sizeRun(answer: unknown, status = 200, ...args: string[]) {
   const fake = join(dir, 'fetch.mjs');
   writeFileSync(
     fake,
@@ -343,7 +373,7 @@ function sizeRun(answer: unknown, status = 200) {
   rmSync(output, { force: true });
   const ran = spawnSync(
     process.execPath,
-    ['--import', fake, resolve('scripts/database-size.mjs')],
+    ['--import', fake, resolve('scripts/database-size.mjs'), ...args],
     {
       encoding: 'utf8',
       env: {
@@ -369,6 +399,14 @@ test('a small database says nothing but that it was read', () => {
   assert.equal(status, 0, log);
   assert.equal(log, 'levuche-app: size read, below every line\n');
   assert.equal(output, '');
+});
+
+test('a learners’ database that isn’t made yet has no size', () => {
+  const { status, log, output } = sizeRun({}, 500, 'LEARNING_DB');
+  assert.deepEqual(
+    [status, log, output],
+    [0, 'LEARNING_DB: not made yet\n', '']
+  );
 });
 
 test('past a line only the line is named, never the size', () => {

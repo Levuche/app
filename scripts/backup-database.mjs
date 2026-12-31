@@ -5,6 +5,13 @@
 // lifecycle rule deletes old copies (docs/DATABASE.md, Backups).
 //
 //   node scripts/backup-database.mjs <production|dev>
+//   node scripts/backup-database.mjs <learning-production|learning-dev>
+//
+// The second two are the learners' databases (docs/COURSES.md), each copied
+// to a folder of its own. scripts/learning-database.mjs --find runs first:
+// it fills in the id, or takes the binding out when there is no database
+// yet, and then there is nothing to save. Once there was a copy, no
+// database is an error.
 //
 // Needs CLOUDFLARE_API_TOKEN with D1 Edit (an export locks the database, so
 // Cloudflare refuses a key with only D1 Read: code 10000, #1666),
@@ -21,6 +28,8 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import {
   backupProblems,
+  LEARNING_NEEDED_TABLES,
+  LEARNING_TRIMMED_TABLES,
   NEEDED_TABLES,
   summarizeExport,
 } from '../src/lib/backup-check.ts';
@@ -29,7 +38,16 @@ import { putPrivate, r2Items } from './r2-items.mjs';
 
 // What each database must hold. A table a new migration makes is asked for
 // on production only once that migration ran there.
+const LEARNING = {
+  needs: LEARNING_NEEDED_TABLES,
+  // Nobody has a course yet on the day it's made.
+  notEmpty: [],
+  trimmed: LEARNING_TRIMMED_TABLES,
+  madeByDeploy: true,
+};
 const TARGETS = {
+  'learning-production': { database: 'levuche-learning', ...LEARNING },
+  'learning-dev': { database: 'levuche-learning-dev', ...LEARNING },
   production: {
     database: 'levuche-app',
     needs: NEEDED_TABLES,
@@ -44,10 +62,10 @@ const TARGETS = {
 
 const target = process.argv[2];
 if (!Object.hasOwn(TARGETS, target)) {
-  console.error('Say which database: production or dev.');
+  console.error(`Say which database: ${Object.keys(TARGETS).join(', ')}.`);
   process.exit(2);
 }
-const { database, ...rules } = TARGETS[target];
+const { database, madeByDeploy, ...rules } = TARGETS[target];
 const bucket = process.env.BACKUP_BUCKET?.trim();
 const latestKey = `${target}/latest.json`;
 
@@ -68,6 +86,15 @@ await quietly(target, async () => {
     throw new StepFailed(
       'nothing was backed up, since the BACKUP_BUCKET variable is empty (docs/DATABASE.md, Backups)'
     );
+  if (
+    madeByDeploy &&
+    !readFileSync('wrangler.jsonc', 'utf8').includes(`"${database}"`)
+  ) {
+    const before = await lastNight();
+    if (before.summary || before.problem)
+      throw new StepFailed('the database is gone, and it was there before');
+    return 'not made yet, so there is nothing to save';
+  }
   const dir = mkdtempSync(join(tmpdir(), 'levuche-backup-'));
   const sqlFile = join(dir, `${database}.sql`);
   wrangler('export the database', [

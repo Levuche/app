@@ -84,6 +84,16 @@
       "database_id": "1b7f401f-6ef9-4dda-83e7-a7f45f7aaa75",
       "migrations_dir": "migrations",
     },
+    // Who learns what in creators' courses (docs/COURSES.md), its
+    // migrations in migrations-learning/. No database_id here: the deploy
+    // finds the database by its name, or makes it, and fills the id into
+    // its own checkout (scripts/learning-database.mjs). Local runs and
+    // tests need none.
+    {
+      "binding": "LEARNING_DB",
+      "database_name": "levuche-learning",
+      "migrations_dir": "migrations-learning",
+    },
   ],
   // Pictures creators upload (#24): the bytes, under files/<id>. Rows in
   // the database say whose they are (migrations/0005_files.sql).
@@ -178,6 +188,11 @@
           "database_name": "levuche-app-dev",
           "database_id": "4ee5a7b5-da54-41f2-920f-fff0a7f0bbea",
           "migrations_dir": "migrations",
+        },
+        {
+          "binding": "LEARNING_DB",
+          "database_name": "levuche-learning-dev",
+          "migrations_dir": "migrations-learning",
         },
       ],
       "r2_buckets": [
