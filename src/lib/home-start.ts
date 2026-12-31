@@ -14,7 +14,8 @@
  * each section sits on a computer. The website writes it (Levuche/website,
  * src/lib/home/hand-off.ts). Anyone could write one by hand, so it is read as
  * strictly as a form: here, no address of any kind but Levuche's own
- * pictures and samples and made-up ones to replace, and no CSS; then each section by the
+ * pictures and samples, made-up ones to replace and how people reach its
+ * owner (REACH), and no CSS; then each section by the
  * editor's own checks (`check`, savedProps in blocks.ts) and the design by
  * readDesign.
  *
@@ -75,6 +76,15 @@ const isOurFile = (value: string) =>
 const isPlaceholder = (value: string) =>
   /^(?:https|mailto):[a-z0-9@./-]{1,80}$/.test(value) && isSampleLink(value);
 
+/**
+ * How people reach them, which the website's /start asks for: a WhatsApp
+ * chat, a call, or their Instagram or Facebook page. A whole number or one
+ * name and nothing after it, so there is no room for another address. The
+ * website lets through the same (Levuche/website, src/lib/start/own.ts).
+ */
+const REACH =
+  /^(?:https:\/\/wa\.me\/[1-9]\d{6,14}|tel:\+?\d{5,15}|https:\/\/(?:www\.)?(?:instagram|facebook)\.com\/[A-Za-z0-9_.]{2,50}\/?)$/;
+
 /** Anything that could be an address, or CSS that could hold one. */
 const ADDRESS = /:\/\/|^\s*(?:\/|[a-z][a-z0-9+.-]*:\S)|\burl\s*\(/i;
 
@@ -100,13 +110,14 @@ function words(value: unknown, max: number): string | undefined {
 /**
  * `value` with nothing in it that leads anywhere: words, numbers and choices
  * as they are, a link inside the page (`#your-link`), Levuche's own pictures,
- * and never another address or the section's own CSS.
+ * how people reach its owner, and never another address or the section's CSS.
  */
 function plain(value: unknown, depth = 0): unknown {
   if (depth > 8) return undefined;
   if (typeof value === 'string')
     return isOurFile(value) ||
       isPlaceholder(value) ||
+      REACH.test(value) ||
       TYPEFACE.test(value) ||
       !ADDRESS.test(value)
       ? value.slice(0, 600)
