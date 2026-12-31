@@ -26,6 +26,7 @@ const GUIDES = [
   'Selling a download',
   'Taxes when you sell',
   'Free downloads',
+  'Making a course',
   'Short links and QR codes',
   'Your own domain',
   'Get your page on Google',

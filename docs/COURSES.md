@@ -5,8 +5,9 @@ give it away, from their page. This file is for whoever builds a part of it:
 the rules, the tables in short, and every function to call. Nobody writes SQL
 for a course's tables anywhere but in `src/lib/courses/`.
 
-What is here today: the tables, the rules and the stores. No screen, no page
-and no sale yet, and `COURSES` is off ([The switch](#the-switch)).
+What is here today: the tables, the rules, the stores and the creator's
+screens ([The builder](#the-builder)). No page for learners and no sale yet,
+and `COURSES` is off ([The switch](#the-switch)).
 
 ## The parts
 
@@ -396,10 +397,42 @@ Over every seller, so never for a person's request.
 | `withoutAnswers`, `shownFacts`                       | `words.ts`         | A body and facts as others may see them                                                |
 | `mediaIn`, `toStored`, `isWord`, `isDay`, `isMoment` | `words.ts`         | Files in a body, a JSON column's text, and small checks                                |
 
+## The builder
+
+Where a creator writes a course: `/sites/<page>/selling/courses`
+(`src/app/(app)/sites/[workspaceId]/selling/courses/`). A tab of the Store for
+the owner and admins; editors and viewers have no Store menu, so they get a
+place "Courses" in the page's own menu. Their words are `COURSE_WORDS`
+(`src/lib/courses-copy.ts`), the guide is `docs/help/courses.md`.
+
+- **Who may.** Everyone on the team may look. `edit` writes. `publish` deletes
+  a course. `COURSE_ACTIONS` (`builder/actions.ts`) is the whole list, and
+  each server action asks it again. Agents have no tool for it. With `COURSES`
+  off nothing is drawn and no action answers.
+- **Logic is plain.** `src/lib/courses/builder/` holds it with no React and no
+  Next: `outline.ts` (moves), `import.ts` (files and pasted lists to titles),
+  `schedule.ts` (the course by day), `finish.ts`, `details.ts`,
+  `problems.ts` (which box a slip belongs to). Screens only draw.
+- **Saving.** The outline sends one change at a time (`outline-queue.ts`):
+  each shows at once and goes out in order with the draft's number. When a
+  teammate was quicker, the fresh outline is read and what still fits is done
+  again. Undo is a change like any other. Texts and details go through
+  `autosave.ts`: one save at a time, three-way merge by box, and only a box
+  both changed asks "Keep mine" or "Take theirs".
+- **Unfinished answers** (a link with no address, a rule with no day) stay on
+  the screen as "Not saved yet". The last whole answer stays kept.
+- **A video embed from YouTube** goes only in a free lesson; **a promise with
+  no proof** keeps a course from being published.
+- **Subjects we can't sell yet** are `SUBJECTS_TO_CHECK` in `words.ts`. They
+  may be written. The screens say so.
+- **Uploads** come through `builder/media.ts`, the one door to the upload
+  functions.
+
 ## The switch
 
 `coursesOn(env)` (`src/lib/selling/switches.ts`) is the deploy's `COURSES`:
-off, there is no course screen and no course section. `coursesOpen` also asks
+off, there is no course screen, no course section and no courses guide in
+Help. The guide is chosen when the app is built, so the build needs it too. `coursesOpen` also asks
 selling's own switches and `ops_flags.courses`, which the team flips with no
 deploy (`setCoursesSwitch`; no button yet). Off, no course is sold. People who
 have one keep it: a learner's page never asks either.

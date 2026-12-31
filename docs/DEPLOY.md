@@ -660,9 +660,11 @@ of them shows anything by itself.
 5. `MEMBERSHIPS` on the app Worker, last.
 
 `COURSES` (a plain variable) offers creators the courses they write in Levuche
-([COURSES.md](COURSES.md)). Leave it off: the tables and the rules are there,
-no screen and no page yet. Off, no course is offered or sold, and people who
-have one keep it. Before it goes on, `COURSE_SECRET_1` must be a secret on
+([COURSES.md](COURSES.md)). Leave it off: creators could write a course, but
+there is no page for learners yet. Off, no course is offered or sold, and
+people who have one keep it. Set it for the build as well as on the Worker:
+the guide "Making a course" is in Help and in the public docs only when the
+app was built with it on. Before it goes on, `COURSE_SECRET_1` must be a secret on
 both Workers, with the same value: 32 characters or more, made for this and
 used for nothing else (`openssl rand -hex 32`). It hashes learners' emails and
 seals the names on certificates. To change it, add `COURSE_SECRET_2` beside it

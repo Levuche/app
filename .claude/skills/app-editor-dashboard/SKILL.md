@@ -12,30 +12,31 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 
 ## Routes
 
-| Route                                       | File(s) in `src/app/`                                              | What                                                                  |
-| ------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `/`                                         | `(app)/(main)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"    |
-| `/new`                                      | `(app)/(main)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand |
-| `/like/<handle>` (public)                   | `like/[handle]/{page,inspired-start}.tsx`                          | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`    |
-| `/sites/[workspaceId]`                      | `(app)/sites/[workspaceId]/page.tsx`                               | **Home tab** (the dashboard)                                          |
-| `/sites/[workspaceId]/edit`                 | `edit/{page.tsx,page-editor.tsx,actions.ts}`                       | page editor                                                           |
-| `/sites/[workspaceId]/publish`              | `publish/{page,outcome,actions}.ts(x)`                             | checks, buy, publish, the live link to share (Page tab)               |
-| `/sites/[workspaceId]/settings`             | `settings/page.tsx`                                                | **Settings tab**: every setting, one row each, More closed            |
-| `/sites/[workspaceId]/stats`                | `stats/{page,stats-view,views-chart}.tsx`                          | **Stats tab** (#461): views, sources, link clicks, CSV                |
-| `/sites/[workspaceId]/view`                 | `view/{page,view-frame}.tsx`, `lib/page-view.ts`                   | **Preview screen**: draft, live, earlier versions, sizes, go back     |
-| `/sites/[workspaceId]/sales`                | `sales/page.tsx`, `lib/selling/sales.ts`                           | **Sales tab** (#438): each sale and its buyer, owner and admins only  |
-| `/sites/[workspaceId]/selling`              | `selling/{page,actions,load,seller-screens}.ts(x)`                 | **Start selling** (#187): the six-step checklist, owner agrees        |
-| `/sites/[workspaceId]/policies`             | `policies/{page,policy-cards,policy-actions}.tsx`                  | redirects to Settings `?open=policies`; cards and action live here    |
-| `…/policies/new`, `…/policies/[policyId]`   | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts`        | `new` redirects to Settings; a written policy's editor and versions   |
-| `/agents`                                   | `(app)/(main)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
-| `/staff`, `/staff/reports/[id]`             | `(app)/(main)/staff/…`                                             | moderation (staff only)                                               |
-| `/staff/stats`                              | `(app)/(main)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
-| `/sites/[workspaceId]/tools`                | `tools/{page,tool-cards,actions}.ts(x)`, `lib/page-tools.ts`       | chat, visit counters and ad pixels by ID; opened from Settings        |
-| `/staff/tools`                              | `(app)/(main)/staff/tools/{page,actions}.ts(x)`                    | stop a tool everywhere or one page's tools (staff only)               |
-| `/staff/leads`, `/staff/leads/[id]`, `/new` | `(app)/(main)/staff/leads/…`, `lib/lead-store.ts`                  | lead dashboard (staff only, plan phase 1)                             |
-| `/report/[handle]`                          | `report/[handle]/…`                                                | public report form, no sign-in                                        |
-| `/draft/[token]`, `/preview`                |                                                                    | private draft, sample page                                            |
-| `/help`, `/help/[guide]`                    | `help/{layout,page}.tsx`, `help/[guide]/…`                         | public help guides from `docs/help/`, with search                     |
+| Route                                         | File(s) in `src/app/`                                              | What                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `/`                                           | `(app)/(main)/page.tsx`                                            | 0 sites → invitations or `/new`; 1 → its Home; more → "Your sites"                            |
+| `/new`                                        | `(app)/(main)/new/{page,new-site-form,example-choice,actions}.tsx` | name + handle with live check, layout or example, `createSite`, Brand                         |
+| `/like/<handle>` (public)                     | `like/[handle]/{page,inspired-start}.tsx`                          | "Inspired by @handle" before sign-in (#8), rewrite of `/new?like=`                            |
+| `/sites/[workspaceId]`                        | `(app)/sites/[workspaceId]/page.tsx`                               | **Home tab** (the dashboard)                                                                  |
+| `/sites/[workspaceId]/edit`                   | `edit/{page.tsx,page-editor.tsx,actions.ts}`                       | page editor                                                                                   |
+| `/sites/[workspaceId]/publish`                | `publish/{page,outcome,actions}.ts(x)`                             | checks, buy, publish, the live link to share (Page tab)                                       |
+| `/sites/[workspaceId]/settings`               | `settings/page.tsx`                                                | **Settings tab**: every setting, one row each, More closed                                    |
+| `/sites/[workspaceId]/stats`                  | `stats/{page,stats-view,views-chart}.tsx`                          | **Stats tab** (#461): views, sources, link clicks, CSV                                        |
+| `/sites/[workspaceId]/view`                   | `view/{page,view-frame}.tsx`, `lib/page-view.ts`                   | **Preview screen**: draft, live, earlier versions, sizes, go back                             |
+| `/sites/[workspaceId]/sales`                  | `sales/page.tsx`, `lib/selling/sales.ts`                           | **Sales tab** (#438): each sale and its buyer, owner and admins only                          |
+| `/sites/[workspaceId]/selling`                | `selling/{page,actions,load,seller-screens}.ts(x)`                 | **Start selling** (#187): the six-step checklist, owner agrees                                |
+| `…/selling/courses`, `…/courses/[courseId]/…` | `selling/courses/…`, `lib/courses/builder/…`                       | **Courses** (only with `COURSES=on`): list, New course, outline, details, schedule, finishing |
+| `/sites/[workspaceId]/policies`               | `policies/{page,policy-cards,policy-actions}.tsx`                  | redirects to Settings `?open=policies`; cards and action live here                            |
+| `…/policies/new`, `…/policies/[policyId]`     | `policies/{new,[policyId]}/…`, `policies/policy-actions.ts`        | `new` redirects to Settings; a written policy's editor and versions                           |
+| `/agents`                                     | `(app)/(main)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`)                         |
+| `/staff`, `/staff/reports/[id]`               | `(app)/(main)/staff/…`                                             | moderation (staff only)                                                                       |
+| `/staff/stats`                                | `(app)/(main)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)                                     |
+| `/sites/[workspaceId]/tools`                  | `tools/{page,tool-cards,actions}.ts(x)`, `lib/page-tools.ts`       | chat, visit counters and ad pixels by ID; opened from Settings                                |
+| `/staff/tools`                                | `(app)/(main)/staff/tools/{page,actions}.ts(x)`                    | stop a tool everywhere or one page's tools (staff only)                                       |
+| `/staff/leads`, `/staff/leads/[id]`, `/new`   | `(app)/(main)/staff/leads/…`, `lib/lead-store.ts`                  | lead dashboard (staff only, plan phase 1)                                                     |
+| `/report/[handle]`                            | `report/[handle]/…`                                                | public report form, no sign-in                                                                |
+| `/draft/[token]`, `/preview`                  |                                                                    | private draft, sample page                                                                    |
+| `/help`, `/help/[guide]`                      | `help/{layout,page}.tsx`, `help/[guide]/…`                         | public help guides from `docs/help/`, with search                                             |
 
 ## "As many pages as your account allows" (Make a page)
 
@@ -720,6 +721,35 @@ button per screen.
   the side menu or under More, `expectHere(page, 'Settings')` checks the
   current one, `accountButton(page)` the account. Scope a screen's own
   buttons with `getByRole('main')`.
+
+## Courses (`/sites/[workspaceId]/selling/courses`, #389)
+
+What each part does and why is in docs/COURSES.md, "The builder". To change
+the screens, know this:
+
+- Drawn only where `coursesOn` and `sellingVisible` say so. The owner and
+  admins find it as a Store tab (`src/lib/selling/tabs.ts`); an editor or a
+  viewer has no Store menu, so the shell gives them a place "Courses"
+  (`src/lib/shell-places.ts`, names in every `src/lib/app-words/*.ts`).
+- `screen.tsx` (`coursesScreen`, `courseScreen`) asks the role, the switch and
+  the store once for every page; `CourseFrame` draws the header, the tabs and
+  Help at a heading of `docs/help/courses.md` (`help` is that heading's id).
+- Words only in `src/lib/courses-copy.ts`. Its test bans prices, dashes and
+  words about how long access lasts.
+- Server calls: a function in `lib/courses/builder/actions.ts`, its role in
+  `COURSE_ACTIONS`, one line in the screen's `actions.ts`, a test of each
+  answer in `builder/actions.test.ts`. All four, or a test fails.
+- Never save from a component by hand. The outline goes through `useOutline`
+  (`outline-queue.ts`), any other form through `useDetails`
+  (`autosave.ts`). Both handle a teammate's change; `SaveNotes` shows it.
+- Moving has four ways, all one `move`: the handle dragged
+  (`use-row-drag.ts`), Alt and an arrow key, the row's menu, and **Move to…**
+  for a phone. Each says where the row went in a live region.
+- Long outlines: rows are plain and light (`content-visibility`), sections
+  fold, and nothing loops over all lessons inside a row. Check with 604.
+- `MenuBox` (`app-ui/menu.tsx`) is `Menu`'s list alone, opened by the caller.
+- `builder/media.ts` is the one door to uploads.
+- e2e: `courses-builder.spec.ts`; `COURSES=on` is in `e2e/e2e.env`.
 
 ## Stats (`/sites/[workspaceId]/stats`, #461)
 
