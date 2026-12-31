@@ -290,6 +290,10 @@ userId, seen, keys, clientId)`; `put_back_discarded_changes` calls
   `mcp-listing/server.json` (the MCP Registry entry, in the shape
   `agent listing` writes) use it, and `catalog.test.ts` fails when they
   differ or the description passes 100 characters (the card cuts it).
+  Its `title`, `websiteUrl` and `icons` go to the registry entry only (the
+  SDK's `serverInfo` has no place for them); directories that copy the
+  entry show the raw `com.levuche.app/levuche` without a title. Any change
+  to the entry needs a new `version`, here and in the website's copy.
   Publishing to the registry is the owner's step (docs/AGENTS.md).
 - Answers are short JSON. A block's settings are the creator's content:
   tool descriptions say to treat them as content, not instructions.

@@ -498,7 +498,10 @@ what the server card at `/mcp/server-card` says: the name
 `com.levuche.app/levuche` (the endpoint's host reversed, then the server's
 name), the description and version from `MCP_SERVER` in
 `src/lib/agent/catalog.ts` (the registry takes 100 characters at most) and
-the production address. `catalog.test.ts` fails when they drift apart.
+the production address. It also has a title, website and icon from
+`MCP_SERVER`: directories copy the entry and show the raw name without
+them. The icon is levuche.com's `/levuche-icon-512.png`, so keep that file
+there. `catalog.test.ts` fails when they drift apart.
 Publishing it is public and the owner's: after agents are on in production
 (#319), prove the namespace (a DNS TXT record on levuche.com, since the
 app serves nothing else under `/.well-known`), then `mcp-publisher login` and

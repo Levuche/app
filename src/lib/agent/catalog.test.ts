@@ -84,6 +84,10 @@ test('the MCP Registry entry names the production server as its card does', () =
   assert.equal(entry.version, MCP_SERVER.version);
   assert.equal(entry.description, MCP_SERVER.description);
   assert.ok(entry.description.length <= 100);
+  // What directories show in place of the raw name.
+  assert.equal(entry.title, MCP_SERVER.title);
+  assert.equal(entry.websiteUrl, MCP_SERVER.websiteUrl);
+  assert.deepEqual(entry.icons, MCP_SERVER.icons);
   assert.deepEqual(entry.remotes, [
     { type: 'streamable-http', url: `${PRODUCTION_APP_URL}${MCP_PATH}` },
   ]);
