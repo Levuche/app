@@ -171,12 +171,16 @@ there, or not theirs), `changed` (read it again), `bad-value` with `problems`.
 | Function       | What it does                                                                                              |
 | -------------- | --------------------------------------------------------------------------------------------------------- |
 | `list`         | The page's courses, the newest first                                                                      |
+| `counts`       | How many lessons each has, and whether its draft holds changes not live yet                               |
 | `course`       | One course                                                                                                |
 | `create`       | A new course as a draft, with its open group; `no-seller` before Start selling                            |
 | `saveDetails`  | Saves some details; `seen` is what the screen showed of them                                              |
 | `outline`      | The draft's sections and lessons, in reading order, without their text                                    |
 | `item`         | One of them with its text                                                                                 |
 | `addItem`      | Adds one, after another or at the end; takes the course's `draftRev`                                      |
+| `addItems`     | Adds many at once, sections with all in them, all or none                                                 |
+| `copyItem`     | A copy of one with all in it, right after it                                                              |
+| `saveRules`    | Saves the rules of many at once, all or none                                                              |
 | `saveItem`     | Saves a title, rules or text; takes the lesson's own `rev`, so two teachers can work at once              |
 | `moveItem`     | Moves one, with all in it                                                                                 |
 | `removeItem`   | Takes one out of the draft, with all in it; what was learned stays                                        |
