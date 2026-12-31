@@ -99,7 +99,7 @@ export const createSite: HeldAction = {
   group: 'manage',
   title: 'Make a new page',
   description:
-    'Makes a new, unpublished page with a name and an address, starting with Levuche’s first sections. It answers with its site_id, to change its draft with the other tools.',
+    'Makes a new, unpublished page with a name and an address, starting with Levuche’s first sections. It answers with its site_id.',
   properties: {
     name: {
       type: 'string',
@@ -237,7 +237,7 @@ export const setPreviewLink: HeldAction = {
     },
   },
   required: ['site_id', 'on'],
-  destructive: false,
+  destructive: true,
   async prepare(actor, env, input) {
     const on = flag(input.on, 'on');
     const days = previewDays(input.days);

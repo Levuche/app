@@ -223,7 +223,7 @@ export const listPages = defineMcpTool<never, AgentContext>({
 export const addPage = defineMcpTool<never, AgentContext>({
   name: 'add_page',
   title: 'Add a page to a site',
-  description: `Adds a page to the draft of a site the creator already has, after its other pages, such as Shop or About. It opens with a heading of its name (an About page with a contact form too); fill it with add_section and the path this gives back. It is out of the menu unless in_menu is true. A site holds up to ${MAX_PAGES} pages, and the design and footer are the site’s, the same on each. Going live with several pages costs more than one, so say so to the creator. For another site of its own, use create_site.`,
+  description: `Adds a page to the draft of a site the creator already has, after its other pages, such as Shop or About. It opens with a heading of its name (an About page with a contact form too); the answer gives its path, which add_section takes. It is out of the menu unless in_menu is true. A site holds up to ${MAX_PAGES} pages, and the design and footer are the site’s, the same on each. Going live with several pages costs more than one. create_site makes a site of its own instead.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -300,7 +300,7 @@ export const copyPage = defineMcpTool<never, AgentContext>({
   name: 'copy_page',
   title: 'Copy a page of a site',
   description:
-    'Copies a page of the draft with its sections and where they are placed, right after the page it copies, under a free name and address, out of the menu. A section that sells comes without its product. Rename it and show it with update_page. Going live with several pages costs more than one.',
+    'Copies a page of the draft with its sections and where they are placed, right after the page it copies, under a free name and address, out of the menu. A section that sells comes without its product. update_page changes its name and address and puts it in the menu. Going live with several pages costs more than one.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, path: pathInput },
@@ -333,7 +333,7 @@ export const updatePage = defineMcpTool<never, AgentContext>({
   name: 'update_page',
   title: 'Name, show or move a page',
   description:
-    'Changes a page of the draft: its name, its address, whether it is in the menu, its place among the pages, and the title and description its link shows when shared and in search. Send only what to change. Home can be renamed, but keeps its address and stays first and in the menu. Once published, an old address sends visitors on to the new one. Home’s title and description are set with set_sharing. For the page’s layout use set_page_layout, and for its sections update_section.',
+    'Changes a page of the draft: its name, its address, whether it is in the menu, its place among the pages, and the title and description its link shows when shared and in search. Send only what to change. Home can be renamed, but keeps its address and stays first and in the menu. Once published, an old address sends visitors on to the new one. Home’s title and description are set with set_sharing. Its layout and sections aren’t changed here.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -360,7 +360,7 @@ export const updatePage = defineMcpTool<never, AgentContext>({
       make_home: {
         type: 'boolean',
         description:
-          'true makes it the site’s Home: it opens at the site’s own address, first in the menu, and the Home until now becomes the page after it. Only when the creator asked for it.',
+          'true makes it the site’s Home: it opens at the site’s own address, first in the menu, and the Home until now becomes the page after it.',
       },
       share_title: {
         type: ['string', 'null'],
@@ -528,7 +528,7 @@ export const removePage = defineMcpTool<never, AgentContext>({
   name: 'remove_page',
   title: 'Take a page off a site',
   description:
-    'Takes a page off the draft with everything on it. Visitors can open it until the creator publishes. Until then put_back_page brings it back as it was. Remove a page only when the creator asked for it. Home can’t be removed; delete_site deletes a whole site.',
+    'Takes a page off the draft with everything on it. Visitors can open it until the creator publishes. Until then put_back_page brings it back as it was. Home can’t be removed; delete_site deletes a whole site.',
   inputSchema: {
     type: 'object',
     properties: {

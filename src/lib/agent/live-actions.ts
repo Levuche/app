@@ -153,7 +153,7 @@ export const publishDraft: HeldAction = {
   group: 'live',
   title: 'Publish the page',
   description:
-    'Publishes the draft as the live page’s next version, when it passes the Publish checks and the page has been bought. Call publish_site first to see what still needs a fix.',
+    'Publishes the draft as the live page’s next version. Fails with a list of problems if the draft does not pass the Publish checks. The page has to be bought already, and a page that sells is published only by the creator, in Levuche.',
   properties: {
     site_id: siteIdInput,
     note: {
@@ -163,7 +163,9 @@ export const publishDraft: HeldAction = {
     },
   },
   required: ['site_id'],
-  destructive: false,
+  destructive: true,
+  // Pictures and video covers on other sites are copied in as it runs.
+  openWorld: true,
   async prepare(actor, env, input) {
     const note = noteOf(input.note);
     const { site } = await publishable(actor, env, input.site_id);
@@ -287,7 +289,7 @@ export const rollbackVersion: HeldAction = {
   tool: 'rollback_version',
   group: 'live',
   title: 'Make another version the live one',
-  description: `Makes an earlier (or later) published version the one visitors see. The draft stays as it is. Only the last ${KEPT_VERSIONS} versions and the live one can go live again: find them with list_versions (can_go_back).`,
+  description: `Makes an earlier (or later) published version the one visitors see. The draft stays as it is. Only the last ${KEPT_VERSIONS} versions and the live one can go live again, the ones list_versions marks can_go_back.`,
   properties: {
     site_id: siteIdInput,
     number: {
@@ -297,7 +299,7 @@ export const rollbackVersion: HeldAction = {
     },
   },
   required: ['site_id', 'number'],
-  destructive: false,
+  destructive: true,
   async prepare(actor, env, input) {
     const { access, number } = await rollbackable(actor, env, input);
     const { site } = access;
@@ -398,7 +400,7 @@ export const setHiddenFromSearch: HeldAction = {
     },
   },
   required: ['site_id', 'hidden'],
-  destructive: false,
+  destructive: true,
   async prepare(actor, env, input) {
     const hidden = flag(input.hidden, 'hidden');
     const { site } = await actorSite(actor, env.db, input.site_id, {
