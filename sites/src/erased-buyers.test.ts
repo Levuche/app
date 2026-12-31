@@ -14,17 +14,22 @@ import { migratedD1 } from '../../src/test/d1.ts';
 import { groupedD1 } from '../../src/test/selling-groups.ts';
 import { eraseMissedBuyers } from './erased-buyers.ts';
 
+type Databases = { DB: D1Database; LEARNING_DB: D1Database };
 const dir = mkdtempSync(join(tmpdir(), 'levuche-erased-buyers-'));
-let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
-let env: { DB: D1Database; FILES: { delete: () => Promise<void> } };
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<Databases>>>;
+let env: Databases & { FILES: { delete: () => Promise<void> } };
 let siteId: string;
 
 before(async () => {
   migratedD1(dir);
-  proxy = await getPlatformProxy<{ DB: D1Database }>({
+  proxy = await getPlatformProxy<Databases>({
     persist: { path: join(dir, 'v3') },
   });
-  env = { DB: groupedD1(proxy.env.DB), FILES: { delete: async () => {} } };
+  env = {
+    DB: groupedD1(proxy.env.DB),
+    LEARNING_DB: proxy.env.LEARNING_DB,
+    FILES: { delete: async () => {} },
+  };
   const site = await siteStore(env.DB, { workspaceId: 'ws-missed' }).create(
     'missed'
   );

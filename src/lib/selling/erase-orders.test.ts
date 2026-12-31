@@ -20,18 +20,19 @@ import { recordBuyerConsent } from './records.ts';
 import { serviceOrderStore } from './service-orders.ts';
 import { tipMessageStore } from './tips.ts';
 
+type Databases = { DB: D1Database; LEARNING_DB: D1Database };
 const dir = mkdtempSync(join(tmpdir(), 'levuche-erase-orders-'));
-let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
-let env: { DB: D1Database };
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<Databases>>>;
+let env: Databases;
 let selling: D1Database;
 let siteId: string;
 
 before(async () => {
   migratedD1(dir);
-  proxy = await getPlatformProxy<{ DB: D1Database }>({
+  proxy = await getPlatformProxy<Databases>({
     persist: { path: join(dir, 'v3') },
   });
-  env = { DB: groupedD1(proxy.env.DB) };
+  env = { DB: groupedD1(proxy.env.DB), LEARNING_DB: proxy.env.LEARNING_DB };
   selling = sellingDb(env);
   const site = await siteStore(env.DB, { workspaceId: 'ws-erase' }).create(
     'erase'

@@ -6,6 +6,10 @@
  * custom work, the file or link that was delivered, the buyer's order token,
  * and which emails went to them.
  *
+ * What a course keeps of them is in the learners' database and goes the same
+ * way (../courses/erase.ts): progress, answers, certificates and the names
+ * on them. A gift's receiver keeps theirs.
+ *
  * What stays has no name, email or words in it: where an order came from
  * (order_origins), what was agreed to (buyer_consents), Buildbase's events
  * (selling_events), and a stop of a seller's emails (buyer_email_stops, a
@@ -16,6 +20,7 @@
  * for a database put back from a copy. A part's own row is written last, so
  * one that failed halfway is done again, and every step can run twice.
  */
+import { type CoursesEnv, eraseCourseOrders } from '../courses/erase.ts';
 import type { FileBucket } from '../files.ts';
 import { sellingDb, type SellingEnv } from './db.ts';
 import { serviceFileKey } from './service-progress.ts';
@@ -69,10 +74,11 @@ export async function erasuresDone(
 /**
  * Forgets what Levuche kept about the orders of one part. `duplicate` when
  * it was done before; throws when a step fails, and then nothing says it
- * was done.
+ * was done. So it does while the learners' database can't be asked: that
+ * part is tried again, and never passes for whole.
  */
 export async function eraseOrders(
-  env: SellingEnv,
+  env: CoursesEnv,
   files: Pick<FileBucket, 'delete'>,
   erasure: Erasure,
   heardBy: 'event' | 'list',
@@ -116,13 +122,15 @@ export async function eraseOrders(
          order_token = CASE WHEN paid_at IS NULL THEN order_token END
        WHERE ${theirs}`
     ),
-    // Last. Another caller may have done the same part meanwhile.
-    selling
-      .prepare(
-        `INSERT INTO buyer_erasures (id, orders, heard_by, done_at)
-         VALUES (?1, ?2, ?3, ?4) ON CONFLICT (id) DO NOTHING`
-      )
-      .bind(erasure.id, erasure.orderIds.length, heardBy, now.toISOString()),
   ]);
+  await eraseCourseOrders(env, erasure.orderIds);
+  // Last. Another caller may have done the same part meanwhile.
+  await selling
+    .prepare(
+      `INSERT INTO buyer_erasures (id, orders, heard_by, done_at)
+       VALUES (?1, ?2, ?3, ?4) ON CONFLICT (id) DO NOTHING`
+    )
+    .bind(erasure.id, erasure.orderIds.length, heardBy, now.toISOString())
+    .run();
   return 'erased';
 }

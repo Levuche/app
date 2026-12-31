@@ -3234,6 +3234,7 @@ export const STAFF_SELLING_WORDS = {
   },
   log: {
     selling: (on: boolean) => `Selling turned ${on ? 'on' : 'off'}`,
+    courses: (on: boolean) => `Selling courses turned ${on ? 'on' : 'off'}`,
     page: (handle: string | null, on: boolean) =>
       `Selling turned ${on ? 'on' : 'off'} for ${handle ?? 'a removed page'}`,
   },

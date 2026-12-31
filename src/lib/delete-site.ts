@@ -12,7 +12,8 @@
  * A site with a product that was ever put on sale is left alone, whole, and
  * so is its workspace: buyers keep what they paid for. Only a press on Put
  * on sale makes a product buyable, so no press means nothing was sold; the
- * day of the first order says the same of a site that did.
+ * day of the first order says the same of a site that did. A course can also
+ * be given by hand: a site where somebody may still enter one stays too.
  *
  * There's no scheduled job: the app calls this now and then while creators
  * use it, a few sites at a time. The database and the bucket are passed in,
@@ -21,11 +22,19 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { RESTORE_DAYS, siteStore } from './db.ts';
 import { type FileBucket, fileKey, fontKey } from './files.ts';
-import { sellingDb, type SellingEnv } from './selling/db.ts';
+import {
+  type CoursesEnv,
+  eraseSellers,
+  sitesWithPeople,
+} from './courses/erase.ts';
+import { orTryAgain } from './courses/learning-db.ts';
+import { sellingDb } from './selling/db.ts';
 import { serviceFileKey } from './selling/service-progress.ts';
 
 /** How many sites one call removes, so a page load never waits long. */
 export const PURGE_BATCH = 5;
+/** How many are looked at for them, since those with learners stay. */
+const LOOKED_AT = 200;
 
 /**
  * Removes the content of up to PURGE_BATCH sites deleted more than
@@ -34,7 +43,7 @@ export const PURGE_BATCH = 5;
  * batch.
  */
 export async function purgeDeletedSites(
-  env: SellingEnv,
+  env: CoursesEnv,
   bucket: FileBucket,
   now = new Date()
 ): Promise<number> {
@@ -43,17 +52,19 @@ export async function purgeDeletedSites(
   const before = new Date(
     now.getTime() - RESTORE_DAYS * 86_400_000
   ).toISOString();
-  const { results: sites } = await db
+  const { results: over } = await db
     .prepare(
       `SELECT id FROM sites WHERE status = 'deleted' AND purged_at IS NULL
        AND deleted_at <= ?1 AND first_order_at IS NULL
        AND NOT EXISTS (
          SELECT 1 FROM sale_confirmations c WHERE c.site_id = sites.id
        )
-       ORDER BY deleted_at LIMIT ?2`
+       ORDER BY EXISTS (SELECT 1 FROM courses c WHERE c.site_id = sites.id),
+         deleted_at LIMIT ?2`
     )
-    .bind(before, PURGE_BATCH)
+    .bind(before, LOOKED_AT)
     .all<{ id: string }>();
+  const sites = await withoutLearners(env, over, now);
 
   for (const { id } of sites) {
     const { results: files } = await db
@@ -72,14 +83,40 @@ export async function purgeDeletedSites(
       )
       .bind(id)
       .all<{ id: string }>();
+    // Files inside its courses. Films at the video's host stay marked as
+    // removed, for the job that deletes them there (mediaJobs).
+    const { results: lessons } = await db
+      .prepare(
+        `SELECT m.store_key AS "key" FROM course_media m
+         WHERE m.site_id = ?1 AND m.store = 'r2'
+         UNION ALL SELECT t.store_key FROM course_media_tracks t
+         JOIN course_media m ON m.id = t.media_id WHERE m.site_id = ?1`
+      )
+      .bind(id)
+      .all<{ key: string }>();
     // The bytes first: if this stops halfway, the rows are still there to
     // find them by next time.
-    if (files.length || fonts.length || work.length)
-      await bucket.delete([
+    if (files.length || fonts.length || work.length || lessons.length)
+      await deleteAll(bucket, [
         ...files.map((file) => fileKey(file.id)),
         ...fonts.map((font) => fontKey(font.id)),
         ...work.map((file) => serviceFileKey(file.id)),
+        ...lessons.map((file) => file.key),
       ]);
+    // Who learned there, in their own database and before the courses that
+    // say whose they were. A seller only ever stands at one page
+    // (site_sellers), so nobody learns from them elsewhere.
+    const { results: sellers } = await db
+      .prepare(
+        'SELECT DISTINCT seller_id AS id FROM courses WHERE site_id = ?1'
+      )
+      .bind(id)
+      .all<{ id: string }>();
+    if (sellers.length)
+      await eraseSellers(
+        env,
+        sellers.map((one) => one.id)
+      );
     // The selling tables in a batch of their own, and first: if this stops
     // between the two, the site isn't marked as emptied and both run again.
     const gone = (sql: string) => selling.prepare(sql).bind(id);
@@ -98,7 +135,31 @@ export async function purgeDeletedSites(
       gone('DELETE FROM checkout_reminders WHERE site_id = ?1'),
     ]);
     const pages = 'SELECT id FROM pages WHERE site_id = ?1';
+    const taught = 'SELECT id FROM courses WHERE site_id = ?1';
     await db.batch([
+      // Its courses (docs/COURSES.md), what points at another first.
+      ...[
+        `DELETE FROM course_media_uses WHERE media_id IN
+           (SELECT id FROM course_media WHERE site_id = ?1)`,
+        `DELETE FROM course_media_tracks WHERE media_id IN
+           (SELECT id FROM course_media WHERE site_id = ?1)`,
+        `DELETE FROM course_media WHERE site_id = ?1 AND store = 'r2'`,
+        `UPDATE course_media SET state = 'removed',
+           deleted_at = coalesce(deleted_at, ?2) WHERE site_id = ?1`,
+        `DELETE FROM course_prices WHERE site_id = ?1`,
+        `DELETE FROM course_offers WHERE course_id IN (${taught})`,
+        `DELETE FROM course_certificates WHERE course_id IN (${taught})`,
+        `DELETE FROM course_runs WHERE course_id IN (${taught})`,
+        `DELETE FROM course_releases WHERE course_id IN (${taught})`,
+        `DELETE FROM course_item_versions WHERE item_id IN
+           (SELECT id FROM course_items WHERE course_id IN (${taught}))`,
+        `DELETE FROM course_items WHERE course_id IN (${taught})`,
+        `DELETE FROM courses WHERE site_id = ?1`,
+      ].map((sql) =>
+        sql.includes('?2')
+          ? db.prepare(sql).bind(id, now.toISOString())
+          : db.prepare(sql).bind(id)
+      ),
       db.prepare('DELETE FROM link_card_reads WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM live_reads WHERE site_id = ?1').bind(id),
       db.prepare(`DELETE FROM layouts WHERE page_id IN (${pages})`).bind(id),
@@ -162,6 +223,38 @@ export async function purgeDeletedSites(
     ]);
   }
   return sites.length;
+}
+
+/** The bucket takes at most this many keys in one call. */
+const KEYS_AT_ONCE = 1000;
+
+async function deleteAll(bucket: FileBucket, keys: string[]) {
+  for (let i = 0; i < keys.length; i += KEYS_AT_ONCE)
+    await bucket.delete(keys.slice(i, i + KEYS_AT_ONCE));
+}
+
+/**
+ * The sites that can go now. One whose learners can't be asked about stays
+ * until they can.
+ */
+async function withoutLearners(
+  env: CoursesEnv,
+  over: readonly { id: string }[],
+  now: Date
+) {
+  const { results: courses } = await env.DB.prepare(
+    `SELECT id AS courseId, site_id AS siteId FROM courses
+     WHERE site_id IN (SELECT value FROM json_each(?1))`
+  )
+    .bind(JSON.stringify(over.map((one) => one.id)))
+    .all<{ courseId: string; siteId: string }>();
+  const asked = await orTryAgain(() =>
+    sitesWithPeople(env, courses, now.toISOString())
+  );
+  const stay = asked.ok
+    ? asked.value
+    : new Set(courses.map((one) => one.siteId));
+  return over.filter((one) => !stay.has(one.id)).slice(0, PURGE_BATCH);
 }
 
 /**
