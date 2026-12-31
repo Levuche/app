@@ -40,13 +40,26 @@ export const MCP_PATH = '/mcp';
  * The server as it names itself: on `initialize`, in its server card at
  * /mcp/server-card, and in mcp-listing/server.json for the MCP Registry
  * (catalog.test.ts checks the three agree). The description fits the
- * registry's 100 characters, so the card doesn't cut it short.
+ * registry's 100 characters, so the card doesn't cut it short. The title,
+ * website and icon are the registry entry's: the SDK's `serverInfo` takes a
+ * name and a version only. levuche.com's card copies the version, title,
+ * description and icon (Levuche/website, src/lib/agent-discovery.ts):
+ * change both together.
  */
 export const MCP_SERVER = {
   name: 'levuche',
-  version: '0.1.0',
+  title: 'Levuche',
+  version: '0.1.1',
   description:
     'Build and edit your Levuche creator page. Changes stay in your draft until you press Publish.',
+  websiteUrl: 'https://levuche.com/agents',
+  icons: [
+    {
+      src: 'https://levuche.com/levuche-icon-512.png',
+      mimeType: 'image/png',
+      sizes: ['512x512'],
+    },
+  ],
 } as const;
 
 /** The app's own tools. */
