@@ -12,6 +12,7 @@ import { loadConnectAndInitialize } from '@stripe/connect-js/pure';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { NewRelicUser } from '@/components/new-relic-user';
+import { PrivacySignal } from '@/components/privacy-signal';
 import { useConsentCategories } from '@/hooks/use-consent-categories';
 import { agentsOn, buildbase, isAuthConfigured } from '@/lib/buildbase-config';
 import { GUEST_HIDDEN_SCREENS, isGuest } from '@/lib/guest';
@@ -192,6 +193,7 @@ export function BuildbaseProvider({ children }: { children: React.ReactNode }) {
         },
       }}
     >
+      <PrivacySignal />
       {children}
       <WatchGuest onChange={setGuest} />
       <ConsentBanner />
