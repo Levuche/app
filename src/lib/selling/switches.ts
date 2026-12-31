@@ -60,6 +60,16 @@ export const discountCodesOn = (env: SellingEnv): boolean =>
 export const membershipsOn = (env: SellingEnv): boolean =>
   sellingBuilt(env) && env.MEMBERSHIPS === 'on';
 
+/**
+ * Whether creators are offered courses: the deploy's `COURSES`, "on" only
+ * where Buildbase has the course type, the learners' database is there and
+ * videos have a home (docs/DEPLOY.md). Off, there is no course screen, no
+ * course section and nothing of one is sold. Nobody loses a course they
+ * have: learners' pages never ask this, nor `coursesOpen`.
+ */
+export const coursesOn = (env: SellingEnv): boolean =>
+  sellingBuilt(env) && env.COURSES === 'on';
+
 /** Production's app address: the dev-only skip below never applies there. */
 const PRODUCTION_APP_URL = 'https://app.levuche.com';
 
@@ -94,20 +104,55 @@ export function sellingOpen(
   return sellingBuilt(env) && killSwitchOn && site.sellingAllowed;
 }
 
-/** The kill switch, as stored; off when its row is missing (fail closed). */
-export async function readKillSwitch(db: D1Database): Promise<boolean> {
+/**
+ * Whether a page sells courses now: all that selling needs, the deploy's
+ * `COURSES`, and `ops_flags.courses`, which the team flips with no deploy.
+ */
+export function coursesOpen(
+  site: { sellingAllowed: boolean },
+  {
+    env,
+    killSwitchOn,
+    coursesSwitchOn,
+  }: { env: SellingEnv; killSwitchOn: boolean; coursesSwitchOn: boolean }
+): boolean {
+  return (
+    coursesOn(env) &&
+    coursesSwitchOn &&
+    sellingOpen(site, { env, killSwitchOn })
+  );
+}
+
+/** A switch of the whole of Levuche: a row of ops_flags. */
+export type OpsFlag = 'selling' | 'courses';
+
+/** One switch, as stored; off when its row is missing (fail closed). */
+async function readFlag(db: D1Database, name: OpsFlag): Promise<boolean> {
   const row = await db
-    .prepare(`SELECT value FROM ops_flags WHERE name = 'selling'`)
+    .prepare('SELECT value FROM ops_flags WHERE name = ?1')
+    .bind(name)
     .first<{ value: 0 | 1 }>();
   return row?.value === 1;
 }
+
+/** The kill switch of all selling. */
+export const readKillSwitch = (db: D1Database) => readFlag(db, 'selling');
+/** The courses' own switch: off, no course is sold. */
+export const readCoursesSwitch = (db: D1Database) => readFlag(db, 'courses');
 
 /**
  * Flips the kill switch (staff only: the caller checks isStaff) and keeps
  * who did it in selling_switches.
  */
-export async function setKillSwitch(
+export const setKillSwitch = (db: D1Database, on: boolean, actor: string) =>
+  setFlag(db, 'selling', on, actor);
+/** The same for courses. */
+export const setCoursesSwitch = (db: D1Database, on: boolean, actor: string) =>
+  setFlag(db, 'courses', on, actor);
+
+async function setFlag(
   db: D1Database,
+  name: OpsFlag,
   on: boolean,
   actor: string
 ) {
@@ -117,15 +162,15 @@ export async function setKillSwitch(
       .prepare(
         `UPDATE ops_flags SET value = ?1, updated_by = ?2,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE name = 'selling'`
+         WHERE name = ?3`
       )
-      .bind(value, actor),
+      .bind(value, actor, name),
     db
       .prepare(
         `INSERT INTO selling_switches (id, site_id, switch, value, actor)
-         VALUES (?1, NULL, 'ops_flags.selling', ?2, ?3)`
+         VALUES (?1, NULL, 'ops_flags.' || ?4, ?2, ?3)`
       )
-      .bind(crypto.randomUUID(), value, actor),
+      .bind(crypto.randomUUID(), value, actor, name),
   ]);
 }
 
@@ -191,7 +236,7 @@ export async function sellingSwitchLog(db: D1Database, limit = 20) {
       )
       .bind(limit)
       .all<{
-        switch: 'ops_flags.selling' | 'sites.selling_allowed';
+        switch: `ops_flags.${OpsFlag}` | 'sites.selling_allowed';
         value: 0 | 1;
         actor: string;
         at: string;
@@ -219,7 +264,9 @@ export async function siteSeller(db: D1Database, siteId: string) {
 /**
  * Makes a Buildbase seller the one who sells on this site now: its row in
  * `site_sellers`, the end of another seller's, and `sites.seller_ref`, all
- * in one batch, and the same when run again. False, with nothing changed,
+ * in one batch, and the same when run again. The last seller's courses close
+ * to new buyers in the same step: a course never changes its seller, and
+ * those who have one keep it (docs/COURSES.md, "A new owner"). False, with nothing changed,
  * when that seller stands at another site: an error for staff.
  */
 export async function setSeller(
@@ -229,6 +276,9 @@ export async function setSeller(
   at = new Date()
 ): Promise<boolean> {
   const now = at.toISOString();
+  const others = `SELECT c.id FROM courses c WHERE c.site_id = ?2
+    AND c.seller_id != ?1 AND EXISTS (SELECT 1 FROM site_sellers
+      WHERE seller_id = ?1 AND site_id = ?2 AND to_at IS NULL)`;
   const [, , kept] = await db.batch([
     db
       .prepare(
@@ -253,6 +303,14 @@ export async function setSeller(
            WHERE seller_id = ?1 AND site_id = ?2 AND to_at IS NULL)`
       )
       .bind(sellerId, siteId),
+    ...[
+      `UPDATE course_prices SET state = 'closed', updated_at = ?3
+       WHERE state = 'on_sale' AND course_id IN (${others})`,
+      `UPDATE course_offers SET state = 'closed', updated_at = ?3
+       WHERE state = 'on_sale' AND course_id IN (${others})`,
+      `UPDATE courses SET state = 'closed_to_new', updated_at = ?3
+       WHERE state = 'published' AND id IN (${others})`,
+    ].map((sql) => db.prepare(sql).bind(sellerId, siteId, now)),
   ]);
   if (kept.meta.changes > 0) return true;
   console.error(
