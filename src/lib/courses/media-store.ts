@@ -69,6 +69,8 @@ export interface Media {
   createdAt: string;
   deletedAt: string | null;
 }
+/** One that is to be deleted, with its captions' keys. */
+export type RemovedMedia = Media & { trackKeys: string[] };
 export interface Track {
   id: string;
   mediaId: string;
@@ -703,15 +705,16 @@ export function mediaJobs(
 
     /**
      * Files whose bytes must go now: delete them, their tracks' too, at
-     * their store, then `forget` them.
+     * their store, then `forget` them. With an id, that one only.
      */
-    async toDelete(limit = 50): Promise<(Media & { trackKeys: string[] })[]> {
+    async toDelete(limit = 50, id?: string): Promise<RemovedMedia[]> {
       const { results } = await db
         .prepare(
           `SELECT ${MEDIA_COLUMNS} FROM course_media m
-           WHERE m.deleted_at IS NOT NULL ORDER BY m.deleted_at LIMIT ?1`
+           WHERE m.deleted_at IS NOT NULL AND (?2 IS NULL OR m.id = ?2)
+           ORDER BY m.deleted_at LIMIT ?1`
         )
-        .bind(limit)
+        .bind(limit, id ?? null)
         .all<MediaRow>();
       const tracks = await tracksOf(
         db,
