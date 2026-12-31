@@ -39,7 +39,7 @@ async function connectKit(page: Page) {
   const lists = card(page, 'kit').locator('[data-tool-list]');
   await lists.getByLabel('Which form in Kit').selectOption('Studio news');
   await lists.getByRole('button', { name: 'Start sending' }).click();
-  await expect(chip(page, 'kit')).toHaveText('Not tried yet');
+  await expect(chip(page, 'kit')).toHaveText('Connected');
 }
 
 test('an owner connects an email tool: key, list, and what it says', async ({
@@ -63,7 +63,7 @@ test('an owner connects an email tool: key, list, and what it says', async ({
   await expect(mailchimp).toContainText('Create A Key');
   await expectNoA11yViolations(page);
   expect(await findLayoutProblems(page)).toEqual([]);
-  await picture(page, info, 'email-2-key', true);
+  await picture(page, info, 'email-2-key', { at: mailchimp });
   await paste(page, 'mailchimp', 'not a key');
   await expect(mailchimp).toContainText(
     'That doesn’t look like a key from Mailchimp.'
@@ -79,7 +79,7 @@ test('an owner connects an email tool: key, list, and what it says', async ({
   );
   await expect(chip(page, 'mailchimp')).toHaveCount(0);
 
-  await picture(page, info, 'email-3-wrong-key', true);
+  await picture(page, info, 'email-3-wrong-key', { at: mailchimp });
 
   // The right one asks which list, from the account's own.
   const key = 'good0000e2e0madeup-us21';
@@ -91,7 +91,7 @@ test('an owner connects an email tool: key, list, and what it says', async ({
     'Market days',
   ]);
   await expect(chip(page, 'mailchimp')).toHaveText('Choose a list');
-  await picture(page, info, 'email-4-list', true);
+  await picture(page, info, 'email-4-list', { at: mailchimp });
   await expectNoA11yViolations(page);
   expect(await findLayoutProblems(page)).toEqual([]);
   await lists
@@ -102,7 +102,7 @@ test('an owner connects an email tool: key, list, and what it says', async ({
   await expect(
     toast(page).filter({ hasText: 'New sign-ups go to Market days' })
   ).toBeVisible();
-  await expect(chip(page, 'mailchimp')).toHaveText('Not tried yet');
+  await expect(chip(page, 'mailchimp')).toHaveText('Connected');
   await expect(mailchimp.locator('[data-tool-goes]')).toHaveText(
     'New sign-ups go to the audience Market days, in Clay studio. They’re asked to confirm first.'
   );
@@ -124,7 +124,7 @@ test('an owner connects an email tool: key, list, and what it says', async ({
   await expect(mailchimp.locator('[data-tools-said="said"]')).toContainText(
     'Mailchimp answers, and your audience is there.'
   );
-  await picture(page, info, 'email-5-checked', true);
+  await picture(page, info, 'email-5-checked', { at: mailchimp });
   // Trying it before the page is live: their own address.
   await mailchimp
     .getByRole('button', { name: 'Add my email to Mailchimp as a test' })
@@ -132,7 +132,7 @@ test('an owner connects an email tool: key, list, and what it says', async ({
   await expect(mailchimp.locator('[data-tools-said="said"]')).toContainText(
     'It works: Mailchimp has '
   );
-  await picture(page, info, 'email-6-my-email', true);
+  await picture(page, info, 'email-6-my-email', { at: mailchimp });
   await expectNoA11yViolations(page);
   expect(await findLayoutProblems(page)).toEqual([]);
 });
@@ -149,6 +149,7 @@ test('what went is listed without who, and a refused key asks for a new one', as
   const site = `(SELECT id FROM sites WHERE workspace_id = '${id}')`;
   const kit = `(SELECT id FROM email_tools WHERE site_id = ${site})`;
   const [answer, send] = [randomUUID(), randomUUID()];
+  const now = new Date().toISOString();
   const answers = JSON.stringify([
     {
       label: 'Newsletter sign-up',
@@ -164,21 +165,20 @@ test('what went is listed without who, and a refused key asks for a new one', as
     `INSERT INTO email_tool_sends (id, connection_id, site_id, answer_id,
        made_at, state, tries, next_at, outcome, done_at)
      VALUES ('${send}', ${kit}, ${site}, '${answer}',
-       '2099-01-01T06:00:00.000Z', 'failed', 6, '2099-01-01T06:00:00.000Z',
-       'down', '2099-01-01T06:00:00.000Z')`
+       '${now}', 'failed', 6, '${now}', 'down', '${now}')`
   );
   await page.reload();
   await expect(chip(page, 'kit')).toHaveText('Last one failed');
   const row = page.locator('[data-send]');
   await expect(row).toContainText('Not sent: Kit didn’t answer');
-  await picture(page, info, 'email-7-failed');
+  await picture(page, info, 'email-7-failed', { at: card(page, 'kit') });
   expect(await page.content()).not.toContain('asha-e2e@example.com');
   await expectNoA11yViolations(page);
   expect(await findLayoutProblems(page)).toEqual([]);
   await row.getByRole('button', { name: 'Send again to Kit' }).click();
   await expect(toast(page).filter({ hasText: 'Sent' })).toBeVisible();
   await expect(row).toContainText('Sent to Kit');
-  await picture(page, info, 'email-8-sent-again');
+  await picture(page, info, 'email-8-sent-again', { at: row, toast: true });
 
   // Kit no longer knows the key: a new one, and the form is kept.
   d1(
@@ -189,7 +189,7 @@ test('what went is listed without who, and a refused key asks for a new one', as
   await expect(card(page, 'kit')).toContainText(
     'Kit no longer accepts the key.'
   );
-  await picture(page, info, 'email-9-needs-key', true);
+  await picture(page, info, 'email-9-needs-key', { at: card(page, 'kit') });
   await expectNoA11yViolations(page);
   await card(page, 'kit')
     .getByRole('button', { name: 'Connect again to Kit' })

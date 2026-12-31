@@ -201,6 +201,7 @@ const STYLE = `
 #lv-test *{box-sizing:border-box;font:inherit;color:inherit}
 #lv-test p,#lv-test ul,#lv-test li{margin:0 auto;padding:0;max-width:720px;list-style:none}
 #lv-test ul{display:grid;gap:4px;margin-top:8px}
+#lv-test li{width:100%}
 #lv-test a{display:inline-block;min-height:24px;margin-top:6px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 #lv-test #lv-test-title,#lv-test b{font-weight:700}
 #lv-ask *{box-sizing:border-box;font:inherit;color:inherit}

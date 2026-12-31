@@ -226,7 +226,7 @@ export function standingOf(connection: {
 export const STANDING_WORDS: Record<Standing, string> = {
   'needs-key': 'Needs connecting again',
   'pick-list': 'Choose a list',
-  'not-tried': 'Not tried yet',
+  'not-tried': 'Connected',
   working: 'Working',
   failed: 'Last one failed',
 };

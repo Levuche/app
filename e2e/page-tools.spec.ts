@@ -22,7 +22,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
 }, info) => {
   const id = await teamPage(page, request, newCreator());
   await page.goto(`${APP}/sites/${id}/settings?open=tools`);
-  await picture(page, info, 'owner-0-settings', true);
+  await picture(page, info, 'owner-0-settings', { view: true });
   await page.getByRole('link', { name: 'Choose tools' }).click();
   await expect(page).toHaveURL(`${APP}/sites/${id}/tools`);
   await expect(
@@ -39,13 +39,13 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   const google = card(page, 'google-analytics');
   await google.getByRole('button', { name: 'Set up Google Analytics' }).click();
   const box = google.getByRole('textbox', { name: 'Measurement ID' });
-  await picture(page, info, 'owner-2-set-up', true);
+  await picture(page, info, 'owner-2-set-up', { at: google });
   await box.fill('GTM-ABC123');
   await google.getByRole('button', { name: 'Turn on' }).click();
   await expect(google).toContainText('That’s a Google Tag Manager ID');
   await expect(box).toHaveValue('GTM-ABC123');
   await expectNoA11yViolations(page);
-  await picture(page, info, 'owner-3-wrong-id', true);
+  await picture(page, info, 'owner-3-wrong-id', { at: google });
 
   // Its whole code works too: only the ID is kept.
   await box.fill(
@@ -55,7 +55,11 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   await expect(
     toast(page).filter({ hasText: 'Google Analytics is on' })
   ).toBeVisible();
-  await picture(page, info, 'owner-4-on-toast', true);
+  // No domain yet, so it never says that it counts already.
+  await expect(
+    toast(page).filter({ hasText: 'It starts once your own domain is ready.' })
+  ).toBeVisible();
+  await picture(page, info, 'owner-4-on-toast', { at: google, toast: true });
   await expect(google.locator('[data-tool-id]')).toHaveText('G-AB12CD34EF');
   await expect(google.locator('[data-chip]')).toHaveText(
     'Waiting for your domain'
@@ -72,7 +76,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   await clarity.getByRole('textbox', { name: 'Project ID' }).fill('ab12cd34ef');
   await clarity.getByRole('button', { name: 'Turn on' }).click();
   await expect(clarity).toContainText('Tick this to turn it on.');
-  await picture(page, info, 'owner-5-clarity-tick', true);
+  await picture(page, info, 'owner-5-clarity-tick', { at: clarity });
   await clarity.getByText('My page isn’t for people under 18.').click();
   await clarity.getByRole('button', { name: 'Turn on' }).click();
   await expect(clarity.locator('[data-tool-id]')).toHaveText('ab12cd34ef');
@@ -84,7 +88,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   await expect(
     toast(page).filter({ hasText: 'Google Analytics is off' })
   ).toBeVisible();
-  await picture(page, info, 'owner-6-off', true);
+  await picture(page, info, 'owner-6-off', { at: google, toast: true });
   // A new ID leaves it off.
   await google
     .getByRole('button', { name: 'Change ID for Google Analytics' })
@@ -94,7 +98,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
     .fill('G-ZZ12CD34EF');
   await google.getByRole('button', { name: 'Save ID' }).click();
   await expect(toast(page).filter({ hasText: 'ID changed' })).toBeVisible();
-  await picture(page, info, 'owner-7-id-changed', true);
+  await picture(page, info, 'owner-7-id-changed', { at: google, toast: true });
   await expect(google.locator('[data-tool-id]')).toHaveText('G-ZZ12CD34EF');
   await expect(google.locator('[data-chip]')).toHaveText('Off');
   await expect(page.locator('[data-tool-changes]')).toContainText(
@@ -110,7 +114,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
     .click();
   const ask = page.getByRole('dialog', { name: 'Remove Microsoft Clarity?' });
   await expect(ask).toBeVisible();
-  await picture(page, info, 'owner-9-remove', true);
+  await picture(page, info, 'owner-9-remove', { view: true });
   await expectNoA11yViolations(page);
   await ask.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(clarity).toHaveAttribute('data-tool-state', 'none');
