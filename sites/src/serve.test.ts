@@ -2,7 +2,13 @@
 // migrations, with a stand-in renderer (the real one draws React, which
 // these tests can't load). Run with `npm test`.
 import assert from 'node:assert/strict';
+import { emailTools } from '../../src/lib/email-tools.ts';
+import {
+  isEmailToolHost,
+  standInEmailTools,
+} from '../../src/test/email-tool-stand-in.mjs';
 import { eventAddresses } from '../../src/lib/event-sends.ts';
+import { emailKeyOf } from '../../src/lib/selling/buyer-emails.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +20,7 @@ import { getPlatformProxy } from 'wrangler';
 import { setBadgeRefs, siteStore } from '../../src/lib/db.ts';
 import { pageStore } from '../../src/lib/page-store.ts';
 import { domainStore } from '../../src/lib/domain-store.ts';
+import { pageTools, toolStops } from '../../src/lib/page-tools.ts';
 import { policyStore } from '../../src/lib/policy-store.ts';
 import { shortLinkStore } from '../../src/lib/short-link-store.ts';
 import { newNonce, NONCE_FIELD } from '../../src/lib/selling/buy-nonce.ts';
@@ -191,6 +198,14 @@ async function liveSite(workspaceId: string, handle: string) {
   const site = await store.create(handle, starterBlocks(handle));
   assert.ok(site);
   assert.equal(await store.publish(site.id, 'user-1', null), 1);
+  return { store, site };
+}
+
+/** A page that was made and never published. */
+async function draftSite(workspaceId: string, handle: string) {
+  const store = siteStore(env.DB, { workspaceId });
+  const site = await store.create(handle, starterBlocks(handle));
+  assert.ok(site);
   return { store, site };
 }
 
@@ -1431,6 +1446,42 @@ test('production hands a domain it does not know to the dev Worker', async () =>
   assert.equal(handed.length, 1);
 });
 
+test('the owner’s Privacy policy tells what runs and who gets sign-ups by itself', async () => {
+  const { store, site } = await liveSite('ws-told', 'told');
+  await writtenPolicy('ws-told', site.id, 'privacy', 'My own words');
+  assert.equal(await store.publish(site.id, 'user-1', null), 2);
+  await readyDomain(site.id, 'www.told-example.com');
+  const cache = memoryCache();
+  const read = async () =>
+    (await get('https://www.told-example.com/privacy', {}, cache)).text();
+  const before = await read();
+  assert.match(before, /My own words noindex/);
+
+  // Straight away, though its copy was kept without them.
+  await env.DB.prepare(
+    `INSERT INTO email_tools (id, site_id, tool, key_sealed, key_end, key_at,
+       list_id, made_by, made_at, connected_at)
+     VALUES (?2, ?1, 'kit', ?3, 'abcd', ?4, '101', 'u1', ?4, ?4)`
+  )
+    .bind(site.id, crypto.randomUUID(), 's'.repeat(60), '2026-12-30T00:00:00Z')
+    .run();
+  assert.match(
+    await read(),
+    /My own words\s+## Where newsletter sign-ups go\s+[^#]*Kit Inc\./
+  );
+  await pageTools(env.DB, site.id).save('clarity', 'ab12cd34ef', 'u1');
+  assert.match(
+    await read(),
+    /Kit Inc\.[^#]*## Cookies and tools on this page[^#]*### Microsoft Clarity/
+  );
+  // Gone again with them, and never in the kept version.
+  await pageTools(env.DB, site.id).remove('clarity', 'u1');
+  await env.DB.prepare('DELETE FROM email_tools WHERE site_id = ?1')
+    .bind(site.id)
+    .run();
+  assert.equal(await read(), before);
+});
+
 /** Connects `hostname` to a site, ready and paid for most of a year. */
 async function readyDomain(siteId: string, hostname: string) {
   const domains = domainStore(env.DB, siteId);
@@ -1444,6 +1495,190 @@ async function readyDomain(siteId: string, hostname: string) {
     problem: null,
   });
 }
+
+test('tools run on the own domain only, and stop at once', async () => {
+  const { site } = await liveSite('ws-tools', 'with-tools');
+  await readyDomain(site.id, 'www.tools-example.com');
+  const at = (url: string, init = {}) =>
+    serve(new Request(url, init), env, {
+      ...renderer,
+      page: async (view) =>
+        `<!DOCTYPE html><html lang="en"><body>${await renderer.page(view)}</body></html>`,
+      policy: async ({ policy }) =>
+        `<!DOCTYPE html><html lang="en"><body>${policy.title}: ${policy.body}</body></html>`,
+    });
+  const page = 'https://www.tools-example.com/';
+  const plain = await at(page);
+  const before = await plain.text();
+  assert.doesNotMatch(plain.headers.get('Content-Security-Policy')!, /script/);
+  assert.equal((await at(`${page}levuche/tools.js`)).status, 404);
+  assert.equal((await at(`${page}levuche/cookies`)).status, 404);
+
+  const tools = pageTools(env.DB, site.id);
+  assert.equal(
+    await tools.save('google-analytics', 'G-AB12CD34EF', 'u1'),
+    'added'
+  );
+  const shown = await at(page);
+  const html = await shown.text();
+  assert.match(html, /id="lv-ask"/);
+  assert.match(
+    shown.headers.get('Content-Security-Policy')!,
+    /script-src https:\/\/www\.tools-example\.com\/levuche\/tools\.js https:\/\/www\.googletagmanager\.com\/gtag\//
+  );
+  // A browser's copy from before isn't good any more, and a 304 carries the
+  // same policy as the page.
+  assert.notEqual(shown.headers.get('ETag'), plain.headers.get('ETag'));
+  const same = await at(page, {
+    headers: { 'If-None-Match': shown.headers.get('ETag')! },
+  });
+  assert.equal(same.status, 304);
+  assert.equal(
+    same.headers.get('Content-Security-Policy'),
+    shown.headers.get('Content-Security-Policy')
+  );
+  const script = await at(`${page}levuche/tools.js`);
+  assert.equal(script.status, 200);
+  assert.match(script.headers.get('Content-Type')!, /^text\/javascript/);
+  const about = await at(`${page}levuche/cookies`);
+  assert.equal(about.status, 200);
+  const words = await about.text();
+  assert.match(words, /Google Analytics/);
+  assert.match(words, /"manage":true/);
+  assert.match(about.headers.get('X-Robots-Tag')!, /noindex/);
+
+  // The team stops it, then starts it; the owner turns it off.
+  const stops = toolStops(env.DB);
+  await stops.stop('tool:google-analytics', 'a test', 'staff');
+  assert.equal(await (await at(page)).text(), before);
+  assert.equal((await at(`${page}levuche/tools.js`)).status, 404);
+  assert.equal(await stops.start('tool:google-analytics'), true);
+  assert.match(await (await at(page)).text(), /id="lv-ask"/);
+  assert.equal(await tools.turn('google-analytics', false, 'u1'), true);
+  assert.equal(await (await at(page)).text(), before);
+
+  // An ID changed while it's off stays off.
+  assert.equal(
+    await tools.save('google-analytics', 'G-ZZ12CD34EF', 'u1'),
+    'changed'
+  );
+  assert.equal(await (await at(page)).text(), before);
+
+  // A page shows, without tools, when they can't be read.
+  await tools.turn('google-analytics', true, 'u1');
+  const missing = {
+    ...env,
+    DB: {
+      prepare(sql: string) {
+        if (sql.includes('FROM page_tools'))
+          throw new Error('D1_ERROR: no such table: page_tools');
+        return env.DB.prepare(sql);
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as D1Database,
+  };
+  assert.equal((await serve(new Request(page), missing, renderer)).status, 200);
+
+  // Never at the levuche.page address, even when the domain's year ends.
+  await env.DB.prepare(
+    `UPDATE site_domains SET paid_until = '2000-01-01T00:00:00.000Z' WHERE site_id = ?1`
+  )
+    .bind(site.id)
+    .run();
+  const handle = await at('https://with-tools.levuche.page/');
+  assert.equal(handle.status, 200);
+  assert.doesNotMatch(await handle.text(), /lv-ask|tools\.js/);
+  assert.doesNotMatch(handle.headers.get('Content-Security-Policy')!, /script/);
+});
+
+test('a test link runs a page’s tools on its draft, for whoever has it', async () => {
+  // Never bought or published: that's who it's for.
+  const { site } = await draftSite('ws-try', 'try-tools');
+  const tools = pageTools(env.DB, site.id);
+  await tools.save('google-analytics', 'G-AB12CD34EF', 'u1');
+  await tools.save('crisp', '1a2b3c4d-1234-4abc-9def-1234567890ab', 'u1');
+  const { code } = await tools.makeTest('u1');
+  const home = 'https://try-tools.levuche.page/';
+  const at = (url: string, cookie = '', method = 'GET') =>
+    serve(
+      new Request(url, { method, headers: cookie ? { Cookie: cookie } : {} }),
+      env,
+      {
+        ...renderer,
+        page: async (view) =>
+          `<!DOCTYPE html><html lang="en"><body>${await renderer.page(view)}</body></html>`,
+        policy: async ({ policy }) =>
+          `<!DOCTYPE html><html lang="en"><body><h1>${policy.title}</h1>${policy.body}</body></html>`,
+      }
+    );
+  assert.equal((await at(home)).status, 404);
+
+  // The code leaves the address before any tool can read it.
+  const first = await at(`${home}?utm_source=ig&try-tools=${code}`);
+  assert.equal(first.status, 303);
+  assert.equal(first.headers.get('Location'), `${home}?utm_source=ig`);
+  const set = first.headers.get('Set-Cookie')!;
+  assert.match(set, /HttpOnly/);
+  assert.match(set, /Secure/);
+  const cookie = set.split(';')[0];
+
+  const shown = await at(home, cookie);
+  assert.equal(shown.status, 200);
+  const html = await shown.text();
+  assert.match(html, /Test page for your tools/);
+  assert.match(html, /id="lv-ask"/);
+  assert.match(html, /id="lv-chat"/);
+  assert.doesNotMatch(html, new RegExp(code));
+  const policy = shown.headers.get('Content-Security-Policy')!;
+  assert.match(policy, /form-action 'none'/);
+  assert.match(
+    policy,
+    /script-src https:\/\/try-tools\.levuche\.page\/levuche\/tools\.js/
+  );
+  assert.equal(shown.headers.get('Cache-Control'), 'no-store');
+  assert.match(shown.headers.get('X-Robots-Tag')!, /noindex/);
+  assert.equal((await at(`${home}levuche/tools.js`, cookie)).status, 200);
+  assert.match(
+    await (await at(`${home}levuche/cookies`, cookie)).text(),
+    /Google Analytics/
+  );
+
+  // Nobody else's page, no tool the team stopped, nothing once it's left.
+  const other = await draftSite('ws-try-2', 'try-other');
+  assert.ok(other);
+  assert.equal(
+    (await at(`https://try-other.levuche.page/?try-tools=${code}`)).status,
+    410
+  );
+  const stops = toolStops(env.DB);
+  await stops.stop(`site:${site.id}`, 'a test', 'staff');
+  assert.match(await (await at(home, cookie)).text(), /No tool is on/);
+  await stops.start(`site:${site.id}`);
+  const left = await at(`${home}?try-tools=end`, cookie);
+  assert.equal(left.status, 303);
+  assert.match(left.headers.get('Set-Cookie')!, /Max-Age=0/);
+
+  // A new link ends the one before; stopping it ends both.
+  const next = await tools.makeTest('u1');
+  const gone = await at(home, cookie);
+  assert.equal(gone.status, 410);
+  assert.match(gone.headers.get('Set-Cookie')!, /Max-Age=0/);
+  assert.equal((await at(`${home}?try-tools=${next.code}`)).status, 303);
+  await tools.endTest();
+  assert.equal((await at(`${home}?try-tools=${next.code}`)).status, 410);
+  assert.equal((await at(home)).status, 404);
+});
+
+test('a test link ends after a day', async () => {
+  const { site } = await draftSite('ws-try-day', 'try-day');
+  const tools = pageTools(env.DB, site.id);
+  const { code } = await tools.makeTest('u1', new Date(Date.now() - 864e5));
+  assert.equal(await tools.test(), null);
+  assert.equal(
+    (await get(`https://try-day.levuche.page/?try-tools=${code}`)).status,
+    410
+  );
+});
 
 test('an own domain is looked up once, and its last copy answers while the database is out of reach', async () => {
   const { site } = await liveSite('ws-domain-once', 'own-once');
@@ -2738,6 +2973,102 @@ test('answers and sign-ups go to the page’s other apps', async () => {
   assert.equal(answer.data.email, 'asha@example.com');
 });
 
+test('only a newsletter sign-up goes on to the page’s email tool, after the thank-you', async () => {
+  const token = 'org:made-up-token';
+  const settings: SitesEnv = { ...env, BUILDBASE_API_TOKEN: token };
+  const tools = standInEmailTools();
+  const real = globalThis.fetch;
+  // Emails to the team go through Buildbase, which isn't what's tested here.
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) =>
+    isEmailToolHost(new URL(String(input)).host)
+      ? tools.fetchFn(input, init)
+      : new Response('{}')) as typeof fetch;
+  const connect = async (siteId: string) => {
+    const store = emailTools(env.DB, siteId, { secret: token });
+    const saved = await store.saveKey('kit', 'good-made-up-key', 'u1');
+    assert.ok(saved.ok);
+    assert.ok((await store.pickList(saved.id, '101', false)).ok);
+    return store;
+  };
+  /** Sends a page's form, and gives what it asked the email tool. */
+  const press = async (
+    handle: string,
+    blockId: string,
+    fields: Record<string, string>
+  ) => {
+    tools.calls.length = 0;
+    const work: Promise<unknown>[] = [];
+    const url = `https://${handle}.levuche.page/?form=${blockId}`;
+    const body = new FormData();
+    for (const [name, value] of Object.entries(fields))
+      body.append(name, value);
+    const answer = await serve(
+      new Request(url, {
+        method: 'POST',
+        body,
+        headers: { Origin: new URL(url).origin },
+      }),
+      settings,
+      renderer,
+      memoryCache(),
+      (one) => work.push(one)
+    );
+    assert.equal(answer.status, 303);
+    await Promise.all(work);
+    return tools.calls.map(({ body }) => body?.email_address);
+  };
+  try {
+    const band = await formSite(
+      'toolnews',
+      { title: 'Mine' },
+      'newsletter-band'
+    );
+    const store = await connect(band.siteId);
+    assert.deepEqual(
+      await press('toolnews', band.blockId, { email: 'asha@example.com' }),
+      ['asha@example.com', 'asha@example.com']
+    );
+    assert.deepEqual(
+      (await store.sends()).map(({ state }) => state),
+      ['sent']
+    );
+    // A tool that's down never stops the thank-you, and the sign-up waits.
+    await store.saveKey('kit', 'good-made-up-key', 'u1');
+    tools.settings.gone = true;
+    await press('toolnews', band.blockId, { email: 'leo@example.com' });
+    assert.equal((await store.list())[0].waiting, 1);
+    tools.settings.gone = false;
+
+    // An answer to a form is no yes to a newsletter, whatever it asked.
+    const form = await formSite('toolform', QUESTIONS);
+    await connect(form.siteId);
+    assert.deepEqual(
+      await press('toolform', form.blockId, {
+        q0: 'Asha',
+        q1: 'asha@example.com',
+        q2: 'A shop',
+      }),
+      []
+    );
+    const contact = await formSite(
+      'toolcontact',
+      { title: 'Write to me' },
+      'contact-form'
+    );
+    await connect(contact.siteId);
+    assert.deepEqual(
+      await press('toolcontact', contact.blockId, {
+        name: 'Asha',
+        email: 'asha@example.com',
+        message: 'Hello',
+      }),
+      []
+    );
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test('a newsletter sign-up is asked to confirm, only where its creator can write to people (#279)', async () => {
   const { siteId, blockId } = await formSite(
     'newsasks',
@@ -2789,6 +3120,22 @@ test('a newsletter sign-up is asked to confirm, only where its creator can write
     mails.length = 0;
     return asked.map((mail) => mail.to.email);
   };
+  // An email tool hears of a sign-up only once it's confirmed.
+  await env.DB.prepare(
+    `INSERT INTO email_tools (id, site_id, tool, key_sealed, key_end, key_at,
+       list_id, made_by, made_at, connected_at)
+     VALUES (?1, ?2, 'kit', ?3, 'made', ?4, '101', 'u1', ?4, ?4)`
+  )
+    .bind(crypto.randomUUID(), siteId, 'x'.repeat(40), '2026-12-30')
+    .run();
+  const toTool = async () =>
+    (
+      await env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM email_tool_sends WHERE site_id = ?1'
+      )
+        .bind(siteId)
+        .first<{ n: number }>()
+    )?.n;
   const thanks = async (worker: SitesEnv) =>
     (
       await serve(
@@ -2803,10 +3150,32 @@ test('a newsletter sign-up is asked to confirm, only where its creator can write
     const off = { ...on, BUYER_EMAILS: undefined };
     assert.deepEqual(await signUp('a@example.com', off), []);
     assert.doesNotMatch(await thanks(off), /:sent confirm/);
+    assert.equal(await toTool(), 1);
     assert.deepEqual(await signUp('b@example.com', on), ['b@example.com']);
+    assert.equal(await toTool(), 1);
     assert.match(await thanks(on), /:sent confirm/);
     // Both are in the creator's answers either way.
     assert.equal((await answersOf(siteId)).length, 2);
+    // Asked and not confirmed yet: typing it again changes nothing.
+    assert.deepEqual(await signUp('b@example.com', on), []);
+    assert.equal(await toTool(), 1);
+    // Once confirmed, a sign-up reaches a tool connected since then.
+    await env.DB.prepare(
+      `UPDATE news_signups SET confirmed_at = asked_at WHERE site_id = ?1`
+    )
+      .bind(siteId)
+      .run();
+    assert.deepEqual(await signUp('b@example.com', on), []);
+    assert.equal(await toTool(), 2);
+    // Not after they stopped the page's emails: they're asked again.
+    await env.DB.prepare(
+      `INSERT INTO buyer_email_stops (site_id, email_key, stopped_at)
+       VALUES (?1, ?2, '2099-01-01T00:00:00.000Z')`
+    )
+      .bind(siteId, await emailKeyOf(siteId, 'b@example.com'))
+      .run();
+    assert.deepEqual(await signUp('b@example.com', on), ['b@example.com']);
+    assert.equal(await toTool(), 2);
   } finally {
     globalThis.fetch = real;
     await killSwitch(false);

@@ -247,16 +247,25 @@ export async function stopEmails(
   code: string,
   now = new Date()
 ): Promise<boolean> {
-  if (!isStopCode(code)) return false;
-  const { meta } = await selling
+  return (await stopPerson(selling, code, now)) !== null;
+}
+
+/** The same, giving the page and the address's hash they were stopped by. */
+export async function stopPerson(
+  selling: D1Database,
+  code: string,
+  now = new Date()
+): Promise<{ siteId: string; key: string } | null> {
+  if (!isStopCode(code)) return null;
+  return selling
     .prepare(
       `INSERT INTO buyer_email_stops (site_id, email_key, stopped_at)
        SELECT site_id, email_key, ?2 FROM ${SENT_WITH_CODE} r
        WHERE email_key IS NOT NULL
        ON CONFLICT (site_id, email_key)
-       DO UPDATE SET stopped_at = max(stopped_at, excluded.stopped_at)`
+       DO UPDATE SET stopped_at = max(stopped_at, excluded.stopped_at)
+       RETURNING site_id AS siteId, email_key AS key`
     )
     .bind(code, now.toISOString())
-    .run();
-  return meta.changes > 0;
+    .first<{ siteId: string; key: string }>();
 }

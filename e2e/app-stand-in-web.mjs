@@ -4,11 +4,18 @@
 // pastes. Each starts with "e2e-", and how it ends says how its site
 // behaves: "-slow" takes two seconds, "-limited" has answered enough, and
 // "-down" fails. An app that takes a page's events (e2e/other-apps.spec.ts)
-// answers the status its address ends in, as /e2e-app-401. Every other
+// answers the status its address ends in, as /e2e-app-401. The email tools
+// (e2e/email-tools.spec.ts) are never the real ones: whatever is asked of
+// their hosts is answered by src/test/email-tool-stand-in.mjs. Every other
 // address goes where it went before.
+import {
+  isEmailToolHost,
+  standInEmailTools,
+} from '../src/test/email-tool-stand-in.mjs';
 import { jpeg } from '../src/test/live-sources.ts';
 
 const real = globalThis.fetch;
+const emailTools = standInEmailTools();
 const COVER = 'https://i1.ytimg.com/e2e-cover.jpg';
 const CHANNEL = 'UCe2eabcdefghijklmnopqrs';
 
@@ -117,6 +124,11 @@ globalThis.fetch = async function standInWeb(input, init) {
     url = new URL(input instanceof Request ? input.url : String(input));
   } catch {
     return real(input, init);
+  }
+  if (isEmailToolHost(url.host)) {
+    // Nothing reads them here, and a long run would only add up.
+    emailTools.calls.length = 0;
+    return emailTools.fetchFn(url, init);
   }
   // Only the sites above, so signing in, D1 and the rest are untouched.
   const asks =

@@ -54,6 +54,11 @@
       "why": "What Zapier, Make and n8n call it on their own screens, so people can find it there."
     },
     {
+      "path": "docs/help/email-tools.md",
+      "words": ["API", "API key", "API keys", "Workspace"],
+      "why": "What Mailchimp, MailerLite, Klaviyo and beehiiv call them on their own screens, so people can find their key there."
+    },
+    {
       "path": "docs/help/brand.md",
       "words": ["CSS"],
       "why": "Someone who writes it has to know which code it is."

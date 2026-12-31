@@ -30,6 +30,8 @@ paste a link #12), publish #21, first run #18, help #37. Docs:
 | `/agents`                                   | `(app)/(main)/agents/{page,agent-settings,actions}.tsx`            | AI agents: Ask or Allow per group, what agents asked for (`agentsOn`) |
 | `/staff`, `/staff/reports/[id]`             | `(app)/(main)/staff/…`                                             | moderation (staff only)                                               |
 | `/staff/stats`                              | `(app)/(main)/staff/stats/{page,actions}.ts(x)`                    | growth view across pages, re-sum a day (staff only, #464)             |
+| `/sites/[workspaceId]/tools`                | `tools/{page,tool-cards,actions}.ts(x)`, `lib/page-tools.ts`       | chat, visit counters and ad pixels by ID; opened from Settings        |
+| `/staff/tools`                              | `(app)/(main)/staff/tools/{page,actions}.ts(x)`                    | stop a tool everywhere or one page's tools (staff only)               |
 | `/staff/leads`, `/staff/leads/[id]`, `/new` | `(app)/(main)/staff/leads/…`, `lib/lead-store.ts`                  | lead dashboard (staff only, plan phase 1)                             |
 | `/report/[handle]`                          | `report/[handle]/…`                                                | public report form, no sign-in                                        |
 | `/draft/[token]`, `/preview`                |                                                                    | private draft, sample page                                            |
