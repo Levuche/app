@@ -15,6 +15,7 @@ import {
 import { siteStore } from '../db.ts';
 import { setSeller } from '../selling/switches.ts';
 import { courseStore, takeDownCourse } from './content-store.ts';
+import { mediaReady } from './media-store.ts';
 import { placesOf } from './opens.ts';
 import { saleStore } from './sale-store.ts';
 import type { Body } from './words.ts';
@@ -1023,4 +1024,84 @@ test('stores of a deleted page answer nothing', async () => {
     }),
     null
   );
+});
+
+test('a word of a later app is shut wherever it stands', async () => {
+  const page = await world.shop();
+  const { reader, sales } = page;
+  const media = await readyFilm(page);
+  const course = await page.course(['a']);
+  const { id, all } = course;
+  page.good(await sales.setOfferState(all, 'on_sale'));
+  const price = page.good(await sales.addPrice(all, { kind: 'free' })).id;
+  page.good(
+    await sales.linkPrice(price, { itemId: 'i', variantId: 'v-later' })
+  );
+  page.good(await sales.setPriceState(price, 'on_sale'));
+  const kind = page.good(await sales.addCertificate(id, { name: 'Done' })).id;
+  page.good(await sales.setCertificateState(kind, 'on'));
+  const { learnerId } = await page.buy(course, all);
+  const { a } = course.items;
+
+  /** What `look` answers while a row says a word nobody here knows. */
+  const later = async <T>(
+    table: string,
+    row: string,
+    column: string,
+    look: () => Promise<T>
+  ): Promise<T> => {
+    const [{ was }] = await world.all<{ was: string }>(
+      'DB',
+      `SELECT ${column} AS was FROM ${table} WHERE id = ?`,
+      row
+    );
+    const write = (value: string) =>
+      world.all(
+        'DB',
+        `UPDATE ${table} SET ${column} = ? WHERE id = ?`,
+        value,
+        row
+      );
+    await write('of_a_later_app');
+    const answer = await look();
+    await write(was);
+    return answer;
+  };
+  const sold = async () => (await reader.onSale(id)).length;
+  const given = async () => (await reader.live(id))!.certificates[0].state;
+  assert.deepEqual(
+    [await sold(), await page.mayOpen(id, learnerId, a), await given()],
+    [1, true, 'on']
+  );
+  assert.ok(mediaReady((await page.media.get(media))!));
+
+  assert.deepEqual(
+    await later('courses', id, 'state', async () => [
+      await sold(),
+      (await page.stands(id, learnerId)).open,
+    ]),
+    [0, { open: false, why: 'not-published' }]
+  );
+  assert.equal(await later('course_offers', all, 'state', sold), 0);
+  assert.equal(
+    await later('course_offers', all, 'state', async () =>
+      sales.offer(all).then((one) => one?.state)
+    ),
+    'closed'
+  );
+  for (const column of ['kind', 'state'])
+    assert.equal(await later('course_prices', price, column, sold), 0, column);
+  assert.equal(
+    await later('course_certificates', kind, 'state', given),
+    'off',
+    'nothing is given out'
+  );
+  for (const column of ['state', 'check_state'])
+    assert.equal(
+      await later('course_media', media, column, async () =>
+        mediaReady((await page.media.get(media))!)
+      ),
+      false,
+      column
+    );
 });
