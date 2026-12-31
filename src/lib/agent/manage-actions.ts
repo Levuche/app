@@ -50,6 +50,20 @@ function handleOf(value: unknown) {
   return handle;
 }
 
+/**
+ * Whether the text is this page's address: as list_sites gives it
+ * (https://maya.levuche.page), without https://, or only its handle.
+ */
+function isAddressOf(value: unknown, handle: string) {
+  if (typeof value !== 'string') return false;
+  const typed = value
+    .trim()
+    .toLowerCase()
+    .replace(/^https:\/\//, '')
+    .replace(/\/$/, '');
+  return typed === handle || typed === siteAddress(handle);
+}
+
 const taken = (handle: string) =>
   new McpToolError(`${siteAddress(handle)} is taken. Try another.`, {
     code: 'conflict',
@@ -399,7 +413,7 @@ export const deleteSite: HeldAction = {
     confirm_address: {
       type: 'string',
       description:
-        'The page’s address (the part before .levuche.page), from list_sites.',
+        'The page’s address as list_sites gives it, or only the part before .levuche.page.',
     },
   },
   required: ['site_id', 'confirm_address'],
@@ -408,11 +422,7 @@ export const deleteSite: HeldAction = {
     const { site } = await actorSite(actor, env.db, input.site_id, {
       allow: 'delete',
     });
-    const typed =
-      typeof input.confirm_address === 'string'
-        ? input.confirm_address.trim().toLowerCase()
-        : '';
-    if (typed !== site.handle)
+    if (!isAddressOf(input.confirm_address, site.handle))
       throw new McpToolError(
         'confirm_address isn’t this page’s address. Check list_sites.',
         { code: 'invalid_arguments' }

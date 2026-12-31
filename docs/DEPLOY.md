@@ -951,7 +951,9 @@ Settings > Tracking & tags, attach the GA4 Measurement ID (G-...) to the
 loads only on app.levuche.com; app-dev uses the dev client and stays
 untracked unless a tag is attached there too. The cookie banner asks before
 anything sets a cookie (Google tags start in Consent Mode with cookies off),
-and "Cookie settings" in the account menu opens it again.
+and "Cookie settings" in the account menu opens it again. A browser that
+sends Global Privacy Control is answered with Reject all, unless the visitor
+has answered already (`src/lib/privacy-signal.ts`), as on levuche.com.
 
 Microsoft Clarity is a tag in the same place, attached to the dev client
 first. Its hosts are in the CSP (`scripts.clarity.ms`, `*.clarity.ms`),
