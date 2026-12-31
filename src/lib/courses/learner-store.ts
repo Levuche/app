@@ -84,11 +84,10 @@ export function learnerStore(
 
   /** The learner with one identity, made with it when there is none. */
   async function findOrMake(
-    kind: 'order' | 'user',
-    value: string,
-    proved: boolean
+    all: readonly { kind: 'order' | 'email'; value: string }[],
+    version: number | null = null
   ): Promise<string> {
-    const found = (await known([{ kind, value }]))[0];
+    const found = (await known(all))[0];
     if (found) return found.learnerId;
     const id = newId();
     try {
@@ -96,16 +95,15 @@ export function learnerStore(
         newLearner(id),
         learning
           .prepare(
-            `INSERT INTO learner_identities (seller_id, kind, value_key, learner_id, verified_at, created_at)
+            `INSERT INTO learner_identities (seller_id, kind, value_key, learner_id, key_version, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)`
           )
-          .bind(sellerId, kind, value, id, proved ? now() : null, now()),
+          .bind(sellerId, all[0].kind, all[0].value, id, version, now()),
       ]);
       return id;
     } catch (error) {
       // Two messages about one order at once: the first one's learner.
-      const first =
-        stoppedAsTaken(error) && (await known([{ kind, value }]))[0];
+      const first = stoppedAsTaken(error) && (await known(all))[0];
       if (first) return first.learnerId;
       throw error;
     }
@@ -116,7 +114,9 @@ export function learnerStore(
     if (keep === other) return;
     for (let left = TRIES; ; left--) {
       try {
-        await learning.batch(await joining(learning, keep, other, now()));
+        await learning.batch(
+          await joining(learning, sellerId, keep, other, now())
+        );
         return;
       } catch (error) {
         // A player saved while the films were read: read them again.
@@ -135,7 +135,21 @@ export function learnerStore(
      * email typed at the checkout is never looked up.
      */
     forOrder: (orderId: string): Promise<string> =>
-      findOrMake('order', orderId, false),
+      findOrMake([{ kind: 'order', value: orderId }]),
+
+    /**
+     * Whom the creator lets in by hand, by the email they were told. Not
+     * proved yet, so it opens nothing by itself: `prove` finds it once that
+     * inbox was opened. Never for an email typed at a checkout, where it's
+     * the buyer who gets in (forOrder).
+     */
+    async forInvite(email: readonly EmailKey[]): Promise<string> {
+      if (!email.length) throw new Error('No email to invite');
+      return findOrMake(
+        email.map(({ value }) => ({ kind: 'email', value })),
+        email[0].version
+      );
+    },
 
     /**
      * Who the link from the payment page or the receipt opens. `sign-in`
@@ -183,8 +197,12 @@ export function learnerStore(
       }));
       const proved = await known(given, true);
       const bought = await known(orders);
+      // Someone let them in by this email, and now it's proved.
+      const invited = await known(given);
       const all = [
-        ...new Set([...proved, ...bought].map((one) => one.learnerId)),
+        ...new Set(
+          [...proved, ...bought, ...invited].map((one) => one.learnerId)
+        ),
       ];
       const { results: elsewhere } = await learning
         .prepare(
@@ -287,12 +305,15 @@ interface Film {
   mediaId: string;
   position: number;
   blocks: number[] | ArrayBuffer | null;
+  /** The same as text, to see whether they changed since. */
+  hex: string;
   updatedAt: string;
 }
 
 /** The one batch that makes two learners one. Reads first, writes nothing. */
 async function joining(
   learning: D1Database,
+  sellerId: string,
   keep: string,
   other: string,
   at: string
@@ -313,7 +334,8 @@ async function joining(
       .prepare(
         `SELECT enrolment_id AS enrolmentId, item_id AS itemId,
            media_id AS mediaId, position_seconds AS position,
-           watched_blocks AS blocks, updated_at AS updatedAt
+           watched_blocks AS blocks, hex(watched_blocks) AS "hex",
+           updated_at AS updatedAt
          FROM play_progress WHERE enrolment_id IN ${theirPasses}`
       )
       .bind(pair),
@@ -322,17 +344,19 @@ async function joining(
   const watched = films.results as unknown as Film[];
   const statements: D1PreparedStatement[] = [
     // Neither was joined meanwhile, and no film was saved since it was read:
-    // their bits are put together here, not in the database.
+    // their bits are put together here, not in the database. The time alone
+    // doesn't tell: an older save that arrives late leaves it as it was.
     onlyIf(
       learning,
       `(SELECT count(*) FROM learners WHERE merged_into IS NULL
-         AND id IN (SELECT value FROM json_each(?1))) = 2
+         AND seller_id = ?3 AND id IN (SELECT value FROM json_each(?1))) = 2
        AND (SELECT count(*) FROM play_progress
          WHERE enrolment_id IN ${theirPasses}) = json_array_length(?2)
        AND NOT EXISTS (SELECT 1 FROM json_each(?2) j
          WHERE NOT EXISTS (SELECT 1 FROM play_progress p
            WHERE p.enrolment_id = j.value ->> 0 AND p.item_id = j.value ->> 1
-             AND p.media_id = j.value ->> 2 AND p.updated_at = j.value ->> 3))`
+             AND p.media_id = j.value ->> 2 AND p.updated_at = j.value ->> 3
+             AND hex(p.watched_blocks) = j.value ->> 4))`
     ).bind(
       pair,
       JSON.stringify(
@@ -341,8 +365,10 @@ async function joining(
           one.itemId,
           one.mediaId,
           one.updatedAt,
+          one.hex,
         ])
-      )
+      ),
+      sellerId
     ),
   ];
   const run = (

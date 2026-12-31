@@ -193,7 +193,9 @@ test('what is stored and can not be read is shut', () => {
   assert.equal(readTerms('{"v":1}').access, null);
   assert.deepEqual(readAccessTerm('{"t":"no_end","from":1}'), { t: 'unknown' });
   assert.equal(readAccessTerm(null), null);
-  assert.deepEqual(readWho('{"t":"owns_product"}'), { t: 'by_link_only' });
+  // For owners of another product only: not for whoever has the link.
+  assert.deepEqual(readWho('{"t":"owns_product"}'), { t: 'unknown' });
+  assert.deepEqual(readWho('nonsense'), { t: 'unknown' });
   assert.deepEqual(readWho(null), { t: 'everyone' });
   assert.deepEqual(readOldBuyers('nonsense'), []);
   assert.deepEqual(
@@ -543,6 +545,22 @@ test("a release's outline", () => {
   assert.equal(read.items[1].kind, 'unknown');
   assert.equal(read.items[1].rules.preview, false);
   assert.deepEqual(read.items[1].rules.availability, [{ t: 'unknown' }]);
+  // Its section isn't there, or comes later: that one's rules hold for it
+  // too, and can't be known.
+  const [a, b] = outline.items;
+  for (const items of [
+    [{ ...a, parent: 'gone' }],
+    [{ ...a, parent: 7 }],
+    [
+      { ...a, parent: 'b' },
+      { ...b, kind: 'section' },
+    ],
+  ])
+    assert.deepEqual(
+      readOutline(toStored({ ...outline, items }))?.items[0].rules.availability,
+      [{ t: 'unknown' }]
+    );
+  assert.equal(readOutline(toStored({ ...outline, items: [a, a] })), null);
   for (const text of [
     null,
     '[]',
@@ -550,6 +568,32 @@ test("a release's outline", () => {
     '{"items":[7],"title":"a","language":"en","timezone":"UTC"}',
   ])
     assert.equal(readOutline(text), null);
+});
+
+test('what was read is sent back as it was, unless it could not be read', () => {
+  const terms = {
+    access: { t: 'no_end' as const },
+    includes: [],
+    refund: [],
+    use_rights: 'For one person',
+  };
+  const body = {
+    blocks: [{ id: 'b', type: 'text' as const, text: 'Words' }],
+    questions: [],
+  };
+  const read = [readTerms(toStored(terms)), readBody(toStored(body))] as const;
+  assert.deepEqual(checkTerms(read[0]), { ok: true, value: terms });
+  assert.deepEqual(checkBody(read[1], 'lesson'), { ok: true, value: body });
+  // Kept, it says nothing of itself, or the next read would lose the rest.
+  assert.deepEqual(readTerms(toStored(read[0])), read[0]);
+  assert.doesNotMatch(toStored(read[1]), /readable/);
+  const later = '{"v":1,"blocks":[{"id":"b","type":"licence_key"}]}';
+  assert.equal(
+    said(checkBody(readBody(later), 'lesson')).includes('ok'),
+    false
+  );
+  const extras = '{"v":1,"includes":[{"t":"replays"}],"refund":[]}';
+  assert.equal(said(checkTerms(readTerms(extras))), ': unknown-word');
 });
 
 test('small things', () => {

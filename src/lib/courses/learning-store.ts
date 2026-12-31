@@ -387,8 +387,8 @@ export function learningStore(
              FROM access_holds h
              WHERE h.access_id IN (a.id, up.id) AND h.to_at IS NULL) AS holds
          FROM course_access a
-         LEFT JOIN course_access up
-           ON a.source = 'programme' AND up.id = a.source_id
+         LEFT JOIN course_access up ON a.source = 'programme'
+           AND up.id = a.source_id AND up.seller_id = a.seller_id
          WHERE a.seller_id = ?1 AND ${where}
          ORDER BY a.starts_at, a.id`
       )
@@ -579,23 +579,23 @@ export function learningStore(
               timezone
             )
           : null;
-      const row = 'source_id = ?1 AND course_id = ?2';
-      const key = [grant.sourceId, grant.courseId];
-      const newer = `SELECT id FROM course_access WHERE ${row} AND checked_at < ?3`;
+      const row = 'source_id = ?1 AND course_id = ?2 AND seller_id = ?3';
+      const key = [grant.sourceId, grant.courseId, sellerId];
+      const newer = `SELECT id FROM course_access WHERE ${row} AND checked_at < ?4`;
       const holds = BUILDBASE_HOLDS.map((reason) =>
         (reason === 'late_payment' ? grant.late : grant.dispute)
           ? learning
               .prepare(
                 `INSERT INTO access_holds (access_id, reason, from_at, made_by)
-                 SELECT id, ?4, ?3, 'buildbase' FROM course_access
-                 WHERE ${row} AND checked_at < ?3
+                 SELECT id, ?5, ?4, 'buildbase' FROM course_access
+                 WHERE ${row} AND checked_at < ?4
                  ON CONFLICT DO NOTHING`
               )
               .bind(...key, readAt, reason)
           : learning
               .prepare(
-                `UPDATE access_holds SET to_at = ?3
-                 WHERE reason = ?4 AND to_at IS NULL AND access_id IN (${newer})`
+                `UPDATE access_holds SET to_at = ?4
+                 WHERE reason = ?5 AND to_at IS NULL AND access_id IN (${newer})`
               )
               .bind(...key, readAt, reason)
       );
@@ -608,7 +608,7 @@ export function learningStore(
                course_id, run_id, source, source_id, order_id, offer_id,
                terms_rev, opens_json, terms_json, starts_at, ends_at,
                checked_at, created_at)
-             SELECT ?3, ?4, ?5, ?6, ?2, ?7, ?8, ?1, ?9, ?10, ?11, ?12, ?13, ?14,
+             SELECT ?4, ?5, ?6, ?3, ?2, ?7, ?8, ?1, ?9, ?10, ?11, ?12, ?13, ?14,
                ?15, ?16, ?17
              WHERE NOT EXISTS (SELECT 1 FROM course_access WHERE ${row})`
           )
@@ -617,7 +617,6 @@ export function learningStore(
             newId(),
             learnerId,
             grant.siteId,
-            sellerId,
             grant.runId,
             grant.source,
             grant.orderId,
@@ -630,16 +629,20 @@ export function learningStore(
             NEVER,
             now()
           ),
-        enrolHolder('a.source_id = ?4 AND a.course_id = ?5', key, finishBy),
+        enrolHolder(
+          'a.source_id = ?4 AND a.course_id = ?5 AND a.seller_id = ?6',
+          key,
+          finishBy
+        ),
         ...holds,
         learning
           .prepare(
-            `UPDATE course_access SET checked_at = ?3,
-               revoked_at = CASE WHEN ?4 IS NULL THEN NULL
-                 ELSE coalesce(revoked_at, ?3) END,
-               revoked_reason = ?4,
-               ends_at = coalesce(?5, ends_at)
-             WHERE ${row} AND checked_at < ?3 RETURNING id`
+            `UPDATE course_access SET checked_at = ?4,
+               revoked_at = CASE WHEN ?5 IS NULL THEN NULL
+                 ELSE coalesce(revoked_at, ?4) END,
+               revoked_reason = ?5,
+               ends_at = coalesce(?6, ends_at)
+             WHERE ${row} AND checked_at < ?4 RETURNING id`
           )
           .bind(...key, readAt, grant.revoked, grant.endsAt ?? null),
       ]);
@@ -654,7 +657,8 @@ export function learningStore(
 
     /**
      * Lets someone in by hand: to the whole course, or to a tier
-     * (`offerId`). `note` must hold no name; the form says so.
+     * (`offerId`) that was ever on sale. `note` must hold no name; the form
+     * says so. Null: no such learner of this seller.
      */
     async letIn(
       learnerId: string,
@@ -666,17 +670,19 @@ export function learningStore(
         note?: string | null;
         by: By;
       }
-    ): Promise<string> {
+    ): Promise<string | null> {
       const id = newId();
       const at = now();
-      await learning.batch([
+      const [made] = await learning.batch([
         learning
           .prepare(
             `INSERT INTO course_access (id, learner_id, site_id, seller_id,
                course_id, run_id, source, source_id, offer_id, opens_json,
                terms_json, starts_at, ends_at, given_by, note, checked_at, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'manual', ?1, ?7, ?8, '{"v":1}', ?9,
-               ?10, ?11, ?12, ?9, ?9)`
+             SELECT ?1, l.id, ?3, l.seller_id, ?5, ?6, 'manual', ?1, ?7, ?8,
+               '{"v":1}', ?9, ?10, ?11, ?12, ?9, ?9
+             FROM learners l WHERE l.id = ?2 AND l.seller_id = ?4
+               AND l.merged_into IS NULL`
           )
           .bind(
             id,
@@ -694,15 +700,15 @@ export function learningStore(
             given.by.id ?? null,
             given.note?.trim().slice(0, 300) || null
           ),
-        enrolHolder('a.id = ?4', [id]),
-        event({
+        eventIfChanged({
           accessId: id,
           kind: 'access_given',
           byKind: given.by.kind,
           byId: given.by.id,
         }),
+        enrolHolder('a.id = ?4', [id]),
       ]);
-      return id;
+      return made.meta.changes ? id : null;
     },
 
     /** Another end for access given by hand; one that was sold stays. */
@@ -1361,14 +1367,16 @@ export function learningStore(
       film: { itemId: string; mediaId: string; seconds?: number | null },
       saw: { bits: Uint8Array; position: number; at?: string }
     ): Promise<number | null> {
-      const at = saw.at ?? now();
+      // A device whose clock is ahead must not stay the newest for days.
+      const at = saw.at && saw.at < now() ? saw.at : now();
       for (let left = SAVES; left > 0; left--) {
         const was = await learning
           .prepare(
             `SELECT watched_blocks AS bits FROM play_progress
-             WHERE enrolment_id = ?1 AND item_id = ?2 AND media_id = ?3`
+             WHERE enrolment_id = ?1 AND item_id = ?3 AND media_id = ?4
+               AND EXISTS (${MINE})`
           )
-          .bind(enrolmentId, film.itemId, film.mediaId)
+          .bind(enrolmentId, sellerId, film.itemId, film.mediaId)
           .first<{ bits: number[] | null }>();
         const old = toBits(was?.bits ?? null);
         const bits = joinBits(old, saw.bits);
@@ -1891,9 +1899,19 @@ export function learningStore(
 
     /* --------------------------------------------- what happened */
 
-    /** Keeps a fact that matters. Never every few seconds, never a name. */
-    async record(input: EventInput): Promise<void> {
+    /**
+     * Keeps a fact about a pass or a way in, or both. Never every few
+     * seconds, never a name. False when it isn't one of this seller's.
+     */
+    async record(
+      input: EventInput & ({ enrolmentId: string } | { accessId: string })
+    ): Promise<boolean> {
+      const theirs =
+        (!input.enrolmentId || (await enrolment(input.enrolmentId))) &&
+        (!input.accessId || (await access(input.accessId)));
+      if (!theirs) return false;
       await event(input).run();
+      return true;
     },
 
     /** What happened in one pass and to the ways in behind it, in order. */

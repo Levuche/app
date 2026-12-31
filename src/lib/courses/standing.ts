@@ -25,7 +25,7 @@ import {
 import { holds, placesOf } from './opens.ts';
 import { certificateDue, type Count, countOf } from './progress.ts';
 import type { CertificateKind } from './sale-store.ts';
-import type { Outline } from './words.ts';
+import { isWord, type Outline, RUN_MODES } from './words.ts';
 
 export interface Standing {
   open: CourseOpen;
@@ -71,12 +71,10 @@ export async function standingOf(
     store.ways(learnerId, course.id, run.id),
     store.currentPass(learnerId, run.id),
   ]);
-  const open = courseOpen(
-    courseNow(course),
-    ways,
-    enrolment?.firstOpenedAt ?? null,
-    now
-  );
+  // A later app may give this group days this code doesn't look at.
+  const open: CourseOpen = isWord(RUN_MODES, run.mode)
+    ? courseOpen(courseNow(course), ways, enrolment?.firstOpenedAt ?? null, now)
+    : { open: false, why: 'unknown' };
   if (!open.open || !enrolment || !release?.outline)
     return {
       // Published, but by a later app whose words this one can't read.

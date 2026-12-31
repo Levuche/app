@@ -14,6 +14,7 @@ import { eraseCourseOrders, eraseLearners, sitesWithPeople } from './erase.ts';
 import { newCertificateCode, newId } from './ids.ts';
 import { courseKeys, emailKeys, openName, sealName } from './keys.ts';
 import { LearningDown, learningDb, orTryAgain } from './learning-db.ts';
+import { learnerStore } from './learner-store.ts';
 import type { By, LearningStore } from './learning-store.ts';
 import { bitsOf } from './watched.ts';
 
@@ -48,9 +49,17 @@ const snapshot = {
 test("one seller's store never reads or changes another's learners", async () => {
   const course = await shop.course(['a']);
   const { learners } = shop;
-  const { learnerId, accessId, passId } = await shop.buy(course, course.all);
+  const { learnerId, accessId, passId, grant } = await shop.buy(
+    course,
+    course.all
+  );
   const { a } = course.items;
   await learners.openItem(passId, a, 'v1');
+  await learners.saveFilm(
+    passId,
+    { itemId: a, mediaId: 'm' },
+    { bits: bitsOf([{ from: 0, to: 5 }]), position: 5 }
+  );
   const session = await learners.startPlaying(passId, {
     itemId: a,
     mediaId: 'm',
@@ -232,6 +241,32 @@ test("one seller's store never reads or changes another's learners", async () =>
   ];
   for (const [name, got, wanted] of nothing)
     assert.deepEqual(got, wanted, name);
+  // One write that would name their learner, and one of the same grant.
+  assert.equal(
+    await theirs.letIn(learnerId, place(course), { by: creator }),
+    null
+  );
+  const own = await theirs.forOrder('made-up-own');
+  const mine = await rows();
+  await assert.rejects(theirs.join(own, learnerId));
+  await assert.rejects(theirs.join(learnerId, own));
+  await assert.rejects(
+    theirs.writeGrant(
+      { ...grant, revoked: 'refund', late: true, readAt: day(9) },
+      own
+    ),
+    /UNIQUE/
+  );
+  assert.equal(
+    await theirs.record({
+      enrolmentId: passId,
+      kind: 'reset',
+      byKind: 'team',
+    }),
+    false
+  );
+  assert.equal(await rows(), mine);
+  await eraseLearners(world.env, [own]);
   await theirs.setPlace(learnerId, { language: 'fr' });
   await theirs.setReminders(learnerId, false);
   await theirs.skipSends(passId, 'not_started', 'x');
@@ -242,10 +277,10 @@ test('someone let in by hand, another end, shut out and back in', async () => {
   const course = await shop.course(['a']);
   const { learners } = shop;
   const learnerId = await learners.forOrder('made-up-order-by-hand');
-  const accessId = await learners.letIn(learnerId, place(course), {
+  const accessId = (await learners.letIn(learnerId, place(course), {
     by: creator,
     note: ' Won a prize ',
-  });
+  }))!;
   const open = async () => (await shop.stands(course.id, learnerId)).open;
   assert.ok((await open()).open);
   const way = (await learners.access(accessId))!;
@@ -300,6 +335,112 @@ test('someone let in by hand, another end, shut out and back in', async () => {
     terms: { ...TERMS, access: { t: 'forever' } as never },
   });
   const stands = await shop.stands(course.id, odd.learnerId);
+  assert.deepEqual(stands.open, { open: false, why: 'unknown' });
+  assert.equal(stands.inside, null);
+});
+
+test('an invitation by email waits until that inbox was opened', async () => {
+  const course = await shop.course(['a']);
+  const { learners } = shop;
+  const keys = courseKeys({
+    COURSE_SECRET_1: 'a-made-up-secret-of-over-32-letters',
+  })!;
+  const email = await emailKeys(keys, shop.sellerId, 'dan@example.com');
+  const invited = await learners.forInvite(email);
+  assert.equal(await learners.forInvite(email), invited, 'one for an email');
+  await learners.letIn(invited, place(course), { by: creator });
+  assert.equal(await learners.byProof({ email }), null, 'nothing is proved');
+  // Someone types that email at the checkout: a learner of their own.
+  const typed = await shop.buy(course, course.all);
+  assert.notEqual(typed.learnerId, invited);
+  assert.equal(await learners.prove({ email }), invited);
+  assert.equal(await learners.byProof({ email }), invited);
+  assert.ok((await shop.stands(course.id, invited)).open.open);
+  // Invited again, they're the one who proved it. Not at another seller.
+  assert.equal(await learners.forInvite(email), invited);
+  assert.notEqual(await other.learners.forInvite(email), invited);
+
+  // Someone known by an account, invited by an email they prove later.
+  const eve = await learners.prove({ userId: 'user-eve' });
+  const mail = await emailKeys(keys, shop.sellerId, 'eve@example.com');
+  const asked = await learners.forInvite(mail);
+  await learners.letIn(asked, place(course), { by: creator });
+  assert.equal(await learners.prove({ userId: 'user-eve', email: mail }), eve);
+  assert.ok((await shop.stands(course.id, eve)).open.open);
+  assert.equal(await learners.learner(asked), null, 'joined');
+  await assert.rejects(learners.forInvite([]));
+});
+
+test('a film saved while two records are joined is not lost', async () => {
+  const course = await shop.course(['a']);
+  const film = { itemId: course.items.a, mediaId: 'm' };
+  const [one, two] = [
+    await shop.buy(course, course.all),
+    await shop.buy(course, course.all),
+  ];
+  const part = (from: number) => bitsOf([{ from, to: from + 5 }]);
+  world.at(day(2));
+  await shop.learners.saveFilm(one.passId, film, {
+    bits: part(0),
+    position: 5,
+  });
+  await shop.learners.saveFilm(two.passId, film, {
+    bits: part(10),
+    position: 15,
+  });
+  // A phone that was offline sends an older part just as they're joined: it
+  // changes what was watched, and not when.
+  let late = true;
+  const slow = new Proxy(world.env.LEARNING_DB, {
+    get(target, name) {
+      if (name !== 'batch') {
+        const value = Reflect.get(target, name);
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+      return async (statements: never[]) => {
+        // The reads are two, the writes many.
+        if (late && statements.length > 2) {
+          late = false;
+          await shop.learners.saveFilm(two.passId, film, {
+            bits: part(20),
+            position: 25,
+            at: day(1),
+          });
+        }
+        return target.batch(statements);
+      };
+    },
+  });
+  await learnerStore(slow, shop.sellerId).join(one.learnerId, two.learnerId);
+  assert.equal(late, false);
+  const [joined] = await shop.learners.films(one.passId);
+  assert.deepEqual(
+    joined.bits,
+    bitsOf([0, 10, 20].map((from) => ({ from, to: from + 5 })))
+  );
+  // A clock that is ahead isn't the newest for ever.
+  await shop.learners.saveFilm(one.passId, film, {
+    bits: part(0),
+    position: 7,
+    at: day(900),
+  });
+  world.at(day(3));
+  await shop.learners.saveFilm(one.passId, film, {
+    bits: part(0),
+    position: 9,
+  });
+  assert.equal((await shop.learners.films(one.passId))[0].position, 9);
+});
+
+test('a group whose days this app cannot read is shut', async () => {
+  const course = await shop.course(['a']);
+  const { learnerId } = await shop.buy(course, course.all);
+  await world.all(
+    'DB',
+    `UPDATE course_runs SET mode = 'dated' WHERE id = ?`,
+    course.runId
+  );
+  const stands = await shop.stands(course.id, learnerId);
   assert.deepEqual(stands.open, { open: false, why: 'unknown' });
   assert.equal(stands.inside, null);
 });

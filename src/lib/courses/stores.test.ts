@@ -3,6 +3,7 @@
 // Run with `npm test`.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import type { D1Database } from '@cloudflare/workers-types';
 import {
   type CourseWorld,
   courseWorld,
@@ -15,6 +16,7 @@ import { siteStore } from '../db.ts';
 import { setSeller } from '../selling/switches.ts';
 import { courseStore, takeDownCourse } from './content-store.ts';
 import { placesOf } from './opens.ts';
+import { saleStore } from './sale-store.ts';
 import type { Body } from './words.ts';
 
 let world: CourseWorld;
@@ -628,6 +630,16 @@ test('prices: tied to one variant, sold only with their tier', async () => {
       ],
     ]
   );
+  // Only for owners of another product, as a later app may say: not here.
+  await world.all(
+    'DB',
+    `UPDATE course_prices SET who_json = '{"t":"owns_product"}' WHERE id = ?`,
+    price
+  );
+  assert.deepEqual(await reader.onSale(id), []);
+  assert.equal(await sell(), 'bad-value');
+  shop.good(await sales.savePrice(price, { who: { t: 'everyone' } }));
+  assert.equal((await reader.onSale(id)).length, 1);
   const [bought] = await reader.sold('item-p', 'variant-p');
   assert.deepEqual(
     [bought.price.offerId, bought.price.courseId, bought.sellerId],
@@ -687,7 +699,16 @@ test('kinds of certificate', async () => {
       2
     )
   );
+  // From the day it's given out, its logo is on certificates people have.
+  shop.good(await sales.saveCertificate(made.id, { design: { logo } }, 3));
   shop.good(await sales.setCertificateState(made.id, 'on'));
+  const other = await readyFilm(shop);
+  shop.good(
+    await sales.saveCertificate(made.id, { design: { logo: other } }, 4)
+  );
+  shop.good(await sales.saveCertificate(made.id, { design: {} }, 5));
+  for (const given of [logo, other])
+    assert.equal(why(await shop.media.remove(given)), 'in-use');
   shop.good(await shop.courses.saveDetails(id, { summary: 'x' }));
   const stopped = await shop.courses.publish(id, {
     by: 'u',
@@ -804,6 +825,187 @@ test('a new seller of the page never sees the last one’s courses', async () =>
   // The next one starts with courses of their own, the same name too.
   const next = await page.courses.create({ ...NEW_COURSE }, 'user-2');
   assert.ok(next.ok && next.course.sellerId === 'seller-next');
+});
+
+test('the next seller has no use of the last one’s files', async () => {
+  const page = await world.shop();
+  const old = await readyFilm(page);
+  assert.ok(await setSeller(world.env.DB, page.siteId, 'seller-after'));
+  assert.equal(await page.media.get(old), null);
+  assert.deepEqual(await page.media.list(), []);
+  assert.equal(why(await page.media.remove(old)), 'gone');
+  const next = await page.courses.create(NEW_COURSE, 'user-2');
+  assert.ok(next.ok);
+  const { id } = next.course;
+  assert.equal(
+    why(
+      await page.courses.addItem(
+        id,
+        { kind: 'lesson', title: 'a', body: film(old) },
+        0
+      )
+    ),
+    'bad-value'
+  );
+  assert.equal(
+    why(await page.courses.saveDetails(id, { facts: { trailer_media: old } })),
+    'bad-value'
+  );
+  assert.equal(
+    why(
+      await page.sales.addCertificate(id, { name: 'x', design: { logo: old } })
+    ),
+    'bad-value'
+  );
+});
+
+test('a trailer: looked at before it goes live, and kept while a release has it', async () => {
+  const { courses, media } = shop;
+  const trailer = await readyFilm(shop);
+  await world.mediaJobs.update(trailer, { check: 'blocked' });
+  const { id } = await shop.course(['a']);
+  shop.good(
+    await courses.saveDetails(id, { facts: { trailer_media: trailer } })
+  );
+  const stopped = await courses.checkPublish(id);
+  assert.ok(stopped.ok);
+  assert.deepEqual(
+    stopped.stops.map((one) => [one.code, one.item, one.about]),
+    [['file-blocked', undefined, trailer]]
+  );
+  await world.mediaJobs.update(trailer, { check: 'clear' });
+  const { releaseId } = await shop.publish(id);
+  shop.good(await courses.saveDetails(id, { facts: {} }));
+  assert.equal(why(await media.remove(trailer)), 'in-use');
+  assert.deepEqual(
+    (await media.uses(trailer)).map((use) => [use.usedBy, use.versionId]),
+    [['course', releaseId]]
+  );
+});
+
+test('a tier that is closed loses no lesson without a question', async () => {
+  const { courses, sales } = shop;
+  world.at(day(0));
+  const { id, items } = await shop.course(['a', 'b']);
+  const part = shop.good(
+    await courses.addItem(
+      id,
+      { kind: 'section', title: 'part' },
+      await shop.rev(id)
+    )
+  ).id;
+  const move = async (item: string, parent: string | null) =>
+    shop.good(await courses.moveItem(item, { parent }, await shop.rev(id)));
+  await move(items.b, part);
+  await shop.publish(id);
+  const tier = (name: string) =>
+    shop.offer(id, name, { t: 'only', items: [part], schedule: 'follow' });
+  const closed = await tier('Closed');
+  shop.good(await sales.setOfferState(closed, 'on_sale'));
+  shop.good(await sales.setOfferState(closed, 'closed'));
+  // Nobody ever bought this one.
+  await tier('Never sold');
+  await move(items.b, null);
+  await move(items.a, part);
+  const asked = await courses.publish(id, {
+    by: 'u',
+    draftRev: await shop.rev(id),
+  });
+  assert.ok(!asked.ok && asked.reason === 'tier-loses');
+  assert.deepEqual(asked.losses, [{ offer: closed, items: [items.b] }]);
+});
+
+/** `db`, on which `act` happens right before the first write with `sql` in it. */
+function meanwhile(db: D1Database, sql: string, act: () => Promise<unknown>) {
+  let waits = true;
+  const first = async () => {
+    if (waits) {
+      waits = false;
+      await act();
+    }
+  };
+  let found = false;
+  return {
+    prepare(text: string) {
+      const statement = db.prepare(text);
+      if (!text.includes(sql)) return statement;
+      found = true;
+      // Of a write on its own; one in a batch is waited for below.
+      if (/^UPDATE course_offers/.test(text))
+        return {
+          bind: (...values: unknown[]) => ({
+            run: () => first().then(() => statement.bind(...values).run()),
+          }),
+        };
+      return statement;
+    },
+    async batch(statements: Parameters<D1Database['batch']>[0]) {
+      if (found) await first();
+      return db.batch(statements);
+    },
+  } as unknown as D1Database;
+}
+
+test('a tier saved while the course is published: whoever is later reads again', async () => {
+  const { sales, workspaceId } = shop;
+  world.at(day(0));
+  const { id, items } = await shop.course(['a', 'b', 'c', 'd']);
+  const { courses } = shop;
+  const part = await shop.add(id, { title: 'part', kind: 'section' });
+  for (const item of [items.a, items.b])
+    shop.good(
+      await courses.moveItem(item, { parent: part }, await shop.rev(id))
+    );
+  await shop.publish(id);
+  const tier = await shop.offer(id, 'Most', {
+    t: 'only',
+    items: [part, items.c, items.d],
+    schedule: 'follow',
+  });
+  shop.good(await sales.setOfferState(tier, 'on_sale'));
+  const kept = async () =>
+    (await sales.offer(tier))?.oldBuyers.map((one) => one.item);
+  const save = async (store: typeof sales, ...opens: string[]) =>
+    why(
+      await store.saveOffer(
+        tier,
+        { opens: { t: 'only', items: [part, ...opens], schedule: 'follow' } },
+        (await sales.offer(tier))!.termsRev,
+        'keep'
+      )
+    );
+  const publish = async (store: typeof courses) =>
+    why(
+      await store.publish(id, {
+        by: 'u',
+        draftRev: await shop.rev(id),
+        oldBuyers: 'keep',
+      })
+    );
+
+  // b leaves the section, and as that is published c leaves the tier.
+  shop.good(
+    await courses.moveItem(items.b, { parent: null }, await shop.rev(id))
+  );
+  const slowPublish = courseStore(
+    meanwhile(world.env.DB, 'INSERT INTO course_releases', async () =>
+      assert.equal(await save(sales, items.d), 'ok')
+    ),
+    { workspaceId }
+  );
+  assert.equal(await publish(slowPublish), 'changed');
+  assert.deepEqual(await kept(), [items.c]);
+  // The other way round: the publish comes in as the tier is saved.
+  const slowSave = saleStore(
+    meanwhile(world.env.DB, 'UPDATE course_offers SET terms_rev', async () =>
+      assert.equal(await publish(courses), 'ok')
+    ),
+    { workspaceId }
+  );
+  assert.equal(await save(slowSave), 'changed');
+  assert.deepEqual(await kept(), [items.c, items.b]);
+  assert.equal(await save(sales), 'ok');
+  assert.deepEqual(await kept(), [items.c, items.b, items.d]);
 });
 
 test('stores of a deleted page answer nothing', async () => {

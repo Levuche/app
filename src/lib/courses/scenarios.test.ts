@@ -520,6 +520,7 @@ test('10. phone and computer at once lose no watched minutes', async () => {
   const art = await shop.course(['a']);
   const { passId } = await shop.buy(art, art.all);
   const film = { itemId: art.items.a, mediaId: 'film' };
+  world.at(day(2));
   // Eight saves at once: first with no row yet, then with one.
   for (const round of [0, 1])
     await Promise.all(

@@ -108,6 +108,7 @@ nvm use            # Node 22
 npm ci
 cp .env.example .env.local
 npx wrangler d1 migrations apply DB --local   # the local database
+npx wrangler d1 migrations apply LEARNING_DB --local   # and that of learners
 npm run dev        # http://localhost:3000
 ```
 

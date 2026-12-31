@@ -239,6 +239,8 @@ CREATE INDEX course_certificates_course ON course_certificates (course_id, posit
 CREATE TABLE course_media (
   id TEXT PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64 AND id = lower(id)),
   site_id TEXT NOT NULL REFERENCES sites (id),
+  -- As a course's: a site's next seller never sees the last one's files.
+  seller_id TEXT NOT NULL CHECK (length(seller_id) BETWEEN 1 AND 64),
   kind TEXT NOT NULL,
   -- waiting, uploading, processing, ready, failed, replaced, removed.
   state TEXT NOT NULL,
@@ -290,7 +292,8 @@ CREATE TABLE course_media_uses (
   -- item, course (the trailer), certificate (a logo), attempt (a reply).
   used_by TEXT NOT NULL,
   used_id TEXT NOT NULL,
-  -- '': the draft.
+  -- '': the draft. A lesson's published version, or for a trailer the
+  -- release; 'given' for a logo on certificates people have.
   version_id TEXT NOT NULL DEFAULT '',
   block_id TEXT NOT NULL DEFAULT '',
   media_id TEXT NOT NULL REFERENCES course_media (id),

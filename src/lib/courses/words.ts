@@ -616,7 +616,8 @@ export interface Terms {
 
 /** course_prices.who_json. */
 export interface PriceWho {
-  t: 'everyone' | 'by_link_only';
+  /** `unknown`: of a later release. Sold to nobody here. */
+  t: 'everyone' | 'by_link_only' | 'unknown';
 }
 
 /** course_certificates.design_json. */
@@ -863,9 +864,15 @@ const without = <T extends object, Name extends keyof T>(
     Object.entries(value).filter(([name]) => !names.includes(name as Name))
   ) as Omit<T, Name>;
 
-/** A JSON column's text. Always `v` first, so a later shape can be told. */
+/**
+ * A JSON column's text. Always `v` first, so a later shape can be told.
+ * Whether it could be read is said of a column, and never kept in it.
+ */
 export const toStored = (value: object): string =>
-  JSON.stringify({ v: 1, ...withoutNothing(value) });
+  JSON.stringify({
+    v: 1,
+    ...withoutNothing(without(value as { readable?: boolean }, 'readable')),
+  });
 
 /** A JSON column as an object of a shape this code knows, or null. */
 function stored(text: unknown): Fields | null {
@@ -878,6 +885,16 @@ function stored(text: unknown): Fields | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * What a `read…` answered, sent back as it was. One it couldn't read whole
+ * is refused: saving it would lose what this code doesn't know.
+ */
+function asRead(look: Look, value: unknown): unknown {
+  if (!isRecord(value) || typeof value.readable !== 'boolean') return value;
+  if (!value.readable) look.say('', 'unknown-word');
+  return without(value, 'readable');
 }
 
 const optional = <T>(value: unknown, read: () => T): T | undefined =>
@@ -1419,7 +1436,11 @@ function quizSettings(look: Look, value: unknown, at: string): QuizSettings {
 /** A lesson's, quiz's or assignment's body as sent. A section has none. */
 export function checkBody(value: unknown, kind: ItemKind): Checked<Body> {
   const look = new Look();
-  const fields = look.fields(value, '', ['blocks', 'questions', 'quiz']);
+  const fields = look.fields(asRead(look, value), '', [
+    'blocks',
+    'questions',
+    'quiz',
+  ]);
   if (kind === 'section') look.say('', 'unknown-field');
   if (kind === 'lesson')
     for (const name of ['questions', 'quiz'])
@@ -1716,7 +1737,7 @@ export function readOldBuyers(text: unknown): OldBuyerItem[] {
 
 export function checkTerms(value: unknown): Checked<Terms> {
   const look = new Look();
-  const fields = look.fields(value, '', [
+  const fields = look.fields(asRead(look, value), '', [
     'access',
     'includes',
     'refund',
@@ -1871,15 +1892,15 @@ export function checkWho(value: unknown): Checked<PriceWho> {
   return look.done({
     t:
       look.word<PriceWho['t']>(fields.t, 't', PRICE_WHO) ??
-      ('by_link_only' as const),
+      ('unknown' as const),
   });
 }
-/** What can't be read isn't offered to everyone. */
+/** A price for some people only isn't sold to all who have its link. */
 export function readWho(text: unknown): PriceWho {
   if (text === null || text === undefined) return { t: 'everyone' };
   const fields = stored(text);
   const read = fields && checkWho(fields);
-  return read?.ok ? read.value : { t: 'by_link_only' };
+  return read?.ok ? read.value : { t: 'unknown' };
 }
 
 export function checkDesign(value: unknown): Checked<CertificateDesign> {
@@ -1937,8 +1958,17 @@ export function readOutline(text: unknown): Outline | null {
   )
     return null;
   const items: ReleaseItem[] = [];
+  const seen = new Set<string>();
   for (const one of fields.items as unknown[]) {
-    if (!isRecord(one) || typeof one.id !== 'string') return null;
+    if (!isRecord(one) || typeof one.id !== 'string' || seen.has(one.id))
+      return null;
+    // A section stands before all in it. Without it, its rules, which hold
+    // for this one too, can't be known.
+    const placed =
+      one.parent === null ||
+      one.parent === undefined ||
+      (typeof one.parent === 'string' && seen.has(one.parent));
+    seen.add(one.id);
     const known =
       typeof one.kind === 'string' &&
       Object.hasOwn(ITEM_KINDS, one.kind) &&
@@ -1951,7 +1981,9 @@ export function readOutline(text: unknown): Outline | null {
       version: typeof one.version === 'string' ? one.version : null,
       // A kind this code can't show is shut too.
       rules:
-        known && isRecord(one.rules) ? itemRulesOf(one.rules) : { ...SHUT },
+        known && placed && isRecord(one.rules)
+          ? itemRulesOf(one.rules)
+          : { ...SHUT },
       seconds: typeof one.seconds === 'number' ? one.seconds : null,
     });
   }

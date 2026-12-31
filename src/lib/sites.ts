@@ -20,6 +20,7 @@ import { buildbase } from '@/lib/buildbase-config';
 import { addOnsHere } from '@/lib/currency-here';
 import { emailFirst, isGuest } from '@/lib/guest';
 import { type Site, sitesByWorkspace, siteStore } from '@/lib/db';
+import type { LearningEnv } from '@/lib/courses/learning-db';
 import type { SellingEnv } from '@/lib/selling/db';
 import { purgeDeletedSites, removePurgedWorkspace } from '@/lib/delete-site';
 import { keepGuestPages } from '@/lib/guest-cleanup';
@@ -56,7 +57,7 @@ export type CreatorSite = Site &
 /** What `sellingDb` asks for the selling tables; `database()` for the rest. */
 export async function databases() {
   const { env } = await getCloudflareContext({ async: true });
-  return env as unknown as SellingEnv;
+  return env as unknown as SellingEnv & LearningEnv;
 }
 
 /** The app's D1 database (the DB binding in wrangler.jsonc). */

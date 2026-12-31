@@ -4,7 +4,7 @@
 // back from a copy made before the erasure. What is forgotten is in
 // src/lib/selling/erase-orders.ts. Never throws, and safe to run again.
 import type { FileBucket } from '../../src/lib/files.ts';
-import type { SellingEnv } from '../../src/lib/selling/db.ts';
+import type { CoursesEnv } from '../../src/lib/courses/erase.ts';
 import {
   type Erasure,
   eraseOrders,
@@ -31,7 +31,7 @@ export interface ErasedBuyers {
 }
 
 export async function eraseMissedBuyers(
-  env: SellingEnv & { FILES?: Pick<FileBucket, 'delete'> },
+  env: CoursesEnv & { FILES?: Pick<FileBucket, 'delete'> },
   config: { serverUrl: string; token: string } | null,
   { now = new Date(), fetchFn = fetch as typeof fetch } = {}
 ): Promise<ErasedBuyers> {

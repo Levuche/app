@@ -171,7 +171,10 @@ const COLUMNS: Record<keyof MediaChanges, string> = {
   lastOpenedAt: 'last_opened_at',
 };
 
-/** What one page's team sees and does: held to its workspace. */
+/**
+ * What one page's team sees and does: held to its workspace, and to whoever
+ * sells there now, as its courses are.
+ */
 export function mediaStore(
   db: D1Database,
   { workspaceId }: Scope,
@@ -179,7 +182,8 @@ export function mediaStore(
 ) {
   const now = () => clock().toISOString();
   const MINE = `m.deleted_at IS NULL AND EXISTS (SELECT 1 FROM sites s
-    WHERE s.id = m.site_id AND s.workspace_id = ?1 AND s.status != 'deleted')`;
+    WHERE s.id = m.site_id AND s.workspace_id = ?1 AND s.status != 'deleted'
+      AND s.seller_ref = m.seller_id)`;
 
   async function get(id: string): Promise<Media | null> {
     const row = await db
@@ -229,15 +233,19 @@ export function mediaStore(
       return row ?? { bytes: 0, seconds: 0 };
     },
 
-    /** A row for a file that is on its way. Null: not this workspace's page. */
+    /**
+     * A row for a file that is on its way. Null: not this workspace's page,
+     * or nobody sells there yet.
+     */
     async add(input: NewMedia): Promise<string | null> {
       const id = input.id ?? newId();
       const { meta } = await db
         .prepare(
-          `INSERT INTO course_media (id, site_id, kind, state, store, store_key,
-             file_name, mime, bytes, created_by, created_at)
-           SELECT ?2, s.id, ?3, 'waiting', ?4, ?5, ?6, ?7, ?8, ?9, ?10
-           FROM sites s WHERE s.workspace_id = ?1 AND s.status != 'deleted'`
+          `INSERT INTO course_media (id, site_id, seller_id, kind, state, store,
+             store_key, file_name, mime, bytes, created_by, created_at)
+           SELECT ?2, s.id, s.seller_ref, ?3, 'waiting', ?4, ?5, ?6, ?7, ?8, ?9, ?10
+           FROM sites s WHERE s.workspace_id = ?1 AND s.status != 'deleted'
+             AND s.seller_ref IS NOT NULL`
         )
         .bind(
           workspaceId,

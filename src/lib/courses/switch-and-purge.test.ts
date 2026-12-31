@@ -106,11 +106,11 @@ test('a page somebody still learns on is never emptied', async () => {
   const shop = await world.shop();
   const course = await shop.course(['a']);
   const learnerId = await shop.learners.forOrder('given');
-  const accessId = await shop.learners.letIn(
+  const accessId = (await shop.learners.letIn(
     learnerId,
     { siteId: shop.siteId, courseId: course.id, runId: course.runId },
     { by: { kind: 'creator' } }
-  );
+  ))!;
   await deleted(shop);
   const { bucket } = bucketOf();
   // Can't be asked, so nobody can say that no one learns there.

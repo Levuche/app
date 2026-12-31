@@ -245,7 +245,12 @@ export function courseReader(db: D1Database) {
       const all = (prices.results as Parameters<typeof toPrice>[0][])
         .map(toPrice)
         // A price of a later release can't be shown here, so it isn't sold.
-        .filter((one) => one.kind !== 'unknown' && one.access?.t !== 'unknown');
+        .filter(
+          (one) =>
+            one.kind !== 'unknown' &&
+            one.access?.t !== 'unknown' &&
+            one.who.t !== 'unknown'
+        );
       return (offers.results as Parameters<typeof toOffer>[0][])
         .map(toOffer)
         .map((offer) => ({

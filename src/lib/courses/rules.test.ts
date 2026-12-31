@@ -307,6 +307,18 @@ test('what stands in the way of publishing', () => {
     stops([item('a'), item('b', null, { ...bonus, required: false })]),
     []
   );
+  // The same by a longer way: b waits for the bonus, or finishing names it.
+  const loose = { ...bonus, required: false };
+  assert.deepEqual(
+    stops([item('a'), item('b', null, after('x')), item('x', null, loose)]),
+    ['required-after-finish b']
+  );
+  assert.deepEqual(
+    stops([item('a'), item('x', null, loose)], {
+      rules: { finish: [{ t: 'named_items', items: ['x'] }], names: [] },
+    }),
+    ['required-after-finish x']
+  );
   assert.deepEqual(
     stops([item('a', null, { completion: { t: 'watched', percent: 90 } })]),
     ['never-done a']

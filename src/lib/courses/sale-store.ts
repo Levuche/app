@@ -243,14 +243,7 @@ function offerValues(changes: OfferChanges) {
     else problems.push(...inField('opens', read.problems));
   }
   if (changes.terms) {
-    const { access, includes, refund, finish_by, use_rights } = changes.terms;
-    const read = checkTerms({
-      access: access ?? undefined,
-      includes,
-      refund,
-      finish_by,
-      use_rights,
-    });
+    const read = checkTerms(changes.terms);
     if (read.ok) values.terms_json = toStored(read.value);
     else problems.push(...inField('terms', read.problems));
   }
@@ -303,7 +296,8 @@ export function saleStore(
   async function liveOf(courseId: string) {
     const row = await db
       .prepare(
-        `SELECT c.id, c.site_id AS siteId, c.state, r.outline_json AS outline
+        `SELECT c.id, c.site_id AS siteId, c.seller_id AS sellerId, c.state,
+           c.published_release_id AS releaseId, r.outline_json AS outline
          FROM courses c
          LEFT JOIN course_releases r ON r.id = c.published_release_id
          WHERE c.id = ?2 AND ${theirs}`
@@ -312,7 +306,9 @@ export function saleStore(
       .first<{
         id: string;
         siteId: string;
+        sellerId: string;
         state: string;
+        releaseId: string | null;
         outline: string | null;
       }>();
     return row && { ...row, outline: readOutline(row.outline) };
@@ -373,7 +369,7 @@ export function saleStore(
   ) => (outline ? offerProblems({ id, opens }, placesOf(outline.items)) : []);
 
   async function certificateValues(
-    siteId: string,
+    { siteId, sellerId }: { siteId: string; sellerId: string },
     changes: CertificateChanges
   ) {
     const problems: Problem[] = [];
@@ -400,9 +396,10 @@ export function saleStore(
           (await db
             .prepare(
               `SELECT 1 AS yes FROM course_media
-               WHERE id = ?1 AND site_id = ?2 AND deleted_at IS NULL`
+               WHERE id = ?1 AND site_id = ?2 AND seller_id = ?3
+                 AND deleted_at IS NULL`
             )
-            .bind(logo, siteId)
+            .bind(logo, siteId, sellerId)
             .first());
         if (!known) problems.push({ at: 'design.logo', what: 'bad-value' });
       }
@@ -415,7 +412,8 @@ export function saleStore(
           db
             .prepare(
               `DELETE FROM course_media_uses
-               WHERE used_by = 'certificate' AND used_id = ?1`
+               WHERE used_by = 'certificate' AND used_id = ?1
+                 AND version_id = ''`
             )
             .bind(id),
           ...(design.logo
@@ -430,6 +428,20 @@ export function saleStore(
             : []),
         ]
       : [];
+  /**
+   * While a kind is given out, its logo is on certificates people have, so
+   * the file is kept for good, whatever logo comes after it.
+   */
+  const keepLogo = (id: string) =>
+    db
+      .prepare(
+        `INSERT INTO course_media_uses (used_by, used_id, version_id, block_id, media_id)
+         SELECT 'certificate', id, 'given', 'logo', design_json ->> '$.logo'
+         FROM course_certificates WHERE id = ?1 AND state = 'on'
+           AND design_json ->> '$.logo' IS NOT NULL
+         ON CONFLICT DO NOTHING`
+      )
+      .bind(id);
 
   return {
     offer,
@@ -529,13 +541,24 @@ export function saleStore(
             ...items.map((item) => ({ item, bought_before: now() })),
           ]);
       }
+      // A publish meanwhile may have moved a lesson out of it, and written
+      // who keeps that one: then what was worked out here is old.
       const { meta } = await db
         .prepare(
           `UPDATE course_offers SET terms_rev = terms_rev + 1, updated_at = ?3,
-             ${sets(values, 5)}
-           WHERE id = ?1 AND terms_rev = ?2 AND state = ?4`
+             ${sets(values, 6)}
+           WHERE id = ?1 AND terms_rev = ?2 AND state = ?4 AND EXISTS (
+             SELECT 1 FROM courses c WHERE c.id = course_offers.course_id
+               AND c.published_release_id IS ?5)`
         )
-        .bind(offerId, termsRev, now(), mine.state, ...Object.values(values))
+        .bind(
+          offerId,
+          termsRev,
+          now(),
+          mine.state,
+          live.releaseId,
+          ...Object.values(values)
+        )
         .run();
       return meta.changes
         ? { ok: true, termsRev: termsRev + 1 }
@@ -563,11 +586,12 @@ export function saleStore(
 
     /**
      * Puts a tier on sale, or closes it, with its prices. Closing never
-     * takes it from anyone who has it.
+     * takes it from anyone who has it. It's never a draft again: somebody
+     * may have bought it, and a draft loses lessons without a question.
      */
     async setOfferState(
       offerId: string,
-      to: SaleState
+      to: Exclude<SaleState, 'draft'>
     ): Promise<OfferSaved | Refused<'not-published'>> {
       const mine = await offer(offerId);
       if (!mine) return refused('gone');
@@ -723,7 +747,11 @@ export function saleStore(
       const mine = await price(priceId);
       if (!mine) return refused('gone');
       if (to === 'on_sale') {
-        if (mine.kind === 'unknown' || mine.access?.t === 'unknown')
+        if (
+          mine.kind === 'unknown' ||
+          mine.access?.t === 'unknown' ||
+          mine.who.t === 'unknown'
+        )
           return refused('bad-value', [{ at: 'kind', what: 'not-yet' }]);
         if (!mine.itemId || !mine.variantId) return refused('not-linked');
       }
@@ -791,7 +819,7 @@ export function saleStore(
     ): Promise<{ ok: true; id: string } | Refused<Refusal | 'too-many'>> {
       const live = await liveOf(courseId);
       if (!live) return refused('gone');
-      const { problems, values } = await certificateValues(live.siteId, {
+      const { problems, values } = await certificateValues(live, {
         needs: [],
         design: {},
         ...input,
@@ -834,10 +862,7 @@ export function saleStore(
       const mine = await certificate(id);
       const live = mine && (await liveOf(mine.courseId));
       if (!mine || !live) return refused('gone');
-      const { problems, values } = await certificateValues(
-        live.siteId,
-        changes
-      );
+      const { problems, values } = await certificateValues(live, changes);
       if (problems.length) return refused('bad-value', problems);
       try {
         await db.batch([
@@ -855,6 +880,7 @@ export function saleStore(
             )
             .bind(id, now(), ...Object.values(values)),
           ...logoUse(id, changes.design),
+          keepLogo(id),
         ]);
         return { ok: true, designRev: designRev + 1 };
       } catch (error) {
@@ -869,13 +895,15 @@ export function saleStore(
       to: CertificateKind['state']
     ): Promise<{ ok: true } | Refused> {
       if (!(await certificate(id))) return refused('gone');
-      await db
-        .prepare(
-          `UPDATE course_certificates SET state = ?2, updated_at = ?3
-           WHERE id = ?1`
-        )
-        .bind(id, to, now())
-        .run();
+      await db.batch([
+        db
+          .prepare(
+            `UPDATE course_certificates SET state = ?2, updated_at = ?3
+             WHERE id = ?1`
+          )
+          .bind(id, to, now()),
+        keepLogo(id),
+      ]);
       return { ok: true };
     },
   };

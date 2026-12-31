@@ -392,6 +392,15 @@ async function hashOf(...parts: string[]) {
   ).join('');
 }
 
+/**
+ * A course's tiers as one text: which there are, what each opens (its number
+ * goes up with that) and who keeps what. Saving a tier doesn't change the
+ * draft's number, so a publish compares this too.
+ */
+const TIERS_OF = `(SELECT json_group_array(json_array(id, terms_rev, state,
+  old_buyers_json)) FROM (SELECT * FROM course_offers WHERE course_id = ?1
+  ORDER BY id))`;
+
 /** Bodies read at once while publishing: each may be half a megabyte. */
 const BODIES_AT_ONCE = 20;
 
@@ -429,13 +438,15 @@ export function courseStore(
       )
       .bind(courseId, now());
 
-  /** Which of these files aren't this page's, or are gone. */
+  /** Which of these files aren't this seller's on this page, or are gone. */
   async function strangeMedia(siteId: string, ids: readonly string[]) {
     if (!ids.length) return [];
     const { results } = await db
       .prepare(
-        `SELECT id FROM course_media WHERE site_id = ?1 AND deleted_at IS NULL
-         AND id IN (SELECT value FROM json_each(?2))`
+        `SELECT m.id FROM course_media m
+         JOIN sites s ON s.id = m.site_id AND s.seller_ref = m.seller_id
+         WHERE m.site_id = ?1 AND m.deleted_at IS NULL
+           AND m.id IN (SELECT value FROM json_each(?2))`
       )
       .bind(siteId, JSON.stringify(ids))
       .all<{ id: string }>();
@@ -580,18 +591,28 @@ export function courseStore(
 
   /** What the draft would be as a release, and what stands in the way. */
   async function readDraft(courseId: string) {
-    const [courses, items, versions, files, offers, certificates, runs, live] =
-      await db.batch([
-        db
-          .prepare(
-            `SELECT ${COURSE_COLUMNS} FROM courses c
+    const [
+      courses,
+      items,
+      versions,
+      files,
+      offers,
+      certificates,
+      runs,
+      live,
+      trailers,
+      tiersNow,
+    ] = await db.batch([
+      db
+        .prepare(
+          `SELECT ${COURSE_COLUMNS} FROM courses c
              WHERE c.id = ?2 AND c.deleted_at IS NULL AND ${OWNED}`
-          )
-          .bind(workspaceId, courseId),
-        // What is in each body is counted there: none is read here.
-        db
-          .prepare(
-            `SELECT ${ITEM_COLUMNS},
+        )
+        .bind(workspaceId, courseId),
+      // What is in each body is counted there: none is read here.
+      db
+        .prepare(
+          `SELECT ${ITEM_COLUMNS},
                coalesce(json_array_length(i.body_json, '$.blocks'), 0) AS blocks,
                coalesce(json_array_length(i.body_json, '$.questions'), 0)
                  AS questions,
@@ -604,12 +625,12 @@ export function courseStore(
              FROM course_items i
              WHERE i.course_id = ?1 AND i.deleted_at IS NULL
              ORDER BY i.position, i.id`
-          )
-          .bind(courseId),
-        // The newest version of each lesson, and whether the draft is it.
-        db
-          .prepare(
-            `SELECT i.id AS item, v.id AS version, v.version_num AS number,
+        )
+        .bind(courseId),
+      // The newest version of each lesson, and whether the draft is it.
+      db
+        .prepare(
+          `SELECT i.id AS item, v.id AS version, v.version_num AS number,
                v.body_json IS i.body_json AND v.title IS i.title
                  AND v.language IS c.language AS same
              FROM course_items i JOIN courses c ON c.id = i.course_id
@@ -617,11 +638,11 @@ export function courseStore(
                AND v.version_num = (SELECT max(version_num)
                  FROM course_item_versions WHERE item_id = i.id)
              WHERE i.course_id = ?1 AND i.deleted_at IS NULL`
-          )
-          .bind(courseId),
-        db
-          .prepare(
-            `SELECT u.used_id AS item, u.media_id AS media, m.state,
+        )
+        .bind(courseId),
+      db
+        .prepare(
+          `SELECT u.used_id AS item, u.media_id AS media, m.state,
                m.check_state AS checked, m.deleted_at AS deletedAt, m.seconds,
                m.kind
              FROM course_items i
@@ -629,35 +650,44 @@ export function courseStore(
                AND u.used_id = i.id AND u.version_id = ''
              JOIN course_media m ON m.id = u.media_id
              WHERE i.course_id = ?1 AND i.deleted_at IS NULL`
-          )
-          .bind(courseId),
-        db
-          .prepare(
-            `SELECT id, opens_json AS opens, old_buyers_json AS oldBuyers
-             FROM course_offers WHERE course_id = ?1 AND state <> 'closed'`
-          )
-          .bind(courseId),
-        db
-          .prepare(
-            `SELECT id, needs_json AS needs FROM course_certificates
+        )
+        .bind(courseId),
+      db
+        .prepare(
+          `SELECT id, opens_json AS opens, old_buyers_json AS oldBuyers, state
+             FROM course_offers WHERE course_id = ?1 ORDER BY position, id`
+        )
+        .bind(courseId),
+      db
+        .prepare(
+          `SELECT id, needs_json AS needs FROM course_certificates
              WHERE course_id = ?1 AND state = 'on'`
-          )
-          .bind(courseId),
-        db
-          .prepare(
-            `SELECT starts_at AS startsAt FROM course_runs
+        )
+        .bind(courseId),
+      db
+        .prepare(
+          `SELECT starts_at AS startsAt FROM course_runs
              WHERE course_id = ?1 AND is_default = 1`
-          )
-          .bind(courseId),
-        db
-          .prepare(
-            `SELECT r.id, r.release_num AS number, r.draft_rev AS draftRev,
+        )
+        .bind(courseId),
+      db
+        .prepare(
+          `SELECT r.id, r.release_num AS number, r.draft_rev AS draftRev,
                r.outline_json AS outline FROM courses c
              JOIN course_releases r ON r.id = c.published_release_id
              WHERE c.id = ?1`
-          )
-          .bind(courseId),
-      ]);
+        )
+        .bind(courseId),
+      db
+        .prepare(
+          `SELECT u.media_id AS media, m.state, m.check_state AS checked,
+               m.deleted_at AS deletedAt
+             FROM course_media_uses u JOIN course_media m ON m.id = u.media_id
+             WHERE u.used_by = 'course' AND u.used_id = ?1 AND u.version_id = ''`
+        )
+        .bind(courseId),
+      db.prepare(`SELECT ${TIERS_OF} AS tiers`).bind(courseId),
+    ]);
     const row = courses.results[0] as CourseRow | undefined;
     if (!row) return null;
     type Counted = ItemRow & {
@@ -678,15 +708,18 @@ export function courseStore(
         }[]
       ).map((one) => [one.item, one])
     );
-    const used = files.results as {
-      item: string;
+    interface File {
+      item?: string;
       media: string;
       state: string;
       checked: string;
       deletedAt: string | null;
+    }
+    const used = files.results as unknown as (File & {
+      item: string;
       seconds: number | null;
       kind: string;
-    }[];
+    })[];
     const seconds = new Map<string, number>();
     for (const one of used)
       if ((one.kind === 'video' || one.kind === 'audio') && one.seconds)
@@ -706,11 +739,13 @@ export function courseStore(
         id: string;
         opens: string;
         oldBuyers: string | null;
+        state: string;
       }[]
     ).map((one) => ({
       id: one.id,
       opens: readOpens(one.opens),
       kept: readOldBuyers(one.oldBuyers),
+      state: one.state,
     }));
     const last = live.results[0] as
       | { id: string; number: number; draftRev: number; outline: string }
@@ -720,19 +755,23 @@ export function courseStore(
       rules: read.rules,
       items: drafted,
       bodies: new Map(counted.map((one) => [one.id, one])),
-      files: used.flatMap(({ item, media, state, checked, deletedAt }) => {
-        const code: PublishCode | null = deletedAt
-          ? 'file-missing'
-          : checked === 'blocked'
-            ? 'file-blocked'
-            : state !== 'ready'
-              ? 'file-not-ready'
-              : checked !== 'clear'
-                ? 'file-not-checked'
-                : null;
-        return code ? [{ item, media, code }] : [];
-      }),
-      offers: tiers satisfies DraftOffer[],
+      files: [...used, ...(trailers.results as unknown as File[])].flatMap(
+        ({ item, media, state, checked, deletedAt }) => {
+          const code: PublishCode | null = deletedAt
+            ? 'file-missing'
+            : checked === 'blocked'
+              ? 'file-blocked'
+              : state !== 'ready'
+                ? 'file-not-ready'
+                : checked !== 'clear'
+                  ? 'file-not-checked'
+                  : null;
+          return code ? [{ item, media, code }] : [];
+        }
+      ),
+      offers: tiers.filter(
+        (one) => one.state !== 'closed'
+      ) satisfies DraftOffer[],
       certificates: (
         certificates.results as { id: string; needs: string }[]
       ).map((one) => ({ id: one.id, needs: readNeeds(one.needs) })),
@@ -740,8 +779,10 @@ export function courseStore(
         (runs.results[0] as { startsAt: string | null } | undefined)?.startsAt
       ),
     });
+    // A closed tier's people still have it; a draft one never had any.
     const losses: TierLoss[] = before
       ? tiers.flatMap((tier) => {
+          if (tier.state === 'draft') return [];
           const items = lostBy(
             { opens: tier.opens, places: placesOf(before.items) },
             { opens: tier.opens, places: placesOf(drafted) }
@@ -749,7 +790,16 @@ export function courseStore(
           return items.length ? [{ offer: tier.id, items }] : [];
         })
       : [];
-    return { course: read, drafted, newest, tiers, last, stops, losses };
+    return {
+      course: read,
+      drafted,
+      newest,
+      tiers,
+      tiersNow: (tiersNow.results[0] as { tiers: string }).tiers,
+      last,
+      stops,
+      losses,
+    };
   }
 
   /** Lessons whose draft isn't their newest version, as new versions. */
@@ -1034,14 +1084,15 @@ export function courseStore(
                WHERE p.course_id = c.id AND p.state = 'on_sale')`
           )
           .bind(workspaceId, courseId, at),
-        // Its files are free to go once nothing shows them.
+        // Its files are free to go once nothing shows them. A logo on
+        // certificates people have stays: those are good for ever.
         db
           .prepare(
             `DELETE FROM course_media_uses WHERE changes() > 0 AND (
                (used_by = 'item' AND used_id IN
                  (SELECT id FROM course_items WHERE course_id = ?1))
                OR (used_by = 'course' AND used_id = ?1)
-               OR (used_by = 'certificate' AND used_id IN
+               OR (used_by = 'certificate' AND version_id = '' AND used_id IN
                  (SELECT id FROM course_certificates WHERE course_id = ?1)))`
           )
           .bind(courseId),
@@ -1350,6 +1401,7 @@ export function courseStore(
         drafted,
         newest,
         tiers,
+        tiersNow,
         last,
         stops,
         losses,
@@ -1392,8 +1444,14 @@ export function courseStore(
             `EXISTS (SELECT 1 FROM courses c WHERE c.id = ?2
               AND c.draft_rev = ?3 AND c.published_release_id IS ?4
               AND c.state <> 'taken_down' AND c.deleted_at IS NULL
-              AND ${OWNED})`
-          ).bind(workspaceId, courseId, mine.draftRev, last?.id ?? null),
+              AND ${OWNED}) AND ${TIERS_OF.replace('?1', '?2')} IS ?5`
+          ).bind(
+            workspaceId,
+            courseId,
+            mine.draftRev,
+            last?.id ?? null,
+            tiersNow
+          ),
           // The body is copied inside the database: the draft is still the
           // one that was read, or the first statement stopped it all.
           db
@@ -1416,6 +1474,15 @@ export function courseStore(
                  AND u.version_id = ''`
             )
             .bind(list),
+          // The trailer of what buyers were told, kept as a lesson's film is.
+          db
+            .prepare(
+              `INSERT INTO course_media_uses (used_by, used_id, version_id, block_id, media_id)
+               SELECT used_by, used_id, ?2, block_id, media_id
+               FROM course_media_uses
+               WHERE used_by = 'course' AND used_id = ?1 AND version_id = ''`
+            )
+            .bind(courseId, id),
           db
             .prepare(
               `INSERT INTO course_releases (id, course_id, release_num, draft_rev,

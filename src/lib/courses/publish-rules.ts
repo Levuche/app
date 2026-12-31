@@ -45,7 +45,7 @@ export type PublishCode =
   | 'no-group-date'
   /** The way it's done can't happen: "watched" with no video. */
   | 'never-done'
-  /** Must be done to finish, and opens only after finishing. */
+  /** Must be done to finish, and opens (or waits for one that opens) after. */
   | 'required-after-finish'
   | 'finish-names-missing'
   /** Nothing is required, so nobody would ever finish. */
@@ -79,7 +79,8 @@ export interface PublishDraft {
   bodies: ReadonlyMap<string, BodyCount & { unmarked: number }>;
   /** Files the draft shows that aren't ready to be shown. */
   files: readonly {
-    item: string;
+    /** None: the course's own, its trailer. */
+    item?: string;
     media: string;
     code: Extract<PublishCode, `file-${string}`>;
   }[];
@@ -110,6 +111,10 @@ export function publishProblems(draft: PublishDraft): PublishProblem[] {
   const say = (code: PublishCode, more: Omit<PublishProblem, 'code'> = {}) =>
     problems.push({ code, ...more });
   if (!steps.length) say('no-lessons');
+  const late = afterFinish(places);
+  const toFinish = new Set(
+    rules.finish.flatMap((rule) => (rule.t === 'named_items' ? rule.items : []))
+  );
 
   for (const item of items) {
     const line = places.line(item.id);
@@ -156,10 +161,8 @@ export function publishProblems(draft: PublishDraft): PublishProblem[] {
     if (!canComplete(done, item.kind, body))
       say('never-done', { item: item.id });
     if (
-      isRequired(item.id, places) &&
-      line.some((one) =>
-        one.rules.availability.some((rule) => rule.t === 'after_finish')
-      )
+      late.has(item.id) &&
+      (isRequired(item.id, places) || toFinish.has(item.id))
     )
       say('required-after-finish', { item: item.id });
   }
@@ -236,33 +239,55 @@ export function offerProblems(
   });
 }
 
+/** The lessons that must be done before one opens. */
+const before = (id: string, places: Places): string[] =>
+  places
+    .line(id)
+    .flatMap((one) =>
+      one.rules.availability.flatMap((rule) => targetOf(rule) ?? [])
+    )
+    .flatMap((target) => {
+      const found = places.get(target);
+      if (!found) return [];
+      if (found.kind !== 'section') return [target];
+      const inIt = places.under(target).filter((one) => one.kind !== 'section');
+      const required = inIt.filter((one) => isRequired(one.id, places));
+      return (required.length ? required : inIt).map((one) => one.id);
+    });
+
+/** Lessons that open only once the course is finished, or wait for one. */
+function afterFinish(places: Places): Set<string> {
+  const waiting = new Map<string, string[]>();
+  const late = new Set<string>();
+  for (const { id, kind } of places.items) {
+    if (kind === 'section') continue;
+    for (const first of before(id, places))
+      waiting.set(first, [...(waiting.get(first) ?? []), id]);
+    if (
+      places
+        .line(id)
+        .some((one) =>
+          one.rules.availability.some((rule) => rule.t === 'after_finish')
+        )
+    )
+      late.add(id);
+  }
+  // A Set hands out what is added while it's gone through.
+  for (const id of late)
+    for (const next of waiting.get(id) ?? []) late.add(next);
+  return late;
+}
+
 /** Lessons that wait, in the end, for themselves. One for each circle. */
 function circles(places: Places): string[] {
   const steps = places.items.filter((item) => item.kind !== 'section');
-  /** The lessons that must be done before one opens. */
-  const before = (id: string): string[] =>
-    places
-      .line(id)
-      .flatMap((one) =>
-        one.rules.availability.flatMap((rule) => targetOf(rule) ?? [])
-      )
-      .flatMap((target) => {
-        const found = places.get(target);
-        if (!found) return [];
-        if (found.kind !== 'section') return [target];
-        const inIt = places
-          .under(target)
-          .filter((one) => one.kind !== 'section');
-        const required = inIt.filter((one) => isRequired(one.id, places));
-        return (required.length ? required : inIt).map((one) => one.id);
-      });
   const state = new Map<string, 'open' | 'done'>();
   const found: string[] = [];
   // By hand and not by calls: a course of a thousand lessons in order is a
   // chain as long.
   for (const { id } of steps) {
     if (state.has(id)) continue;
-    const path = [{ id, next: before(id) }];
+    const path = [{ id, next: before(id, places) }];
     state.set(id, 'open');
     while (path.length) {
       const top = path[path.length - 1];
@@ -273,7 +298,7 @@ function circles(places: Places): string[] {
       } else if (state.get(to) === 'open') found.push(to);
       else if (!state.has(to)) {
         state.set(to, 'open');
-        path.push({ id: to, next: before(to) });
+        path.push({ id: to, next: before(to, places) });
       }
     }
   }
