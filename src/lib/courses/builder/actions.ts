@@ -19,7 +19,14 @@ import type {
   NewCourse,
   NewTree,
 } from '../content-store.ts';
-import type { ItemRules, Problem } from '../words.ts';
+import { newId } from '../ids.ts';
+import {
+  type Block,
+  type ItemRules,
+  MEDIA_KINDS,
+  type MediaKind,
+  type Problem,
+} from '../words.ts';
 import type { Place } from './outline.ts';
 import type { Draft } from './outline-queue.ts';
 
@@ -37,6 +44,7 @@ export const COURSE_ACTIONS = {
   putBackLesson: 'edit',
   removedLessons: 'view',
   saveLessonRules: 'edit',
+  fillLesson: 'edit',
 } as const satisfies Record<string, Action>;
 
 /** Whose courses, and who asks. */
@@ -101,21 +109,28 @@ async function draftOf(
   };
 }
 
-/** A store's refusal; `changed` comes with what is there now. */
+/**
+ * A store's refusal; `changed` comes with what is there now. The stores look
+ * at the places before the number, so what a teammate deleted reads as
+ * `gone` or a bad place: with an older number, that too is `changed`.
+ */
 async function refusal(
   asker: Asker,
   courseId: string,
-  answer: { reason: string; problems?: Problem[] }
+  answer: { reason: string; problems?: Problem[] },
+  /** The outline's number as sent; null: only one lesson's was. */
+  rev: number | null
 ): Promise<No | Changed<{ draft: Draft }>> {
-  if (answer.reason === 'changed') {
+  if (answer.reason !== 'bad-value') {
     const draft = await draftOf(asker, courseId);
     if (!draft) return no('gone');
-    return {
-      ok: false,
-      reason: 'changed',
-      message: COURSE_WORDS.refused.changed,
-      draft,
-    };
+    if (answer.reason === 'changed' || draft.rev !== rev)
+      return {
+        ok: false,
+        reason: 'changed',
+        message: COURSE_WORDS.refused.changed,
+        draft,
+      };
   }
   return no(
     answer.reason in COURSE_WORDS.refused
@@ -235,7 +250,7 @@ export const courseActions = {
     const answer = await asker.courses.addItems(courseId, trees, to, rev);
     return answer.ok
       ? { ok: true as const, ids: answer.ids }
-      : refusal(asker, courseId, answer);
+      : refusal(asker, courseId, answer, rev);
   },
 
   /** Answers the whole outline: a copy has as many new lines as it needs. */
@@ -251,7 +266,7 @@ export const courseActions = {
     if ((await asker.courses.item(itemId))?.courseId !== courseId)
       return no('gone');
     const answer = await asker.courses.copyItem(itemId, rev, title);
-    if (!answer.ok) return refusal(asker, courseId, answer);
+    if (!answer.ok) return refusal(asker, courseId, answer, rev);
     const draft = await draftOf(asker, courseId);
     return draft ? { ok: true as const, id: answer.id, draft } : no('gone');
   },
@@ -277,7 +292,7 @@ export const courseActions = {
     const answer = await asker.courses.saveItem(itemId, changes, rev);
     return answer.ok
       ? { ok: true as const, rev: answer.rev }
-      : refusal(asker, courseId, answer);
+      : refusal(asker, courseId, answer, null);
   },
 
   async moveLesson(
@@ -290,7 +305,9 @@ export const courseActions = {
     if (!isText(courseId) || !isText(itemId) || !isPlace(to) || !isRev(rev))
       return no('bad-value');
     const answer = await asker.courses.moveItem(itemId, to, rev);
-    return answer.ok ? { ok: true as const } : refusal(asker, courseId, answer);
+    return answer.ok
+      ? { ok: true as const }
+      : refusal(asker, courseId, answer, rev);
   },
 
   async removeLesson(
@@ -302,7 +319,9 @@ export const courseActions = {
     if (!isText(courseId) || !isText(itemId) || !isRev(rev))
       return no('bad-value');
     const answer = await asker.courses.removeItem(itemId, rev);
-    return answer.ok ? { ok: true as const } : refusal(asker, courseId, answer);
+    return answer.ok
+      ? { ok: true as const }
+      : refusal(asker, courseId, answer, rev);
   },
 
   /**
@@ -324,7 +343,7 @@ export const courseActions = {
     )
       return no('bad-value');
     const answer = await asker.courses.putBackItem(itemId, rev);
-    if (!answer.ok) return refusal(asker, courseId, answer);
+    if (!answer.ok) return refusal(asker, courseId, answer, rev);
     // Back at the end is back: a place that's gone is no failure.
     if (to) await asker.courses.moveItem(itemId, to, rev + 1);
     const draft = await draftOf(asker, courseId);
@@ -359,7 +378,76 @@ export const courseActions = {
     if (!isText(courseId) || !isRecord(rules) || !isRev(rev))
       return no('bad-value');
     const answer = await asker.courses.saveRules(courseId, rules, rev);
-    return answer.ok ? { ok: true as const } : refusal(asker, courseId, answer);
+    return answer.ok
+      ? { ok: true as const }
+      : refusal(asker, courseId, answer, rev);
+  },
+
+  /**
+   * Puts files that just arrived into a lesson: what is watched at its top,
+   * the rest at its end. A file that's in it already is left, so the same
+   * press twice adds nothing, and a teammate writing in it loses nothing.
+   */
+  async fillLesson(
+    asker: Asker,
+    courseId: string,
+    itemId: string,
+    files: readonly { kind: MediaKind; media: string }[]
+  ) {
+    if (
+      !isText(courseId) ||
+      !isText(itemId) ||
+      !Array.isArray(files) ||
+      !files.length ||
+      files.length > 50 ||
+      !files.every(
+        (one) =>
+          isRecord(one) &&
+          isText(one.media) &&
+          (MEDIA_KINDS as readonly unknown[]).includes(one.kind)
+      )
+    )
+      return no('bad-value');
+    for (let tries = 0; tries < 5; tries++) {
+      const item = await asker.courses.item(itemId);
+      if (!item || item.deletedAt || item.courseId !== courseId)
+        return no('gone');
+      const { blocks } = item.body;
+      const more = files.filter(
+        ({ media }) =>
+          !blocks.some((one) => 'media' in one && one.media === media)
+      );
+      if (!more.length) return { ok: true as const };
+      const made = more.map(({ kind, media }): Block =>
+        kind === 'picture'
+          ? { id: newId(), type: kind, media, alt: '' }
+          : { id: newId(), type: kind, media }
+      );
+      const watched = (one: Block) =>
+        one.type === 'video' || one.type === 'audio';
+      const top = blocks.filter(watched).length
+        ? blocks.findLastIndex(watched) + 1
+        : 0;
+      const answer = await asker.courses.saveItem(
+        itemId,
+        {
+          body: {
+            ...item.body,
+            blocks: [
+              ...blocks.slice(0, top),
+              ...made.filter(watched),
+              ...blocks.slice(top),
+              ...made.filter((one) => !watched(one)),
+            ],
+          },
+        },
+        item.rev
+      );
+      if (answer.ok) return { ok: true as const };
+      if (answer.reason !== 'changed')
+        return no(answer.reason, answer.problems);
+    }
+    return no('try-again');
   },
 } satisfies Record<
   keyof typeof COURSE_ACTIONS,

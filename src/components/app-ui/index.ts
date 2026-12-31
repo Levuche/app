@@ -16,7 +16,7 @@ export { EmptyState, type EmptyKind } from './empty-state';
 export { Skeleton, Spinner, Progress, useSkeleton } from './loading';
 export { Tip, TipLayer, type TipSide } from './tooltip';
 export { IconButton, IconLink } from '@/components/icon-button';
-export { Menu, type MenuItem } from './menu';
+export { Menu, MenuBox, type MenuItem } from './menu';
 export { SubMenu, type SubMenuGroup, type SubMenuItem } from './sub-menu';
 export { Dialog, DialogActions, ConfirmDialog } from './dialog';
 export { ToastProvider, useToast } from './toast';

@@ -45,35 +45,108 @@ const HOW = {
 const READS = { ...HOW, limited: false } as const;
 
 type Actions = typeof courseActions;
+/** The page's id, which the guard read, then what the action takes. */
 type Input<Name extends keyof Actions> =
-  Parameters<Actions[Name]> extends [Asker, ...infer Rest] ? Rest : never;
+  Parameters<Actions[Name]> extends [Asker, ...infer Rest]
+    ? [workspaceId: string, ...Rest]
+    : never;
 
-const run =
-  <Name extends keyof Actions>(name: Name) =>
-  async (access: SiteAccess, workspaceId: string, ...input: Input<Name>) =>
-    answered(
-      await asker(access),
-      name,
-      (who) =>
-        (
-          courseActions[name] as unknown as (
-            who: Asker,
-            ...input: Input<Name>
-          ) => ReturnType<Actions[Name]>
-        )(who, ...input) as Promise<Awaited<ReturnType<Actions[Name]>>>
-    );
-
-export const createCourse = siteAction('edit', HOW, run('createCourse'));
-export const saveCourse = siteAction('edit', HOW, run('saveCourse'));
-export const readOutline = siteAction('view', READS, run('readOutline'));
-export const addLessons = siteAction('edit', HOW, run('addLessons'));
-export const copyLesson = siteAction('edit', HOW, run('copyLesson'));
-export const saveLesson = siteAction('edit', HOW, run('saveLesson'));
-export const moveLesson = siteAction('edit', HOW, run('moveLesson'));
-export const removeLesson = siteAction('edit', HOW, run('removeLesson'));
-export const putBackLesson = siteAction('edit', HOW, run('putBackLesson'));
-export const removedLessons = siteAction('view', READS, run('removedLessons'));
-export const saveLessonRules = siteAction('edit', HOW, run('saveLessonRules'));
+export const createCourse = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'createCourse'>) =>
+    answered(await asker(access), 'createCourse', (who) =>
+      courseActions.createCourse(who, ...input)
+    )
+);
+export const saveCourse = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'saveCourse'>) =>
+    answered(await asker(access), 'saveCourse', (who) =>
+      courseActions.saveCourse(who, ...input)
+    )
+);
+export const readOutline = siteAction(
+  'view',
+  READS,
+  async (access: SiteAccess, ...[, ...input]: Input<'readOutline'>) =>
+    answered(await asker(access), 'readOutline', (who) =>
+      courseActions.readOutline(who, ...input)
+    )
+);
+export const addLessons = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'addLessons'>) =>
+    answered(await asker(access), 'addLessons', (who) =>
+      courseActions.addLessons(who, ...input)
+    )
+);
+export const copyLesson = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'copyLesson'>) =>
+    answered(await asker(access), 'copyLesson', (who) =>
+      courseActions.copyLesson(who, ...input)
+    )
+);
+export const saveLesson = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'saveLesson'>) =>
+    answered(await asker(access), 'saveLesson', (who) =>
+      courseActions.saveLesson(who, ...input)
+    )
+);
+export const moveLesson = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'moveLesson'>) =>
+    answered(await asker(access), 'moveLesson', (who) =>
+      courseActions.moveLesson(who, ...input)
+    )
+);
+export const removeLesson = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'removeLesson'>) =>
+    answered(await asker(access), 'removeLesson', (who) =>
+      courseActions.removeLesson(who, ...input)
+    )
+);
+export const putBackLesson = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'putBackLesson'>) =>
+    answered(await asker(access), 'putBackLesson', (who) =>
+      courseActions.putBackLesson(who, ...input)
+    )
+);
+export const removedLessons = siteAction(
+  'view',
+  READS,
+  async (access: SiteAccess, ...[, ...input]: Input<'removedLessons'>) =>
+    answered(await asker(access), 'removedLessons', (who) =>
+      courseActions.removedLessons(who, ...input)
+    )
+);
+export const saveLessonRules = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'saveLessonRules'>) =>
+    answered(await asker(access), 'saveLessonRules', (who) =>
+      courseActions.saveLessonRules(who, ...input)
+    )
+);
+export const fillLesson = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'fillLesson'>) =>
+    answered(await asker(access), 'fillLesson', (who) =>
+      courseActions.fillLesson(who, ...input)
+    )
+);
 
 /**
  * Refused while anyone may come in, asked of the learners' database: with no

@@ -587,6 +587,7 @@ export const COURSE_WORDS = {
     mine: 'Keep mine',
     theirs: 'Take theirs',
   },
+  saved: 'Saved',
   notSaved: 'Not saved yet.',
   again: 'Try again',
   leave: 'Some changes aren’t saved yet.',

@@ -50,7 +50,7 @@ const FREE: ItemRules = { required: true, preview: true, availability: [] };
 const WORKS: [
   Exclude<
     keyof typeof COURSE_ACTIONS,
-    'readOutline' | 'removedLessons' | 'putBackLesson'
+    'readOutline' | 'removedLessons' | 'putBackLesson' | 'fillLesson'
   >,
   () => Promise<{ ok: boolean; reason?: string }>,
 ][] = [
@@ -241,6 +241,67 @@ test('a course people have, or can buy, isn’t deleted', async () => {
   assert.ok(await shop.courses.course(id));
 });
 
+test('files that arrived go into their lesson, once, whoever writes in it', async () => {
+  const file = async (kind: 'video' | 'pdf' | 'picture') =>
+    (await shop.media.add({
+      kind,
+      store: 'r2',
+      storeKey: `made-up-${crypto.randomUUID()}`,
+      fileName: `made-up.${kind}`,
+      by: 'user-1',
+    }))!;
+  const [pdf, video, picture] = [
+    await file('pdf'),
+    await file('video'),
+    await file('picture'),
+  ];
+  const answers = await Promise.all([
+    courseActions.fillLesson(me, id, lesson, [{ kind: 'pdf', media: pdf }]),
+    courseActions.fillLesson(me, id, lesson, [{ kind: 'video', media: video }]),
+    courseActions.fillLesson(me, id, lesson, [
+      { kind: 'picture', media: picture },
+    ]),
+  ]);
+  assert.deepEqual(
+    answers.map((one) => one.ok),
+    [true, true, true]
+  );
+  const blocks = async () =>
+    (await shop.courses.item(lesson))!.body.blocks.map((one) =>
+      'media' in one ? one.media : one.type
+    );
+  const now = await blocks();
+  assert.equal(now[0], video);
+  assert.equal(now[1], 'text');
+  assert.deepEqual(now.slice(2).sort(), [pdf, picture].sort());
+  // Again: it's there already.
+  assert.ok(
+    (
+      await courseActions.fillLesson(me, id, lesson, [
+        { kind: 'pdf', media: pdf },
+      ])
+    ).ok
+  );
+  assert.deepEqual(await blocks(), now);
+  for (const [files, reason] of [
+    [[], 'bad-value'],
+    [[{ kind: 'exe', media: pdf }], 'bad-value'],
+    [[{ kind: 'pdf', media: 'nobody-s' }], 'bad-value'],
+  ] as const) {
+    const answer = await courseActions.fillLesson(
+      me,
+      id,
+      lesson,
+      files as never
+    );
+    assert.equal(!answer.ok && answer.reason, reason);
+  }
+  const elsewhere = await courseActions.fillLesson(me, 'other', lesson, [
+    { kind: 'pdf', media: pdf },
+  ]);
+  assert.equal(!elsewhere.ok && elsewhere.reason, 'gone');
+});
+
 test('nonsense is a refusal, never an error', async () => {
   const bad = undefined as never;
   const all = [
@@ -393,10 +454,10 @@ test('every action the screens call asks for its own row of the matrix', () => {
   const asked = Object.fromEntries(
     [
       ...FILE.matchAll(
-        /export const (\w+) = siteAction\(\s*'(\w+)',\s*\w+,\s*(?:run\(\s*'(\w+)'|async)/g
+        /export const (\w+) = siteAction\(\s*'(\w+)',[\s\S]*?answered\(await asker\(access\), '(\w+)'/g
       ),
     ].map(([, name, action, ran]) => {
-      if (ran) assert.equal(ran, name);
+      assert.equal(ran, name);
       return [name, action];
     })
   );
