@@ -125,7 +125,7 @@ export const discardDraftChanges = defineMcpTool<never, AgentContext>({
   name: 'discard_draft_changes',
   title: 'Discard changes in the draft',
   description:
-    'Puts parts of the draft back to the live version, as Discard does on the creator’s Publish screen: an added section is taken off, a removed one comes back, a changed one reads as visitors see it. Call list_draft_changes first and send its seen. Name the parts with change_keys, or send all: true to discard every change, only when the creator asked to throw the whole draft’s changes away. Say which parts you are discarding before you do. The live page doesn’t change. The draft as it was is kept only until the draft changes again, by anyone, you included: until then put_back_discarded_changes undoes the discard, and the creator can too in Levuche. So discard only what the creator asked you to, and tell them what you discarded before you change the draft again. A policy’s own draft is not part of this (discard_policy_draft).',
+    'Puts parts of the draft back to the live version, as Discard does on the creator’s Publish screen: an added section is taken off, a removed one comes back, a changed one reads as visitors see it. Takes the seen that list_draft_changes gives, and either change_keys for some parts or all: true for every change. The live page doesn’t change. The draft as it was is kept only until the draft changes again, whoever changes it: until then put_back_discarded_changes undoes the discard, and the creator can too in Levuche. A policy’s own draft is not part of this (discard_policy_draft).',
   inputSchema: {
     type: 'object',
     properties: {

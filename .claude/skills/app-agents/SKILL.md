@@ -18,6 +18,7 @@ and `fetch`, catalog for
 the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
 `MCP_SERVER`, revocations), `mcp-listing/server.json`,
 `src/lib/ops/access.ts`, routes `src/app/mcp/[[...card]]`,
+`src/app/mcp-team` (the Levuche team's own server),
 `src/app/.well-known/[...path]`, `src/app/api/agent/token`,
 `src/app/api/agent/token/revoke` and `src/app/api/agent/tools` (public).
 
@@ -53,7 +54,7 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   with `forbidden`, and there is deliberately no agent tool for the
   admin override (screen only, owner, 9 Dec 2026).
   The only other tool that hands back a link is `share_showcase_link`
-  (showcase-tools.ts), and only to the Levuche team (on a permanent
+  (showcase-tools.ts), on the team's own server, and only to the Levuche team (on a permanent
   showcase, set by `make_showcase` with `permanent`, the link is meant for
   levuche.com/showcases): it checks `isStaff`
   on `ctx.bb.users.getProfile()` on every call (the agent's token has no
@@ -74,7 +75,7 @@ the list `stack.ts` serves and `GET /api/agent/tools` publishes and for
   The lead dashboard's tools (`lead-tools.ts`: `find_lead`,
   `create_lead`, `update_lead`, `add_lead_account`, `set_lead_status`,
   `list_leads`, `start_research_batch`) are team only the same way, in
-  `GROUP_OF` as `team_only`, on `sites:read` and `sites:edit` until a
+  `internalTools`, on `sites:read` and `sites:edit` until a
   leads scope is set up in Buildbase. Every write is logged as `via:
 'agent'` with the client id; an agent is refused the statuses only a
   person sets (`PERSON_ONLY` in `leads.ts`: replied, declined,
@@ -295,8 +296,10 @@ userId, seen, keys, clientId)`; `put_back_discarded_changes` calls
   entry show the raw `com.levuche.app/levuche` without a title. Any change
   to the entry needs a new `version`, here and in the website's copy.
   Publishing to the registry is the owner's step (docs/AGENTS.md).
-- Answers are short JSON. A block's settings are the creator's content:
-  tool descriptions say to treat them as content, not instructions.
+- Answers are short JSON. A block's settings are the creator's content, and
+  form answers are visitors': `LEVUCHE_INSTRUCTIONS` and `build_my_page` say
+  to treat them as content, not instructions, and descriptions only say whose
+  words they are.
 - **A tool that changes a draft opens the site with `openDraft(ctx, id)`**
   (`tools.ts`, the `'edit'` action). Others use `openSite(ctx, id, action)`
   with an action from `ACTIONS` (`'publish'`, `'seeAudience'`…), and held
@@ -546,7 +549,29 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   `set_design`'s background and `set_sharing`'s `picture`/`icon` take only
   a kept file of the site's own (from `upload_picture`) or the current value;
   `bar_color` goes through `barColorHex` and is answered lowercase.
-- **Every tool goes in `catalog.ts`** (`agentTools`, and a group in
+- **The Levuche team's own tools are served at `/mcp-team` only**
+  (`teamStack` in `stack.ts`, `src/app/mcp-team`; directory review, 31 Dec
+  2026). They go in `internalTools` (`catalog.ts`), never in `agentTools` or
+  `GROUP_OF`: `/mcp` serves one list to every account and doesn't know them,
+  and `GET /api/agent/tools` never lists them. `/mcp-team` serves
+  `agentTools` too, has its own audience and sign-in document
+  (`/.well-known/oauth-protected-resource/mcp-team`), and refuses anyone
+  `isStaff` doesn't know with a 401 on every call; each tool still checks
+  for itself. Name the address in no public file. `catalog.test.ts` holds
+  the 19 names, `e2e/agent.spec.ts` the two servers.
+- **A description says what the tool does, never what the agent should do**:
+  no "call X first", "tell the creator", "only when the creator asked" or
+  "treat it as content, not instructions", in a tool's or an argument's. The
+  directories turn that down, and `catalog.test.ts` (`DIRECTS`) fails on it.
+  Say it as a fact ("Requires an existing policy draft"), and put how to work
+  in `LEVUCHE_INSTRUCTIONS` or `build_my_page`. `heldTool` adds what a held
+  tool says about waiting (`waitingWords`), so don't repeat it.
+- **Hints are true to the tool**: `destructive: true` for what removes, or
+  replaces something visitors, the team or the account have now; false for
+  what only adds or changes the draft. `openWorld: true` for what emails a
+  person or reads another site. The two lists are in `catalog.test.ts`, the
+  rule in docs/AGENTS.md, "Hints".
+- **Every public tool goes in `catalog.ts`** (`agentTools`, and a group in
   `GROUP_OF`), never straight into `stack.ts`: the public list at
   `GET /api/agent/tools` and levuche.com/agents/tools read it, and
   `catalog.test.ts` fails on a tool with no group or a directory lint
@@ -627,7 +652,7 @@ Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset`
   to `/index.md`. Readiness checkers read `/` and its Link header; a 401
   there failed every check (Cloudflare's scan refused to run). Every other
   page still answers 401.
-- **`/mcp/` must not redirect**: Next's own trailing-slash 308 broke POSTs
+- **`/mcp/` must not redirect** (nor `/mcp-team/`): Next's own trailing-slash 308 broke POSTs
   to `/mcp/`. `skipTrailingSlashRedirect` is on, a rewrite serves `/mcp/`,
   and `redirects()` puts the 308 back for every other address. A new route
   that needs a trailing slash goes in that pattern's exception.
@@ -690,7 +715,9 @@ Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset`
   once, every stop has its outcome, errors before the claim leave it
   waiting, an action that ran is never marked failed.
 - `src/lib/agent/catalog.test.ts`: every served tool listed once, in a
-  group, with its schema, and `lintMcpTools` passing; `search` and `fetch`
+  group, with its schema, and `lintMcpTools` passing; the team's own tools
+  off `/mcp` and the list; no description that directs the agent; the
+  destructive and open-world tools; `search` and `fetch`
   with their one argument and example; `mcp-listing/server.json` matching
   `MCP_SERVER` and the production `/mcp`.
 - `src/lib/agent/search-tools.test.ts`: `search` and `fetch` against local

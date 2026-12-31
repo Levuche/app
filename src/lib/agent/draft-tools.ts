@@ -469,7 +469,7 @@ export function sectionContentSchema(type: string): LimitedSchema {
                 JSON.stringify(shared[name]?.properties)
                 ? {
                     type: 'object',
-                    description: `Takes what the section’s own ${name} takes: call get_section_schema with look true to read it.`,
+                    description: `Takes what the section’s own ${name} takes, which get_section_schema gives with look true.`,
                   }
                 : pointed(one),
             ])
@@ -732,7 +732,7 @@ export const listSections = defineMcpTool<never, AgentContext>({
   name: 'list_sections',
   title: 'List the sections I can add',
   description:
-    'Lists the sections a Levuche page can hold: each one’s type, name and what it shows. Call get_section_schema with a type for the settings it takes. With a site_id, also lists that site’s selling sections, if it has any.',
+    'Lists the sections a Levuche page can hold: each one’s type, name and what it shows. get_section_schema gives the settings a type takes. With a site_id, also lists that site’s selling sections, if it has any.',
   inputSchema: {
     type: 'object',
     properties: { site_id: catalogSiteInput },
@@ -763,7 +763,7 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
   name: 'get_section_schema',
   title: 'Read what a section takes',
   description:
-    "Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. How it looks (colours, fonts, text styles, background, space, shadow) comes only with look true: look_settings names what that adds, most of it the same for every section, so ask for it once. help_url is the section’s help page on levuche.com, with a sample and how to use it: read it, or give it to the creator, when they ask how the section works. A section with required settings left empty is saved in the draft but stays off the live page.",
+    "Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. How it looks (colours, fonts, text styles, background, space, shadow) comes only with look true: look_settings names what that adds, most of it the same for every section. help_url is the section’s help page on levuche.com, with a sample and how to use it. A section with required settings left empty is saved in the draft but stays off the live page.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -811,7 +811,7 @@ export const getSectionCatalog = defineMcpTool<never, AgentContext>({
   name: 'get_section_catalog',
   title: 'Read every section and its settings',
   description:
-    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and the settings it takes, each in a few words. Call get_section_schema for a type before you add it: that has each setting’s limits, how the section can look and the parts it draws. With a site_id, also lists that site’s selling sections, if it has any.',
+    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and the settings it takes, each in a few words. get_section_schema has a type’s settings in full: each one’s limits, how the section can look and the parts it draws. With a site_id, also lists that site’s selling sections, if it has any.',
   inputSchema: {
     type: 'object',
     properties: { site_id: catalogSiteInput },
@@ -879,7 +879,8 @@ export const addSection = defineMcpTool<never, AgentContext>({
     readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: false,
-    openWorldHint: false,
+    // It reads the section's link from its own site (link-fill.ts).
+    openWorldHint: true,
   },
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
@@ -965,7 +966,7 @@ export const updateSection = defineMcpTool<never, AgentContext>({
   name: 'update_section',
   title: 'Change a section in the draft',
   description:
-    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. A section that shows something from another site (a GitHub profile, a channel’s newest videos) is read again when its link changes, or when it hasn’t been read yet. Read the section with get_page first: the creator may have changed it. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same, so pick colours further apart. Catch the eye (attention) plays on one section per page: giving a section a shine or a wiggle takes it off any other, and the answer lists those in attention_moved_from.',
+    'Changes some settings of one section in the draft. Settings left out stay as they are; a setting sent as null is emptied. A section that shows something from another site (a GitHub profile, a channel’s newest videos) is read again when its link changes, or when it hasn’t been read yet. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same. Catch the eye (attention) plays on one section per page: giving a section a shine or a wiggle takes it off any other, and the answer lists those in attention_moved_from.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -980,7 +981,8 @@ export const updateSection = defineMcpTool<never, AgentContext>({
     readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
-    openWorldHint: false,
+    // It reads the section's link from its own site (link-fill.ts).
+    openWorldHint: true,
   },
   requiredScopes: [SCOPES.edit],
   async execute(input, ctx) {
@@ -1050,7 +1052,7 @@ export const removeSection = defineMcpTool<never, AgentContext>({
   name: 'remove_section',
   title: 'Remove a section from the draft',
   description:
-    'Removes one section from the draft. The live page keeps it until the creator publishes. Say which section you are removing before you do.',
+    'Removes one section from the draft. The live page keeps it until the creator publishes.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, section_id: sectionIdInput },
@@ -1083,7 +1085,7 @@ export const reorderSections = defineMcpTool<never, AgentContext>({
   name: 'reorder_sections',
   title: 'Put a page’s sections in order',
   description:
-    'Sets the order of a page’s sections in the draft. Send every section id of the page, from get_page, in the new order.',
+    'Sets the order of a page’s sections in the draft. Takes every section id of the page, as get_page gives them, in the new order.',
   inputSchema: {
     type: 'object',
     properties: {

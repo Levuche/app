@@ -24,6 +24,8 @@ test.beforeEach(({}, info) => {
 // The same values are in e2e/e2e.env.
 const APP = 'http://localhost:3100';
 const ENDPOINT = `${APP}/mcp`;
+/** The Levuche team's own server (docs/AGENTS.md). */
+const TEAM_ENDPOINT = `${APP}/mcp-team`;
 const SECRET = 'e2e-agent-signing-secret-not-a-real-one-0000000000';
 const CLIENT_SECRET = 'e2e-agent-client-secret';
 /**
@@ -83,14 +85,15 @@ async function tokenFor(
 }
 
 let id = 0;
-/** One JSON-RPC call to /mcp. */
+/** One JSON-RPC call to /mcp, or to the server at `path`. */
 const call = (
   request: APIRequestContext,
   method: string,
   params: Record<string, unknown>,
-  token?: string
+  token?: string,
+  path = '/mcp'
 ) =>
-  request.post('/mcp', {
+  request.post(path, {
     headers: {
       Accept: 'application/json, text/event-stream',
       'Content-Type': 'application/json',
@@ -231,6 +234,8 @@ test('an MCP client posting to /mcp/ reaches the server, not a redirect', async 
     maxRedirects: 0,
   });
   expect(answer.status()).toBe(401);
+  const team = await call(request, 'tools/list', {}, undefined, '/mcp-team/');
+  expect(team.status()).toBe(401);
   // Every other address ending in / still goes to the one without.
   const help = await request.get('/help/', { maxRedirects: 0 });
   expect(help.status()).toBe(308);
@@ -278,6 +283,101 @@ test('the public tool list matches what the server serves, without signing in', 
   expect(catalog.prompts.map((prompt) => prompt.name)).toContain(
     'build_my_page'
   );
+});
+
+test('the team’s own tools are not on /mcp: not listed, and unknown by name', async ({
+  request,
+}) => {
+  // Even for someone on the team: the list is the same for every account.
+  for (const session of ['e2e-agent-2', 'e2e-staff']) {
+    const token = await tokenFor(session, {
+      scope: ['sites:read', 'sites:edit'],
+    });
+    const listed = await call(request, 'tools/list', {}, token);
+    const names = (
+      (await listed.json()).result.tools as { name: string }[]
+    ).map((tool) => tool.name);
+    for (const name of [
+      'find_lead',
+      'make_showcase',
+      'list_showcase_stories',
+    ]) {
+      expect(names).not.toContain(name);
+      const answer = await call(
+        request,
+        'tools/call',
+        { name, arguments: {} },
+        token
+      );
+      expect((await answer.json()).error?.message).toContain('Unknown tool');
+    }
+  }
+});
+
+test('/mcp-team is for the Levuche team: its own sign-in, and nobody else gets in', async ({
+  request,
+}) => {
+  const list = (token?: string) =>
+    call(request, 'tools/list', {}, token, '/mcp-team');
+  const signedOut = await list();
+  expect(signedOut.status()).toBe(401);
+  expect(signedOut.headers()['www-authenticate']).toContain(
+    'resource_metadata="http://localhost:3100/.well-known/oauth-protected-resource/mcp-team"'
+  );
+  const document = await request.get(
+    '/.well-known/oauth-protected-resource/mcp-team'
+  );
+  expect(document.status()).toBe(200);
+  expect((await document.json()).resource).toBe(TEAM_ENDPOINT);
+
+  // A creator, though their token is for this address.
+  const creator = await tokenFor('e2e-agent-2', { resource: TEAM_ENDPOINT });
+  expect((await list(creator)).status()).toBe(401);
+  // Someone on the team with a token for /mcp, and the other way round.
+  const forPublic = await tokenFor('e2e-staff');
+  expect((await list(forPublic)).status()).toBe(401);
+  const staff = await tokenFor('e2e-staff', { resource: TEAM_ENDPOINT });
+  expect((await call(request, 'tools/list', {}, staff)).status()).toBe(401);
+
+  const answer = await list(staff);
+  expect(answer.status()).toBe(200);
+  const names = ((await answer.json()).result.tools as { name: string }[]).map(
+    (tool) => tool.name
+  );
+  expect(names).toEqual(
+    expect.arrayContaining([
+      'list_sites',
+      'add_section',
+      'find_lead',
+      'make_showcase',
+      'list_showcase_stories',
+    ])
+  );
+  const leads = await call(
+    request,
+    'tools/call',
+    { name: 'list_leads', arguments: {} },
+    staff,
+    '/mcp-team'
+  );
+  expect(leads.status()).toBe(200);
+  expect((await leads.json()).result.isError ?? false).toBe(false);
+
+  // No public document names it.
+  for (const path of [
+    '/llms.txt',
+    '/auth.md',
+    '/index.md',
+    '/robots.txt',
+    '/api/agent/tools',
+    '/.well-known/mcp/server-card.json',
+    '/.well-known/mcp.json',
+    '/.well-known/ai-catalog.json',
+    '/.well-known/api-catalog',
+  ])
+    expect(await (await request.get(path)).text(), path).not.toContain(
+      'mcp-team'
+    );
 });
 
 test("an agent lists its tools and the creator's pages", async ({

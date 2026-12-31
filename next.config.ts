@@ -197,9 +197,10 @@ const nextConfig: NextConfig = {
   // No `x-powered-by: Next.js` header.
   poweredByHeader: false,
   // Next.js answers an address ending in `/` with a redirect to the one
-  // without, POST included. An MCP client posting to `/mcp/` must reach the
-  // server instead (Buildbase's agent doctor checks), so the redirect is
-  // made here, in redirects(), for every other address.
+  // without, POST included. An MCP client posting to `/mcp/` (or the team's
+  // `/mcp-team/`) must reach the server instead (Buildbase's agent doctor
+  // checks), so the redirect is made here, in redirects(), for every other
+  // address.
   skipTrailingSlashRedirect: true,
   // Browser source maps only for New Relic (#165): the deploy job sends them
   // and deletes them before deploying (scripts/new-relic-sourcemaps.mjs).
@@ -235,9 +236,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // What Next.js does itself without skipTrailingSlashRedirect, except
-      // for /mcp/, which the rewrite below serves.
+      // for /mcp/ and /mcp-team/, which the rewrites below serve.
       {
-        source: '/:path((?!mcp/?$).+)/',
+        source: '/:path((?!mcp(?:-team)?/?$).+)/',
         destination: '/:path',
         permanent: true,
       },
@@ -251,6 +252,7 @@ const nextConfig: NextConfig = {
       beforeFiles: [
         // An MCP client posting to /mcp/ reaches the server.
         { source: '/mcp/', destination: '/mcp' },
+        { source: '/mcp-team/', destination: '/mcp-team' },
         // The home page as Markdown, for a request that asks for it
         // (src/app/index.md).
         {

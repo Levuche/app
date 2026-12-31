@@ -315,7 +315,7 @@ await pool(people, atOnce, async (person) => {
         got.said
       );
   }
-  // Levuche's own team tools, which every agent can see in the list.
+  // Levuche's own team tools: /mcp doesn't serve them, so none may answer.
   for (const [name, args] of [
     ['list_leads', {}],
     ['find_lead', { queries: ['levuche'] }],

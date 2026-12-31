@@ -132,7 +132,7 @@ export const createShortLink: HeldAction = {
   group: 'live',
   title: 'Make a short link',
   description:
-    'Makes a short link under the page’s address, such as maya.levuche.page/go/spring, that sends visitors on to another https address with optional tracking tags. It works at once while the page is live. Its name can’t change later. See the ones there are with list_short_links.',
+    'Makes a short link under the page’s address, such as maya.levuche.page/go/spring, that sends visitors on to another https address with optional tracking tags. It works at once while the page is live. Its name can’t change later. list_short_links lists the ones there are.',
   properties: {
     site_id: siteIdInput,
     name: nameInput,
@@ -246,7 +246,7 @@ export const changeShortLink: HeldAction = {
     ...tagInputs,
   },
   required: ['site_id', 'name'],
-  destructive: false,
+  destructive: true,
   async prepare(actor, env, input) {
     const { site, link, fields, was } = await changedLink(actor, env, input);
     const at = shortLinkAddress(siteAddress(site.handle), link.name);
@@ -380,7 +380,7 @@ export const publishPolicy: HeldAction = {
   group: 'live',
   title: 'Publish a policy',
   description:
-    'Publishes a written policy’s draft as its next version. Visitors see it with the page’s next publish, or at once with on_live_page_now: true, as a new page version with only this policy changed (unfinished page edits never go out). Make the draft with create_policy or update_policy first.',
+    'Publishes a written policy’s draft as its next version. Visitors see it with the page’s next publish, or at once with on_live_page_now: true, as a new page version with only this policy changed (unfinished page edits never go out). Requires an existing policy draft with none of the starting hints left in it.',
   properties: {
     site_id: siteIdInput,
     policy_id: policyIdInput,
@@ -396,7 +396,7 @@ export const publishPolicy: HeldAction = {
     },
   },
   required: ['site_id', 'policy_id'],
-  destructive: false,
+  destructive: true,
   async prepare(actor, env, input) {
     const { access, policy, now, note, number, title } = await publishable(
       actor,
@@ -504,7 +504,7 @@ export const setPolicyOnLivePage: HeldAction = {
     },
   },
   required: ['site_id', 'policy_id', 'on_live_page'],
-  destructive: false,
+  destructive: true,
   async prepare(actor, env, input) {
     const { access, policy, keep, newest, title } = await liveable(
       actor,

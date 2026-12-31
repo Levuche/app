@@ -72,7 +72,7 @@ export const buySite: HeldAction = {
   group: 'billing',
   title: 'Ask the creator to buy a page',
   description:
-    'Asks the creator to buy the page, so it can go live. It always waits for them: they look it over and pay on the checkout page themselves, in Levuche. Only the owner or an admin of the page can buy it.',
+    'Asks the creator to buy the page so it can go live. The creator reviews it in Levuche and pays on the checkout page themselves. Only the page’s owner or an admin can buy it.',
   properties: { site_id: siteIdInput },
   required: ['site_id'],
   destructive: false,

@@ -1,7 +1,9 @@
 // Every tool and prompt an AI agent gets at /mcp, in one list that needs no
 // secrets: stack.ts serves it, and GET /api/agent/tools publishes it for
 // people to read (levuche.com/agents/tools), so the page can't list a tool
-// the server doesn't serve or miss one it does (docs/AGENTS.md).
+// the server doesn't serve or miss one it does (docs/AGENTS.md). The Levuche
+// team's own tools are a second list, served only at /mcp-team and never
+// published.
 import {
   buildMcpToolCatalog,
   selectBuiltinTools,
@@ -37,6 +39,12 @@ import { readTools, SCOPES } from './tools.ts';
 export const MCP_PATH = '/mcp';
 
 /**
+ * Where the Levuche team's own MCP server answers: everything /mcp serves
+ * and `internalTools`. Only someone on the team gets in (stack.ts).
+ */
+export const TEAM_MCP_PATH = '/mcp-team';
+
+/**
  * The server as it names itself: on `initialize`, in its server card at
  * /mcp/server-card, and in mcp-listing/server.json for the MCP Registry
  * (catalog.test.ts checks the three agree). The description fits the
@@ -62,7 +70,7 @@ export const MCP_SERVER = {
   ],
 } as const;
 
-/** The app's own tools. */
+/** The app's own tools, the same list for every account. */
 export const agentTools = [
   ...readTools,
   ...searchFetchTools,
@@ -87,10 +95,23 @@ export const agentTools = [
   ...teamTools,
   buyTool,
   getRequest,
+];
+
+/**
+ * The Levuche team's own tools: showcases, showcase stories and leads. They
+ * are served at TEAM_MCP_PATH only, so /mcp neither lists them nor knows
+ * their names, and the public catalog leaves them out. Each one still
+ * checks who is calling (isStaff, isShowcasePublisher). A new tool for the
+ * team goes here, never in `agentTools`.
+ */
+export const internalTools = [
   ...showcaseTools,
   ...showcaseStoryTools,
   ...leadTools,
 ];
+
+/** What the team's server serves: every public tool and the team's own. */
+export const teamServerTools = [...agentTools, ...internalTools];
 
 /**
  * Buildbase's built-in tools the app serves: only the creator's own
@@ -114,8 +135,6 @@ export const TOOL_GROUPS = {
   team: 'Your team',
   billing: 'Buying',
   account: 'Account',
-  team_only: 'Levuche team only',
-  showcase_publishers: 'Showcase publishers only',
 } as const;
 type Group = keyof typeof TOOL_GROUPS;
 
@@ -190,25 +209,6 @@ const GROUP_OF: Record<string, Group> = {
   buy_site: 'billing',
   get_request: 'live',
   get_user_profile: 'account',
-  make_showcase: 'team_only',
-  share_showcase_link: 'team_only',
-  restore_showcase: 'team_only',
-  find_lead: 'team_only',
-  create_lead: 'team_only',
-  update_lead: 'team_only',
-  add_lead_account: 'team_only',
-  set_lead_status: 'team_only',
-  list_leads: 'team_only',
-  start_research_batch: 'team_only',
-  link_lead_site: 'team_only',
-  get_lead_page: 'team_only',
-  record_showcase_test: 'team_only',
-  list_showcase_stories: 'showcase_publishers',
-  get_showcase_story: 'showcase_publishers',
-  upload_showcase_picture: 'showcase_publishers',
-  save_showcase_story: 'showcase_publishers',
-  delete_showcase_story: 'showcase_publishers',
-  make_showcase_story: 'showcase_publishers',
 };
 
 /** A tool's group: the policy tools by name, the rest from GROUP_OF. */
