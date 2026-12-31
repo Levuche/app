@@ -14,6 +14,7 @@ import {
   type Verdict,
 } from './file-check.ts';
 import { fileLink } from './file-links.ts';
+import { lessonTranscript } from './lesson-text.ts';
 import { cuesToVtt } from './captions.ts';
 import { MAX_BYTES, PAGE_LIMITS, UNUSED_DAYS } from './media-limits.ts';
 import { courseMediaNight } from './media-night.ts';
@@ -519,6 +520,14 @@ test('captions: read, changed, checked, uploaded, taken away', async () => {
   ] as const)
     assert.equal(why(await media.saveCaptions(id, input)), reason);
 
+  const read = async (language: string) =>
+    lessonTranscript(bucket, await shop.media.tracks(id), language);
+  assert.deepEqual(await read('hi-IN'), {
+    text: 'xनमस्ते',
+    language: 'hi',
+    unchecked: false,
+  });
+  assert.equal((await read('fr'))?.text, 'Better words.');
   const typed = good(
     await media.saveTranscript(id, { language: 'en', text: ' What is said. ' })
   ).track;
@@ -531,6 +540,14 @@ test('captions: read, changed, checked, uploaded, taken away', async () => {
     why(await media.saveCaptions(id, { trackId: typed.id, text: vtt })),
     'bad-value'
   );
+  assert.equal((await read('hi'))?.text, 'What is said.', 'typed goes first');
+  const plain = await readyFilm(shop);
+  assert.deepEqual(
+    await lessonTranscript(bucket, await shop.media.tracks(plain.id), 'en'),
+    { text: 'Made-up words.', language: 'en', unchecked: true }
+  );
+  good(await media.remove(plain.id));
+  assert.equal(await lessonTranscript(bucket, [], 'en'), null);
   good(await media.removeCaptions(id, hindi.id));
   assert.equal(why(await media.removeCaptions(id, hindi.id)), 'gone');
   assert.equal(bucket.kept.size, 2);

@@ -10,6 +10,7 @@ for (const config of [
   'wrangler.jsonc',
   'sites/wrangler.jsonc',
   'pictures/wrangler.jsonc',
+  'courses-checker/wrangler.jsonc',
 ])
   for (const env of [undefined, 'dev'])
     test(`${config} (${env ?? 'production'}) keeps Issues on and visitors' details out of the logs`, () => {

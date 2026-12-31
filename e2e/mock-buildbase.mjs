@@ -79,6 +79,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { runSql } from '../src/test/analytics-engine.mjs';
 import { createAffiliates } from './stand-in-affiliates.mjs';
+import { standInMux } from './stand-in-mux.mjs';
 import { createSelling } from './stand-in-selling.mjs';
 
 // The same values are in e2e/auth.spec.ts.
@@ -486,6 +487,9 @@ const statsDown = new Set();
 const EXAMPLE_PICTURE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#c9b8a8"/></svg>';
 
+/** The video host of courses, under /mux (MUX_STAND_IN in e2e.env). */
+const mux = standInMux({ base: 'http://localhost:3101/mux' });
+
 async function readText(req) {
   let raw = '';
   for await (const chunk of req) raw += chunk;
@@ -497,6 +501,8 @@ createServer(async (req, res) => {
   res.on('finish', () =>
     console.log(`[mock-buildbase] ${req.method} ${path} ${res.statusCode}`)
   );
+  if (path.startsWith('/mux/') && (await mux.handle(req, res, path.slice(4))))
+    return;
   if (req.method === 'OPTIONS') {
     // A wildcard isn't honoured on requests that carry credentials, so the
     // headers the browser asks about are allowed by name.

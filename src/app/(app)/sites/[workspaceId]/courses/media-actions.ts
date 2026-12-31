@@ -109,6 +109,7 @@ export const saveTranscript = siteAction(
 export const videoUse = siteAction(
   'edit',
   { ...how, limited: false },
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- says how it's called
   async (access, _workspaceId: string) =>
     withFiles(access, (media) => media.videoUse())
 );

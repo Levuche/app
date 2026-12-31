@@ -51,7 +51,7 @@ import {
 import { HostDown, type VideoHost, type WatchLinks } from './video/host.ts';
 import { deleteRemoved } from './media-night.ts';
 import { syncVideo, uploadKey } from './video-sync.ts';
-import { limitsOf, useOf, type VideoUse, yearFrom } from './video-use.ts';
+import { limitsOf, measure, type VideoUse, yearFrom } from './video-use.ts';
 import { MEDIA_KINDS, type MediaKind, type TrackKind } from './words.ts';
 
 /** The queue courses-checker/ takes files off. */
@@ -140,7 +140,7 @@ export function courseMedia(parts: MediaParts) {
     }
   }
 
-  async function use(): Promise<{ all: VideoUse; known: boolean }> {
+  async function spent(): Promise<{ all: VideoUse; known: boolean }> {
     const [limits, stored, watched] = await Promise.all([
       limitsOf(db, parts.siteId),
       store.stored(),
@@ -152,7 +152,7 @@ export function courseMedia(parts: MediaParts) {
       ),
     ]);
     return {
-      all: useOf(stored.seconds, watched.ok ? watched.value : 0, limits),
+      all: measure(stored.seconds, watched.ok ? watched.value : 0, limits),
       known: watched.ok,
     };
   }
@@ -196,7 +196,7 @@ export function courseMedia(parts: MediaParts) {
       if (!host) return refuse('not-set-up', kind);
       if (seconds !== null && seconds > MAX_VIDEO_SECONDS)
         return refuse('too-long', kind);
-      const { all } = await use();
+      const { all } = await spent();
       if (all.watched.level === 'full') return refuse('watch-full', kind);
     } else if (!checker || (!signer && bytes > HERE_BYTES))
       return refuse('not-set-up', kind);
@@ -589,7 +589,7 @@ export function courseMedia(parts: MediaParts) {
 
     /** How much video the page uses. */
     async videoUse(): Promise<Done<VideoUse>> {
-      const { all, known } = await use();
+      const { all, known } = await spent();
       return known ? { ok: true, ...all } : refuse('try-again');
     },
   };

@@ -252,6 +252,16 @@ export interface SitesEnv
    */
   FILES?: FileBucket;
   /**
+   * Secrets: the video host's keys, the same as the app's (docs/DEPLOY.md,
+   * "Videos in courses"), for the nightly look at files in lessons.
+   */
+  MUX_TOKEN_ID?: string;
+  MUX_TOKEN_SECRET?: string;
+  MUX_SIGNING_KEY_ID?: string;
+  MUX_SIGNING_KEY?: string;
+  /** Secret: the team's Slack, as on the app; may be missing. */
+  TEAM_SLACK_WEBHOOK_URL?: string;
+  /**
    * Secrets: the Buildbase template ids of the own-domain reminder emails
    * (#590), "year ends soon" and "year ended". They differ between dev and
    * production; without them no reminder is sent (docs/DEPLOY.md).

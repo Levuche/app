@@ -94,7 +94,7 @@ export const yearFrom = (now: Date) =>
     .slice(0, 7);
 export const monthOf = (now: Date) => now.toISOString().slice(0, 7);
 
-const use = (seconds: number, limit: number): Use => {
+const level = (seconds: number, limit: number): Use => {
   const minutes = Math.ceil(seconds / 60);
   return {
     minutes,
@@ -108,17 +108,17 @@ const use = (seconds: number, limit: number): Use => {
   };
 };
 
-export const useOf = (
+export const measure = (
   storedSeconds: number,
   watchedSeconds: number,
   limits: VideoLimits
 ): VideoUse => ({
-  stored: use(storedSeconds, limits.storedMinutes),
-  watched: use(watchedSeconds, limits.watchedMinutes),
+  stored: level(storedSeconds, limits.storedMinutes),
+  watched: level(watchedSeconds, limits.watchedMinutes),
 });
 
 /** Every page that keeps or shows video, with its use and limits. */
-export async function useOfAll(
+export async function measureAll(
   env: LearningEnv & { DB: D1Database },
   now = new Date()
 ): Promise<Map<string, { storedSeconds: number; use: VideoUse }>> {
@@ -135,7 +135,7 @@ export async function useOfAll(
         siteId,
         {
           storedSeconds,
-          use: useOf(
+          use: measure(
             storedSeconds,
             watched.get(siteId) ?? 0,
             toLimits(own.get(siteId))
@@ -161,7 +161,7 @@ export async function courseSalesPaused(
     limitsOf(env.DB, siteId),
     learningJobs(learningDb(env)).playedSince(siteId, yearFrom(now)),
   ]);
-  return useOf(0, seconds, limits).watched.level === 'full';
+  return measure(0, seconds, limits).watched.level === 'full';
 }
 
 /** A month's video for all of Levuche in dollars, at the host's list prices. */

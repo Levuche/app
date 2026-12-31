@@ -43,7 +43,7 @@ const plain = (text: string) =>
     .replace(/<[^<>]*>/g, '')
     .replace(/\{\\[^{}]*\}/g, '')
     .replace(/&(?:amp|lt|gt|nbsp|lrm|rlm);/g, (one) => ENTITIES[one])
-    // eslint-disable-next-line no-control-regex -- they're what goes
+
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f\u2028\u2029]/g, '')
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
@@ -140,7 +140,7 @@ export function cleanTranscript(text: unknown): string | null {
   if (typeof text !== 'string') return null;
   const clean = text
     .replace(/\r\n?/g, '\n')
-    // eslint-disable-next-line no-control-regex -- they're what goes
+
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
     .replace(/[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')

@@ -24,7 +24,7 @@ import {
 import { videoUseEmail } from './video-use-email.ts';
 import { HostDown, type VideoHost } from './video/host.ts';
 import { dropRefused, removeAtHost, syncVideo } from './video-sync.ts';
-import { costOf, monthOf, useOfAll, type VideoUse } from './video-use.ts';
+import { costOf, monthOf, measureAll, type VideoUse } from './video-use.ts';
 
 export interface NightParts {
   env: LearningEnv & { DB: D1Database };
@@ -169,16 +169,19 @@ export async function courseMediaNight(parts: NightParts) {
       await jobs.toDelete(EACH_NIGHT)
     );
   });
-  await part('video use', async () => {
-    const learning = learningJobs(learningDb(env), clock);
-    const month = monthOf(now);
-    const all = await useOfAll(env, now);
-    for (const [siteId, { storedSeconds, use }] of all) {
-      if (storedSeconds) await learning.setStored(siteId, month, storedSeconds);
-      if (await warnPage(parts, siteId, use, month, now)) night.warned += 1;
-    }
-    await warnTeam(parts, await learning.videoUseOfAll(month), month, now);
-  });
+  // Without it, between a deploy's first steps, there is nothing to count.
+  if (env.LEARNING_DB)
+    await part('video use', async () => {
+      const learning = learningJobs(learningDb(env), clock);
+      const month = monthOf(now);
+      const all = await measureAll(env, now);
+      for (const [siteId, { storedSeconds, use }] of all) {
+        if (storedSeconds)
+          await learning.setStored(siteId, month, storedSeconds);
+        if (await warnPage(parts, siteId, use, month, now)) night.warned += 1;
+      }
+      await warnTeam(parts, await learning.videoUseOfAll(month), month, now);
+    });
   return night;
 }
 

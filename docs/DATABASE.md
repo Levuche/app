@@ -165,6 +165,8 @@ events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385
 `course` ([COURSES.md](COURSES.md#tables) has a line for each), and
 `0117_course_selling.sql` adds what a course's sale card showed and lets
 `ops_flags` hold more than selling's switch (`courses`).
+`0118_course_files.sql` adds since when nothing shows a lesson's file, and
+`course_limits`, a page's own limits where the team gave it others.
 `0114_page_tools.sql` adds the tools on a page, who changed them and the
 team’s stops ([SITES.md](SITES.md#tools-on-a-page)).
 `0111_buyer_erasures.sql` is for `buyer_erasures`, which buyers' orders

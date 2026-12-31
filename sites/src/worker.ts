@@ -30,6 +30,9 @@ import { clearBuyerAccess } from '../../src/lib/selling/buyer-access';
 import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
 import { mailFromSellerOn } from '../../src/lib/selling/mail-from';
 import { runMemberNight } from '../../src/lib/selling/member-notices';
+import type { CourseBucket } from '../../src/lib/courses/file-check';
+import { courseMediaNight } from '../../src/lib/courses/media-night';
+import { videoHost } from '../../src/lib/courses/video/settings';
 import { eraseMissedBuyers } from './erased-buyers';
 import { fillSellerIds } from './fill-seller-ids';
 import { handleBase } from './locate';
@@ -59,6 +62,8 @@ async function answer(
     return failed(request, env, render);
   }
 }
+
+const NIGHTLY_CRON = '0 3 * * *';
 
 /**
  * The nightly job (#460, Cron Trigger at 03:00 UTC): yesterday's page stats
@@ -155,6 +160,29 @@ async function nightly(env: SitesEnv) {
   console.log(JSON.stringify({ message: 'Old email sends', cleared: signups }));
   const summaries = await clearOldSummaries(env.DB).catch(() => 'failed');
   console.log(JSON.stringify({ message: 'Old summaries', cleared: summaries }));
+}
+
+/**
+ * Files in lessons (docs/COURSES.md, "Files"), beside the nightly job:
+ * videos no message told us of, unused files, how much video was used. It
+ * asks no switch, since people who have a course keep it.
+ */
+async function courseFiles(env: SitesEnv) {
+  if (!env.FILES) return;
+  const night = await courseMediaNight({
+    env,
+    bucket: env.FILES as unknown as CourseBucket,
+    host: videoHost({
+      MUX_TOKEN_ID: env.MUX_TOKEN_ID,
+      MUX_TOKEN_SECRET: env.MUX_TOKEN_SECRET,
+      MUX_SIGNING_KEY_ID: env.MUX_SIGNING_KEY_ID,
+      MUX_SIGNING_KEY: env.MUX_SIGNING_KEY,
+    }),
+    mail: mailConfig(env),
+    appUrl: env.APP_URL || 'https://app.levuche.com',
+    slack: env.TEAM_SLACK_WEBHOOK_URL,
+  });
+  console.log(JSON.stringify({ message: 'Course files', ...night }));
 }
 
 /**
@@ -356,6 +384,7 @@ const worker = {
       context.waitUntil(emailTools(env));
       context.waitUntil(teamSummaries(env));
     }
+    if (controller.cron === NIGHTLY_CRON) context.waitUntil(courseFiles(env));
     context.waitUntil(
       controller.cron === BUYER_EMAIL_CRON
         ? buyerEmails(env)
