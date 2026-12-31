@@ -510,6 +510,10 @@ export const COURSE_WORDS = {
     addTeacher: 'Add a teacher',
     teacherName: 'Name',
     teacherAbout: 'About them',
+    picture: 'Add a picture',
+    pictureOther: 'Another picture',
+    pictureSending: 'Sending the picture…',
+    pictureRemove: 'Take the picture out',
     claims: 'Promises about money, health or results',
     claimsHint:
       'If you say “earn more” or “lose weight” anywhere, write it here with your proof. Without proof the course can’t be published.',
