@@ -1,0 +1,423 @@
+# Courses
+
+Creators write a course of lessons, quizzes and assignments and sell it, or
+give it away, from their page. This file is for whoever builds a part of it:
+the rules, the tables in short, and every function to call. Nobody writes SQL
+for a course's tables anywhere but in `src/lib/courses/`.
+
+What is here today: the tables, the rules and the stores. No screen, no page
+and no sale yet, and `COURSES` is off ([The switch](#the-switch)).
+
+## The parts
+
+- **Buildbase** sells: price, places, codes, refunds, and who was granted
+  what (item type `course`, an `access` benefit on `levuche_course`).
+- **The app's database** (`DB`): what a creator writes and sells.
+- **The learners' database** (`LEARNING_DB`, `migrations-learning/`): who may
+  come in and what they have done. Databases of their own, so no statement
+  and no batch names tables of both ([DATABASE.md](DATABASE.md)). Ids point
+  from one to the other without keys.
+- **The rules** (`access.ts`, `progress.ts`, `opens.ts`, `clocks.ts`,
+  `publish-rules.ts`) are plain functions with no database and no fetch. The
+  app, the sites Worker and the player ask the same ones.
+
+## Rules
+
+1. **One reason to come in is enough.** A row of `course_access` counts once
+   it has started, until it ends, unless it was taken back or a hold on it is
+   open. A refund ends that reason. What was learned stays.
+2. **What this code can't read is shut**: a kind, a state, a rule, a field in
+   a lesson's rules, a lesson whose section is missing, a price for people it
+   can't tell. The app may be older than the row, after going back a release.
+   The one exception shows less, never more: facts and extras it can't read
+   are left out.
+3. **A section's rules hold for all in it**, beside each lesson's own, and all
+   of them must hold. So does "must be done" and "free to see".
+4. **A message from Buildbase is a hint.** Read the grant again, then call
+   `writeGrant` with when that read _began_: an older read never undoes a
+   newer one. When Buildbase doesn't answer, people who are in stay in, and
+   somebody new is told "try again", never "you haven't bought this".
+5. **An email counts once it's proved.** Anyone can type another person's at
+   a checkout, so a purchase gets a learner of its own, known by its order
+   (`forOrder`), until that person signs in or opens a link in that inbox
+   (`prove`). Then the two become one. Never look up a typed email.
+6. **What a tier opens is in `course_offers.opens_json` only**, read live. The
+   copy in `course_access` is proof of the sale. A lesson that leaves a tier
+   stays with those who bought before when the creator says `keep`.
+7. **A publish is whole or not at all.** It takes the draft that was read
+   (`draft_rev`), the release and the tiers as they were then. Of two presses
+   one wins and the other is told `changed`. Versions and releases never
+   change (triggers).
+8. **Counts are worked out again from the rows**, never plus one. The day
+   somebody finished stays when lessons are added.
+9. **A shut lesson's text, files and video address never leave the server.**
+   `standingOf` gives `inside: null` when the course is shut; ask
+   `inside.itemOpen(id)` before `reader.version` or `reader.mediaOf`, and send
+   a body through `withoutAnswers`.
+10. **What a named person watched goes to nobody else**: no outside script,
+    pixel or referrer on a learner's page.
+11. **A price's group is of the same course as its tier** (two keys).
+12. **No name, email, address or network address of a learner** is in either
+    database. An email is a keyed hash. The one name, on a certificate, is
+    typed by the learner, sealed, and erased when they ask.
+13. **An email's row is written before it's sent** (`queueSend`, then
+    `claimSend`): never twice.
+
+A later seller of a page never sees the last one's courses, files or
+students. Those courses close to new buyers, and people who have one keep it
+(`setSeller`).
+
+## Who may open what
+
+```ts
+const live = await courseReader(env.DB).live(courseId); // null: no such course
+const store = learningStore(learningDb(env), {
+  sellerId: live.course.sellerId,
+});
+const standing = await standingOf(store, live, learnerId, now);
+if (!standing.open.open) return shutPage(standing.open); // why, and since when
+await store.enter(standing.enrolment.id, live.course.timezone); // their clocks
+standing.inside.itemOpen(itemId); // open, or all it waits for and when
+```
+
+Wrap what asks the learners' database in `orTryAgain`: without the binding,
+or when the database doesn't answer, it says `try-again`.
+
+A course that can't be opened says why: `not-published`, `ended`,
+`taken-down`, `gone`; or of the best of somebody's ways in: `held`,
+`not-started`, `ended`, `revoked`, `unknown`; or `none`. A lesson says
+`not-here`, `not-in-tier`, or `waits` with everything it waits for: `later`,
+`no-clock`, `after-item`, `pass-item`, `by-hand`, `after-finish`, `unknown`.
+
+After anything is done (`setDone`, a grade, a film watched far enough), call
+`recount`. It's also the answer to a new release: the count says which release
+it's from.
+
+A course's `finish` rules may name lessons. Somebody whose tier hasn't one of
+those never finishes, on purpose: the rule is the creator's. "All that must be
+done" counts only what their tier has.
+
+## Tables
+
+The app's database (`migrations/0116_courses.sql`), all of a site and a
+seller:
+
+| Table                  | One row per                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `courses`              | course: its details, what buyers are told, finish rules, state, the draft's number                     |
+| `course_items`         | section, lesson, quiz or assignment of the draft, in one tree of three levels at most                  |
+| `course_item_versions` | lesson as it was published; frozen                                                                     |
+| `course_releases`      | press of Publish: the whole outline and the facts; frozen                                              |
+| `course_runs`          | group; each course has one open one, dated groups come later                                           |
+| `course_offers`        | tier: what it opens, how long, extras, refund rules. No amount                                         |
+| `course_prices`        | way to pay for a tier: one Buildbase variant. No amount                                                |
+| `course_certificates`  | kind of certificate: what it needs and how it looks                                                    |
+| `course_media`         | video, sound, PDF, file or picture inside a lesson; private, apart from `files`                        |
+| `course_media_tracks`  | captions, chapters or transcript of one                                                                |
+| `course_media_uses`    | place that shows a file: a draft, a published version, a trailer, a logo, a reply. Unused files can go |
+
+`0117_course_selling.sql` adds `sale_confirmations.course`, what a course's
+Put on sale card showed beside its price (no code writes it yet), and makes
+`ops_flags` and `selling_switches` again so a new switch needs no migration.
+
+The learners' database (`migrations-learning/0001_learning.sql`):
+
+| Table                | One row per                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `learners`           | person at one seller. Not the buyer, and not an email                              |
+| `learner_identities` | way to recognise one: an order, an account, a hashed email with when it was proved |
+| `enrolments`         | pass of one person through one course; starting again is a new one                 |
+| `course_access`      | reason to come in, with the terms as bought                                        |
+| `access_holds`       | reason to be shut out for now; several at once, each ends alone                    |
+| `course_exceptions`  | rule for one learner: open early, more tries, needn't do it                        |
+| `item_progress`      | lesson somebody opened: ticks, done, passed, best score                            |
+| `play_progress`      | film for one learner: one bit for each 5 seconds watched                           |
+| `learning_events`    | fact that matters, for the team and for a dispute; only added to                   |
+| `attempts`           | try at a quiz or an assignment                                                     |
+| `attempt_answers`    | answer in one                                                                      |
+| `certificates`       | certificate given; only its name and its end can change                            |
+| `course_sends`       | email about a course, due or sent                                                  |
+| `play_sessions`      | player that is playing now: two at most                                            |
+| `video_use_months`   | page and month: seconds stored and played, for limits and the cost alarm           |
+
+## State words
+
+- A course: `draft`, `published`, `closed_to_new` (nobody new; those in stay),
+  `ending` (open through `ends_on`), `ended`, `taken_down` (by the team).
+- A tier or a price: `draft`, `on_sale`, `closed`. A tier that was on sale is
+  never a draft again.
+- A group: `draft`, `open`, `full`, `running`, `finished`, `cancelled`.
+- A certificate's kind: `on`, `off`.
+- A file: `waiting`, `uploading`, `processing`, `ready`, `failed`, `replaced`,
+  `removed`; and looked at for malware: `waiting`, `clear`, `blocked`. Shown
+  only when it's ready (or replaced) and clear: `mediaReady`.
+- A hold: `late_payment` and `dispute`, which only Buildbase's answer starts
+  and ends; `by_creator` and `by_team`, which only they end.
+- Taken back: `refund`, `dispute_lost`, `unpaid`, or `other` for a word of
+  Buildbase's we don't know. Pass `other`, never null: null lets them in.
+- A try: `open`, `sent`, `needs_review`, `sent_back`, `graded`, `abandoned`.
+- Every other list is in `words.ts`. A word with a higher number is known and
+  refused until that release.
+
+## Functions
+
+Stores of the creator's side take `(db, { workspaceId })` and see that
+workspace's page and its seller of now. They check no role: the caller did
+([ROLES.md](ROLES.md)). A refusal is `{ ok: false, reason }`: `gone` (not
+there, or not theirs), `changed` (read it again), `bad-value` with `problems`.
+
+### `courseStore` (content-store.ts)
+
+| Function       | What it does                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `list`         | The page's courses, the newest first                                                                      |
+| `course`       | One course                                                                                                |
+| `create`       | A new course as a draft, with its open group; `no-seller` before Start selling                            |
+| `saveDetails`  | Saves some details; `seen` is what the screen showed of them                                              |
+| `outline`      | The draft's sections and lessons, in reading order, without their text                                    |
+| `item`         | One of them with its text                                                                                 |
+| `addItem`      | Adds one, after another or at the end; takes the course's `draftRev`                                      |
+| `saveItem`     | Saves a title, rules or text; takes the lesson's own `rev`, so two teachers can work at once              |
+| `moveItem`     | Moves one, with all in it                                                                                 |
+| `removeItem`   | Takes one out of the draft, with all in it; what was learned stays                                        |
+| `removedItems` | What was taken out                                                                                        |
+| `putBackItem`  | Puts one back with what went at the same moment                                                           |
+| `checkPublish` | What stands in the way, lessons a tier would lose, whether anything changed                               |
+| `publish`      | Puts the draft live; `not-ready` with `stops`, `tier-loses` until `oldBuyers` is `keep` or `take`         |
+| `releases`     | What was published and when                                                                               |
+| `setState`     | Closes it to new buyers, opens it again, ends it now or on a day                                          |
+| `remove`       | Takes a course away; refused while it's on sale or anyone may come in (`anyoneIn` of the learners' store) |
+
+`takeDownCourse` is the team's: down, or back and closed to new buyers.
+
+### `saleStore` (sale-store.ts)
+
+| Function              | What it does                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `offers`, `offer`     | The tiers, closed ones too; one of them                                                      |
+| `addOffer`            | A new tier, as a draft                                                                       |
+| `saveOffer`           | Saves one for all who have it; takes its `termsRev`, and `oldBuyers` as a publish does       |
+| `orderOffers`         | Puts them in an order                                                                        |
+| `setOfferState`       | On sale (it must say how long access lasts and what is paid back), or closed with its prices |
+| `prices`, `price`     | The prices, by tier; one of them                                                             |
+| `addPrice`            | A new way to pay, as a draft                                                                 |
+| `savePrice`           | Its name, another length of access, who may use it                                           |
+| `linkPrice`           | Ties it to Buildbase's item and variant; `taken` when another price has that one             |
+| `setPriceState`       | On sale once it's linked and its tier is; or off                                             |
+| `runs`                | The groups                                                                                   |
+| `savePlaces`          | How many may be in a group at once, whatever they paid                                       |
+| `certificates`        | The kinds of certificate                                                                     |
+| `certificate`         | One of them                                                                                  |
+| `addCertificate`      | A new kind, off                                                                              |
+| `saveCertificate`     | Saves one; those given out stay as they were, and their logo is kept                         |
+| `setCertificateState` | Starts or stops giving it                                                                    |
+
+`notSellable` says what a tier's terms still miss.
+
+### `mediaStore` and `mediaJobs` (media-store.ts)
+
+| Function       | What it does                                                                       |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `add`          | A row for a file on its way                                                        |
+| `get`, `list`  | One file; the page's files, the newest first                                       |
+| `stored`       | Bytes and seconds kept, for limits                                                 |
+| `rename`       | Another file name                                                                  |
+| `uses`         | Where it's shown                                                                   |
+| `remove`       | Marks it to be deleted; `in-use` while a draft or a published version shows it     |
+| `useInAttempt` | The files in a teacher's reply to a try                                            |
+| `tracks`       | Its captions, chapters and transcripts                                             |
+| `saveTrack`    | Keeps one, in place of the one in that language, and answers the old key to delete |
+| `checkTrack`   | Somebody read the captions and says they're right                                  |
+| `removeTrack`  | Takes one away, and answers its key                                                |
+| `byStoreKey`   | (jobs) The file of a video host's message                                          |
+| `update`       | (jobs) What the host or the malware check said                                     |
+| `removeUnused` | (jobs) Marks files nothing shows any more                                          |
+| `toDelete`     | (jobs) Files whose bytes must go now, with their tracks' keys                      |
+| `forget`       | (jobs) Their bytes are gone: the rows too                                          |
+| `freeAttempts` | (jobs) Replies to these tries are gone                                             |
+
+`mediaReady` says whether a learner may be shown a file. `courseFileKey` and
+`courseTrackKey` are their names in the private bucket, `tracksOf` the tracks
+of several files.
+
+### `courseReader` (course-reader.ts)
+
+Only what was published, held to no workspace: settle who is asking first.
+
+| Function  | What it does                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `live`    | The course, its live release, every tier, its open group and its kinds of certificate, at one moment               |
+| `release` | An older release                                                                                                   |
+| `version` | A published lesson's text, by the version the release names                                                        |
+| `mediaOf` | The files that version shows, with their captions                                                                  |
+| `sold`    | What a purchase bought, by Buildbase's item and variant. Null results: not a course                                |
+| `onSale`  | Tiers and prices to be bought now. Ask `coursesOpen` first, and don't show a `by_link_only` price without its link |
+
+`courseNow` and `heldBy` turn those into what the rules ask for.
+
+### `learningStore` (learning-store.ts), with `learnerStore` in it
+
+Takes `(learningDb(env), { sellerId })` and sees that seller's people only.
+
+Who somebody is:
+
+| Function       | What it does                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| `forOrder`     | The learner of a purchase, by its order alone                                                        |
+| `forInvite`    | The learner a creator lets in by email; found by `prove` once that inbox was opened                  |
+| `byOrderLink`  | Whom the link after paying opens; `sign-in` once they have proved who they are                       |
+| `byProof`      | The learner with a proved email or account; makes nobody                                             |
+| `prove`        | A sign-in, or a link opened in their inbox: every record that is them becomes one, and it's answered |
+| `join`         | Joins two records whole; `prove` does it                                                             |
+| `learner`      | One learner                                                                                          |
+| `setPlace`     | Their language and time zone                                                                         |
+| `setReminders` | No more lesson reminders, or again                                                                   |
+
+Ways in:
+
+| Function      | What it does                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| `writeGrant`  | Writes what Buildbase says of a grant, read again just now; makes the row and the pass the first time |
+| `ways`        | Every way in to a course's group, closed ones too                                                     |
+| `allWays`     | To any of the seller's courses                                                                        |
+| `waysOfOrder` | Of one order                                                                                          |
+| `access`      | One of them                                                                                           |
+| `letIn`       | Lets somebody in by hand, to all or to a tier that was ever on sale                                   |
+| `changeEnd`   | Another end, for access given by hand only                                                            |
+| `shutOut`     | Shuts one way in for now, by the creator or the team                                                  |
+| `letBackIn`   | Ends that                                                                                             |
+| `moveAccess`  | A gift is claimed: the row moves                                                                      |
+| `anyoneIn`    | Whether anyone may enter a course now                                                                 |
+| `peopleIn`    | How many are in a group, each once, for its places                                                    |
+
+A pass, and lessons:
+
+| Function          | What it does                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `currentPass`     | A learner's pass in a group                                                                        |
+| `passes`          | Every pass of one learner                                                                          |
+| `enrolment`       | One pass                                                                                           |
+| `enter`           | They came in: the first time, their own clocks start and access that counts from then gets its end |
+| `startAgain`      | A clean pass; the old one and its certificate stay                                                 |
+| `writeCount`      | Keeps a count; `recount` calls it                                                                  |
+| `progress`        | What they've done, by lesson                                                                       |
+| `openItem`        | A lesson was opened; ask `itemOpen` first                                                          |
+| `addActive`       | Real time spent in one                                                                             |
+| `saveMark`        | Ticks and answers inside a lesson, one block's                                                     |
+| `setDone`         | Done, passed, or both; the first day and the best score stay                                       |
+| `clearDone`       | Takes back their own "Mark as done"                                                                |
+| `exceptions`      | One learner's own rules                                                                            |
+| `addException`    | Opens a lesson or a section early, gives more tries, or says a lesson needn't be done              |
+| `removeException` | Takes one back                                                                                     |
+
+Films, quizzes, certificates and the rest:
+
+| Function           | What it does                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `films`            | What was watched, and where to go on                                                |
+| `saveFilm`         | Adds what was just watched; two devices lose nothing                                |
+| `startPlaying`     | A film starts; the third at once stops the oldest                                   |
+| `keepPlaying`      | Every few seconds; false means stop                                                 |
+| `stopPlaying`      | It ended                                                                            |
+| `startAttempt`     | Starts a try, or answers the open one; `no-tries`                                   |
+| `saveAnswer`       | Keeps one answer while the try is open                                              |
+| `sendAttempt`      | Sends it with the marks our server gave                                             |
+| `attempt`          | One try                                                                             |
+| `attempts`         | Every try at a lesson                                                               |
+| `answers`          | The answers of one, with their marks                                                |
+| `waiting`          | Work a person must look at, the longest waiting first                               |
+| `gradeAttempt`     | A person's marks and words                                                          |
+| `sendBack`         | Back to do again                                                                    |
+| `issueCertificate` | Gives one, once for a pass and a kind; `standing.inside.due` says which             |
+| `certificatesOf`   | Every certificate of one learner                                                    |
+| `nameCertificate`  | The sealed name on it, and whether its page shows it                                |
+| `endCertificate`   | It counts no more                                                                   |
+| `queueSend`        | Writes that an email is due; false when it was written before                       |
+| `skipSends`        | Emails still to come aren't wanted any more                                         |
+| `record`           | Keeps a fact, with no name in it                                                    |
+| `events`           | What happened in a pass and to its ways in: the team's list, and proof in a dispute |
+| `students`         | People in a course, the last seen first; or those who never came                    |
+
+### `learningJobs` (learning-jobs.ts)
+
+Over every seller, so never for a person's request.
+
+| Function            | What it does                                                                      |
+| ------------------- | --------------------------------------------------------------------------------- |
+| `sendsDue`          | Emails due now. Ask for access and money first, then the rest, 60 a minute in all |
+| `claimSend`         | Takes one before sending it; only the job told true sends                         |
+| `settleSend`        | It went, or it won't go and why                                                   |
+| `accessEnding`      | Access that ends between two moments                                              |
+| `toRecheck`         | Purchases Buildbase confirmed longest ago: read them again, then `writeGrant`     |
+| `notCounted`        | Passes whose count is from another release: `recount` each                        |
+| `sweepPlaying`      | Clears who was playing a day ago                                                  |
+| `certificateByCode` | A certificate for its public page; show the name only when `namePublic`           |
+| `addPlayed`         | Adds seconds a page's learners watched in a month                                 |
+| `setStored`         | The most a page kept in a month                                                   |
+| `videoUse`          | Both, for one page                                                                |
+| `videoUseOfAll`     | Both, for all of Levuche                                                          |
+| `claimWarning`      | The month's one warning                                                           |
+
+### The rest
+
+| Function                                             | File               | What it does                                                                           |
+| ---------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| `standingOf`                                         | `standing.ts`      | Where one learner stands: may they come in, what is open, done and due. Writes nothing |
+| `recount`                                            | `standing.ts`      | The same, and keeps the count; `finishedNow` is true once                              |
+| `shutForAll`                                         | `standing.ts`      | Whether the course itself is shut, for a page that knows nobody                        |
+| `courseShut`, `wayShut`, `courseOpen`                | `access.ts`        | Why a course, a way in, or all of them don't count now                                 |
+| `endOfAccess`                                        | `access.ts`        | When a length of access ends                                                           |
+| `itemOpen`, `outlineOpen`, `waitsFor`                | `access.ts`        | One lesson, all of them, one rule                                                      |
+| `mayPreview`                                         | `access.ts`        | A free lesson, for somebody we don't know                                              |
+| `nextOpening`                                        | `access.ts`        | The next lesson that opens by itself, for its one email                                |
+| `openedByHand`, `triesLeft`, `todayIn`               | `access.ts`        | What a creator opened, tries left, the course's own day                                |
+| `placesOf`, `stepsOf`                                | `opens.ts`         | An outline to ask, and what in it can be done                                          |
+| `tierOpens`, `oldBuyerKeeps`, `holds`, `lostBy`      | `opens.ts`         | What a tier opens, what an old buyer keeps, both, and what a tier lost                 |
+| `completionOf`, `doneBy`, `markedByLearner`          | `progress.ts`      | How a lesson is done, whether it is, whether they say so themselves                    |
+| `isRequired`, `itemDone`, `itemPassed`               | `progress.ts`      | Must it be done, is it, was it passed                                                  |
+| `countOf`, `certificateDue`                          | `progress.ts`      | How far they are, whether a kind of certificate is due                                 |
+| `canComplete`, `canPass`, `needsPerson`              | `progress.ts`      | Whether that can ever happen, and whether a person must mark it                        |
+| `publishProblems`, `offerProblems`                   | `publish-rules.ts` | What stands in the way of a course, or of a tier                                       |
+| `bitsOf`, `joinBits`, `secondsIn`, `percentWatched`  | `watched.ts`       | A film's watched parts                                                                 |
+| `dayIn`, `momentOf`, `endOfDay`                      | `clocks.ts`        | Days and moments in a time zone                                                        |
+| `daysAfter`, `lengthAfter`, `isZone`                 | `clocks.ts`        | So many days or months on, and whether a zone is one                                   |
+| `courseKeys`, `emailKeys`                            | `keys.ts`          | The Worker's secrets, and an email's hash for one seller                               |
+| `sealName`, `openName`                               | `keys.ts`          | The name on a certificate                                                              |
+| `newId`, `isId`, `slugFrom`                          | `ids.ts`           | Our ids, and a course's short name                                                     |
+| `newCertificateCode`, `readCertificateCode`          | `ids.ts`           | A certificate's code, and one as people type it                                        |
+| `learningDb`, `orTryAgain`                           | `learning-db.ts`   | The one door to the learners' database, and "try again"                                |
+| `eraseCourseOrders`, `eraseLearners`                 | `erase.ts`         | Forgets buyers by their orders, or learners                                            |
+| `eraseSellers`, `sitesWithPeople`                    | `erase.ts`         | For a page removed for good                                                            |
+| `check…` and `read…`                                 | `words.ts`         | Each JSON column as sent (all slips named), and as stored (never throws)               |
+| `withoutAnswers`, `shownFacts`                       | `words.ts`         | A body and facts as others may see them                                                |
+| `mediaIn`, `toStored`, `isWord`, `isDay`, `isMoment` | `words.ts`         | Files in a body, a JSON column's text, and small checks                                |
+
+## The switch
+
+`coursesOn(env)` (`src/lib/selling/switches.ts`) is the deploy's `COURSES`:
+off, there is no course screen and no course section. `coursesOpen` also asks
+selling's own switches and `ops_flags.courses`, which the team flips with no
+deploy (`setCoursesSwitch`; no button yet). Off, no course is sold. People who
+have one keep it: a learner's page never asks either.
+
+## Erasing
+
+- Buildbase erased a buyer: `eraseOrders` forgets their learning with their
+  orders. Somebody who bought for themselves is forgotten whole at that
+  seller. The giver of a gift isn't the one who learns, so only the tie to
+  them goes. While the learners' database can't be asked, the erasure isn't
+  called done, and is tried again.
+- "Delete my learning data" on a learner's page (to come) calls
+  `eraseLearners`.
+- A page removed for good: `purgeDeletedSites` leaves one alone while anybody
+  may come in, or while nobody can tell. Then its lesson files, its people and
+  its courses go; films stay marked as removed for the job that deletes them
+  at the video's host.
+
+## Tests
+
+`courseWorld()` (`src/test/course-world.ts`) makes a page that sells, both
+databases and every store, with a clock the test moves.
+`scenarios.test.ts` has twenty stories (two purchases, refunds, two devices,
+two publishes), `shapes.test.ts` builds whole courses of many kinds and learns
+them, `docs.test.ts` keeps this file whole.
