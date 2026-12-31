@@ -33,6 +33,13 @@ import {
 /** Where a lesson's file is in the private bucket. */
 export const COURSE_FILES = 'course-files/';
 export const courseFileKey = (id: string) => `${COURSE_FILES}${id}`;
+/**
+ * Where a file waits until it was looked at for malware. Only then is it
+ * copied to its own key, so nothing under that one was never checked, and
+ * whoever still holds the upload's address can't change it there.
+ */
+export const COURSE_UPLOADS = `${COURSE_FILES}incoming/`;
+export const courseUploadKey = (id: string) => `${COURSE_UPLOADS}${id}`;
 export const courseTrackKey = (mediaId: string, trackId: string) =>
   `${COURSE_FILES}${mediaId}/${trackId}`;
 
@@ -135,7 +142,9 @@ export interface NewMedia {
   storeKey: string;
   fileName: string;
   mime?: string | null;
+  /** As promised, until the file is here. */
   bytes?: number | null;
+  seconds?: number | null;
   by: string;
 }
 export interface MediaChanges {
@@ -218,7 +227,35 @@ export function mediaStore(
       return results.map(toMedia);
     },
 
-    /** Room taken: bytes in our bucket, and seconds at the video's host. */
+    /** Some files by id, the newest first; those not theirs are left out. */
+    async some(ids: readonly string[]): Promise<Media[]> {
+      const { results } = await db
+        .prepare(
+          `SELECT ${MEDIA_COLUMNS} FROM course_media m
+           WHERE ${MINE} AND m.id IN (SELECT value FROM json_each(?2))
+           ORDER BY m.created_at DESC, m.id`
+        )
+        .bind(workspaceId, JSON.stringify(ids))
+        .all<MediaRow>();
+      return results.map(toMedia);
+    },
+
+    /** How many uploads were started since a moment, gone ones too. */
+    async startedSince(since: string): Promise<number> {
+      const row = await db
+        .prepare(
+          `SELECT count(*) AS n FROM course_media m JOIN sites s ON s.id = m.site_id
+           WHERE s.workspace_id = ?1 AND m.created_at > ?2`
+        )
+        .bind(workspaceId, since)
+        .first<{ n: number }>();
+      return row?.n ?? 0;
+    },
+
+    /**
+     * Room taken or promised: bytes in our bucket, and seconds at the
+     * video's host. One that failed takes none.
+     */
     async stored(): Promise<{ bytes: number; seconds: number }> {
       const row = await db
         .prepare(
@@ -226,7 +263,7 @@ export function mediaStore(
                AS bytes,
              coalesce(sum(CASE WHEN m.store <> 'r2' THEN m.seconds END), 0)
                AS seconds
-           FROM course_media m WHERE ${MINE}`
+           FROM course_media m WHERE ${MINE} AND m.state <> 'failed'`
         )
         .bind(workspaceId)
         .first<{ bytes: number; seconds: number }>();
@@ -242,8 +279,8 @@ export function mediaStore(
       const { meta } = await db
         .prepare(
           `INSERT INTO course_media (id, site_id, seller_id, kind, state, store,
-             store_key, file_name, mime, bytes, created_by, created_at)
-           SELECT ?2, s.id, s.seller_ref, ?3, 'waiting', ?4, ?5, ?6, ?7, ?8, ?9, ?10
+             store_key, file_name, mime, bytes, created_by, created_at, seconds)
+           SELECT ?2, s.id, s.seller_ref, ?3, 'waiting', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
            FROM sites s WHERE s.workspace_id = ?1 AND s.status != 'deleted'
              AND s.seller_ref IS NOT NULL`
         )
@@ -257,7 +294,8 @@ export function mediaStore(
           input.mime ?? null,
           input.bytes ?? null,
           input.by,
-          now()
+          now(),
+          input.seconds ?? null
         )
         .run();
       return meta.changes ? id : null;
@@ -468,6 +506,13 @@ export function mediaJobs(
   clock: () => Date = () => new Date()
 ) {
   const now = () => clock().toISOString();
+  const some = async (where: string, ...values: (string | number)[]) =>
+    (
+      await db
+        .prepare(`SELECT ${MEDIA_COLUMNS} FROM course_media m WHERE ${where}`)
+        .bind(...values)
+        .all<MediaRow>()
+    ).results.map(toMedia);
   return {
     async byStoreKey(store: string, key: string): Promise<Media | null> {
       const row = await db
@@ -480,8 +525,24 @@ export function mediaJobs(
       return row && toMedia(row);
     },
 
-    /** Writes what a host or a check said. False when it's gone or removed. */
-    async update(id: string, changes: MediaChanges): Promise<boolean> {
+    async byId(id: string): Promise<Media | null> {
+      const row = await db
+        .prepare(`SELECT ${MEDIA_COLUMNS} FROM course_media m WHERE m.id = ?1`)
+        .bind(id)
+        .first<MediaRow>();
+      return row && toMedia(row);
+    },
+
+    /**
+     * Writes what a host or a check said. False when it's gone or removed,
+     * or, with `from`, no longer in one of those states: two messages at
+     * once, or an old one after a new one, then change nothing.
+     */
+    async update(
+      id: string,
+      changes: MediaChanges,
+      from?: readonly MediaState[]
+    ): Promise<boolean> {
       const entries = (
         Object.entries(changes) as [
           keyof MediaChanges,
@@ -493,33 +554,151 @@ export function mediaJobs(
         .prepare(
           `UPDATE course_media SET ${entries
             .map(([name], i) => `${COLUMNS[name]} = ?${i + 2}`)
-            .join(', ')} WHERE id = ?1 AND deleted_at IS NULL`
+            .join(', ')} WHERE id = ?1 AND deleted_at IS NULL${
+            from
+              ? ` AND state IN (SELECT value FROM json_each(?${entries.length + 2}))`
+              : ''
+          }`
         )
         .bind(
           id,
-          ...entries.map(([, value]) => value as string | number | null)
+          ...entries.map(([, value]) => value as string | number | null),
+          ...(from ? [JSON.stringify(from)] : [])
         )
         .run();
       return meta.changes > 0;
     },
 
     /**
-     * Marks files nothing shows any more, once they're older than `before`:
-     * one may be between its upload and the save of its lesson. How many.
+     * Notes since when nothing shows a file, and forgets it for one that is
+     * shown again. Run before removeUnused.
+     */
+    async noteUnused(): Promise<void> {
+      const shown = `EXISTS (SELECT 1 FROM course_media_uses u
+        WHERE u.media_id = course_media.id)`;
+      await db.batch([
+        db.prepare(
+          `UPDATE course_media SET unused_since = NULL
+           WHERE unused_since IS NOT NULL AND ${shown}`
+        ),
+        db
+          .prepare(
+            `UPDATE course_media SET unused_since = ?1
+             WHERE unused_since IS NULL AND deleted_at IS NULL AND NOT ${shown}`
+          )
+          .bind(now()),
+      ]);
+    },
+
+    /**
+     * Marks files to be deleted that nothing has shown since `before`, by
+     * noteUnused: one may be between its upload and the save of its lesson,
+     * or taken out by mistake. How many.
      */
     async removeUnused(before: string, limit = 50): Promise<number> {
       const { meta } = await db
         .prepare(
           `UPDATE course_media SET state = 'removed', deleted_at = ?3
            WHERE id IN (SELECT m.id FROM course_media m
-             WHERE m.deleted_at IS NULL AND m.created_at < ?1
+             WHERE m.deleted_at IS NULL AND m.unused_since < ?1
                AND NOT EXISTS (SELECT 1 FROM course_media_uses u
                  WHERE u.media_id = m.id)
-             ORDER BY m.created_at LIMIT ?2)`
+             ORDER BY m.unused_since LIMIT ?2)`
         )
         .bind(before, limit, now())
         .run();
       return meta.changes;
+    },
+
+    /** Files still on their way that were started before a moment. */
+    async unsettled(before: string, limit = 100): Promise<Media[]> {
+      return some(
+        `m.state IN ('waiting', 'uploading', 'processing')
+         AND m.created_at < ?1 ORDER BY m.created_at DESC LIMIT ?2`,
+        before,
+        limit
+      );
+    },
+
+    /** Files here that nobody has looked at for malware since `before`. */
+    async unchecked(before: string, limit = 20): Promise<Media[]> {
+      return some(
+        `m.store = 'r2' AND m.state = 'ready' AND m.check_state = 'waiting'
+         AND m.created_at < ?1 ORDER BY m.created_at LIMIT ?2`,
+        before,
+        limit
+      );
+    },
+
+    /** Videos made since a moment that have no captions yet. */
+    async withoutCaptions(since: string, limit = 50): Promise<Media[]> {
+      return some(
+        `m.store <> 'r2' AND m.state = 'ready' AND m.created_at > ?1
+         AND NOT EXISTS (SELECT 1 FROM course_media_tracks t
+           WHERE t.media_id = m.id AND t.kind = 'captions')
+         ORDER BY m.created_at DESC LIMIT ?2`,
+        since,
+        limit
+      );
+    },
+
+    /** Videos we refused that the host still has: delete them there. */
+    async failedAtHost(limit = 50): Promise<Media[]> {
+      return some(
+        `m.store <> 'r2' AND m.state = 'failed' AND m.playback_key IS NOT NULL
+         LIMIT ?1`,
+        limit
+      );
+    },
+
+    /** Seconds of video a page's seller keeps or was promised, but for one. */
+    async storedBeside(media: Media): Promise<number> {
+      const row = await db
+        .prepare(
+          `SELECT coalesce(sum(m.seconds), 0) AS seconds
+           FROM course_media m JOIN course_media me ON me.id = ?1
+           WHERE m.site_id = me.site_id AND m.seller_id = me.seller_id
+             AND m.id <> me.id AND m.store <> 'r2' AND m.deleted_at IS NULL
+             AND m.state <> 'failed'`
+        )
+        .bind(media.id)
+        .first<{ seconds: number }>();
+      return row?.seconds ?? 0;
+    },
+
+    /** Seconds of video each page keeps, whoever sold there. */
+    async storedBySite(): Promise<Map<string, number>> {
+      const { results } = await db
+        .prepare(
+          `SELECT m.site_id AS siteId, sum(m.seconds) AS seconds
+           FROM course_media m WHERE m.store <> 'r2' AND m.deleted_at IS NULL
+             AND m.state <> 'failed'
+           GROUP BY m.site_id HAVING seconds > 0`
+        )
+        .all<{ siteId: string; seconds: number }>();
+      return new Map(results.map((one) => [one.siteId, one.seconds]));
+    },
+
+    /**
+     * Keeps captions the host wrote. False when that language has captions
+     * already: what a person uploaded or changed is never written over.
+     */
+    async keepAutomatic(
+      mediaId: string,
+      track: { id: string; language: string; storeKey: string }
+    ): Promise<boolean> {
+      const { meta } = await db
+        .prepare(
+          `INSERT INTO course_media_tracks (id, media_id, kind, language, source, store_key, is_default)
+           SELECT ?2, m.id, 'captions', ?3, 'automatic', ?4,
+             NOT EXISTS (SELECT 1 FROM course_media_tracks t
+               WHERE t.media_id = m.id AND t.kind = 'captions')
+           FROM course_media m WHERE m.id = ?1 AND m.deleted_at IS NULL
+           ON CONFLICT (media_id, kind, language) DO NOTHING`
+        )
+        .bind(mediaId, track.id, track.language, track.storeKey)
+        .run();
+      return meta.changes > 0;
     },
 
     /**

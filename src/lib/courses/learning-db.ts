@@ -50,6 +50,7 @@ export const LEARNING_TABLES: readonly string[] = [
   'course_sends',
   'play_sessions',
   'video_use_months',
+  'video_use_warnings',
 ];
 
 export type OrTryAgain<T> =

@@ -765,9 +765,11 @@ test('files: kept while anything shows them, then deleted in two steps', async (
     (await media.tracks(loose)).map((one) => [one.storeKey, one.checkedBy]),
     [['k2', 'user-1']]
   );
+  await mediaJobs.noteUnused();
   assert.equal(await mediaJobs.removeUnused(day(-1)), 0, 'too new');
   world.at(day(2));
   const newer = await readyFilm(shop);
+  await mediaJobs.noteUnused();
   assert.ok((await mediaJobs.removeUnused(day(1))) >= 1);
   assert.equal(await media.get(loose), null);
   assert.ok(await media.get(newer));

@@ -120,7 +120,10 @@ seller:
 Put on sale card showed beside its price (no code writes it yet), and makes
 `ops_flags` and `selling_switches` again so a new switch needs no migration.
 
-The learners' database (`migrations-learning/0001_learning.sql`):
+`0118_course_files.sql` adds `course_media.unused_since` and `course_limits`, a
+page's own limits where the team gave it others.
+
+The learners' database (`migrations-learning/`):
 
 | Table                | One row per                                                                        |
 | -------------------- | ---------------------------------------------------------------------------------- |
@@ -139,6 +142,7 @@ The learners' database (`migrations-learning/0001_learning.sql`):
 | `course_sends`       | email about a course, due or sent                                                  |
 | `play_sessions`      | player that is playing now: two at most                                            |
 | `video_use_months`   | page and month: seconds stored and played, for limits and the cost alarm           |
+| `video_use_warnings` | warning about video use that was sent                                              |
 
 ## State words
 
@@ -216,29 +220,40 @@ there, or not theirs), `changed` (read it again), `bad-value` with `problems`.
 
 ### `mediaStore` and `mediaJobs` (media-store.ts)
 
-| Function       | What it does                                                                       |
-| -------------- | ---------------------------------------------------------------------------------- |
-| `add`          | A row for a file on its way                                                        |
-| `get`, `list`  | One file; the page's files, the newest first                                       |
-| `stored`       | Bytes and seconds kept, for limits                                                 |
-| `rename`       | Another file name                                                                  |
-| `uses`         | Where it's shown                                                                   |
-| `remove`       | Marks it to be deleted; `in-use` while a draft or a published version shows it     |
-| `useInAttempt` | The files in a teacher's reply to a try                                            |
-| `tracks`       | Its captions, chapters and transcripts                                             |
-| `saveTrack`    | Keeps one, in place of the one in that language, and answers the old key to delete |
-| `checkTrack`   | Somebody read the captions and says they're right                                  |
-| `removeTrack`  | Takes one away, and answers its key                                                |
-| `byStoreKey`   | (jobs) The file of a video host's message                                          |
-| `update`       | (jobs) What the host or the malware check said                                     |
-| `removeUnused` | (jobs) Marks files nothing shows any more                                          |
-| `toDelete`     | (jobs) Files whose bytes must go now, with their tracks' keys                      |
-| `forget`       | (jobs) Their bytes are gone: the rows too                                          |
-| `freeAttempts` | (jobs) Replies to these tries are gone                                             |
+| Function          | What it does                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `add`             | A row for a file on its way                                                        |
+| `get`, `list`     | One file; the page's files, the newest first                                       |
+| `some`            | Some files by id                                                                   |
+| `startedSince`    | How many uploads were started since a moment                                       |
+| `stored`          | Bytes and seconds kept or promised, for limits                                     |
+| `rename`          | Another file name                                                                  |
+| `uses`            | Where it's shown                                                                   |
+| `remove`          | Marks it to be deleted; `in-use` while a draft or a published version shows it     |
+| `useInAttempt`    | The files in a teacher's reply to a try                                            |
+| `tracks`          | Its captions, chapters and transcripts                                             |
+| `saveTrack`       | Keeps one, in place of the one in that language, and answers the old key to delete |
+| `checkTrack`      | Somebody read the captions and says they're right                                  |
+| `removeTrack`     | Takes one away, and answers its key                                                |
+| `byId`            | (jobs) One file                                                                    |
+| `byStoreKey`      | (jobs) The file of a video host's message                                          |
+| `update`          | (jobs) What the host or the malware check said; `from`: only out of those states   |
+| `noteUnused`      | (jobs) Notes since when nothing shows a file                                       |
+| `removeUnused`    | (jobs) Marks files nothing has shown since a day                                   |
+| `unsettled`       | (jobs) Files still on their way that were started a while ago                      |
+| `unchecked`       | (jobs) Files nobody has looked at for malware yet                                  |
+| `withoutCaptions` | (jobs) New videos with no captions yet                                             |
+| `keepAutomatic`   | (jobs) Keeps the host's captions, never over a person's                            |
+| `failedAtHost`    | (jobs) Videos we refused that the host still has                                   |
+| `storedBeside`    | (jobs) Seconds a seller keeps beside one video                                     |
+| `storedBySite`    | (jobs) Seconds of video each page keeps                                            |
+| `toDelete`        | (jobs) Files whose bytes must go now, with their tracks' keys                      |
+| `forget`          | (jobs) Their bytes are gone: the rows too                                          |
+| `freeAttempts`    | (jobs) Replies to these tries are gone                                             |
 
 `mediaReady` says whether a learner may be shown a file. `courseFileKey` and
-`courseTrackKey` are their names in the private bucket, `tracksOf` the tracks
-of several files.
+`courseTrackKey` are their names in the private bucket, `courseUploadKey` where
+a file waits until it was checked, `tracksOf` the tracks of several files.
 
 ### `courseReader` (course-reader.ts)
 
@@ -342,21 +357,24 @@ Films, quizzes, certificates and the rest:
 
 Over every seller, so never for a person's request.
 
-| Function            | What it does                                                                      |
-| ------------------- | --------------------------------------------------------------------------------- |
-| `sendsDue`          | Emails due now. Ask for access and money first, then the rest, 60 a minute in all |
-| `claimSend`         | Takes one before sending it; only the job told true sends                         |
-| `settleSend`        | It went, or it won't go and why                                                   |
-| `accessEnding`      | Access that ends between two moments                                              |
-| `toRecheck`         | Purchases Buildbase confirmed longest ago: read them again, then `writeGrant`     |
-| `notCounted`        | Passes whose count is from another release: `recount` each                        |
-| `sweepPlaying`      | Clears who was playing a day ago                                                  |
-| `certificateByCode` | A certificate for its public page; show the name only when `namePublic`           |
-| `addPlayed`         | Adds seconds a page's learners watched in a month                                 |
-| `setStored`         | The most a page kept in a month                                                   |
-| `videoUse`          | Both, for one page                                                                |
-| `videoUseOfAll`     | Both, for all of Levuche                                                          |
-| `claimWarning`      | The month's one warning                                                           |
+| Function            | What it does                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `sendsDue`          | Emails due now. Ask for access and money first, then the rest, 60 a minute in all     |
+| `claimSend`         | Takes one before sending it; only the job told true sends                             |
+| `settleSend`        | It went, or it won't go and why                                                       |
+| `accessEnding`      | Access that ends between two moments                                                  |
+| `toRecheck`         | Purchases Buildbase confirmed longest ago: read them again, then `writeGrant`         |
+| `notCounted`        | Passes whose count is from another release: `recount` each                            |
+| `sweepPlaying`      | Clears who was playing a day ago                                                      |
+| `certificateByCode` | A certificate for its public page; show the name only when `namePublic`               |
+| `addPlayed`         | Adds seconds a page's learners watched in a month                                     |
+| `setStored`         | The most a page kept in a month                                                       |
+| `videoUse`          | Both, for one page                                                                    |
+| `videoUseOfAll`     | Both, for all of Levuche                                                              |
+| `playedSince`       | Seconds a page's learners watched since a month                                       |
+| `playedSinceBySite` | The same of every page                                                                |
+| `claimWarning`      | One warning of a month, about a page or the team's bill; only the job told true sends |
+| `giveBackWarning`   | It couldn't be sent: the next night may                                               |
 
 ### The rest
 
