@@ -2,6 +2,7 @@
 
 import { BuildBaseTracking } from '@buildbase/sdk/tracking';
 import { ConsentBanner } from '@/components/buildbase-provider';
+import { PrivacySignal } from '@/components/privacy-signal';
 import { buildbase } from '@/lib/buildbase-config';
 
 /**
@@ -32,6 +33,7 @@ export function ShowcaseTags() {
       environment={buildbase.environment}
       clientId={buildbase.clientId}
     >
+      <PrivacySignal />
       <ConsentBanner fixed={false} />
     </BuildBaseTracking>
   );
