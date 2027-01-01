@@ -7,8 +7,8 @@ for a course's tables anywhere but in `src/lib/courses/`.
 
 What is here today: the tables, the rules, the stores,
 [files in lessons](#files) (uploads, video, captions, the malware check and
-the limits) and the creator's screens ([The builder](#the-builder)). No page
-for learners and no sale yet, and `COURSES` is off ([The switch](#the-switch)).
+the limits) and the creator's screens, from the first lesson to Publish
+([The builder](#the-builder)). No page for learners and no sale yet, and `COURSES` is off ([The switch](#the-switch)).
 
 ## The parts
 
@@ -445,8 +445,40 @@ place "Courses" in the page's own menu. Their words are `COURSE_WORDS`
   both changed asks "Keep mine" or "Take theirs".
 - **Unfinished answers** (a link with no address, a rule with no day) stay on
   the screen as "Not saved yet". The last whole answer stays kept.
+- **One lesson** is `[courseId]/[itemId]` (`_lesson/`). `builder/lesson.ts`
+  holds it as one field for each part and each question, so a part that isn't
+  finished keeps only itself from being saved, and two people are asked only
+  about a part both changed. An empty part isn't kept. A lesson with a word
+  this app doesn't know can be looked at nowhere and changed nowhere
+  (`lessonNow`): saving it would lose that word.
+- **Its text** is @levuche/ui's rich text with `lesson` and `headings`:
+  markdown when that says it all, else a rich document
+  (`builder/lesson-doc.ts`, `_lesson/text-nodes.ts`). Draw it with
+  `<RichText text={text} lesson headings />`.
+- **A file** is chosen in its part and sent by the uploads of every course
+  screen. An open lesson takes it in itself (`open`); otherwise `fillLesson`
+  puts it into the part it was chosen for (`block`).
+- **Notes** (`body.notes`) are the team's. A publish leaves them out of the
+  version (`json_remove`), and `withoutAnswers` drops them too.
+- **Questions** are marked by `isRight` alone, in the editor's "Try it
+  yourself" and for learners. `questionTrouble` says why one can't be answered
+  right; a question with no right answer keeps the course from going live, a
+  self-check one too.
+- **An assignment** says what may be sent in `body.task.answers` (words, a
+  link; none said is both). Whether a person looks is its completion:
+  `approved` or `sent`.
+- **Publish** (`publish-form.tsx`) shows `checkPublish`: what changes, what
+  stands in the way with a link to it, hints that stop nothing, and, when a
+  tier would lose lessons, a choice with nothing picked. It sends the draft's
+  number and the release that was read. When either is another by now nothing
+  goes out, and the answer is the new list, with `published-first` when a
+  teammate was quicker. Going there from a lesson waits for its last save
+  (`builder/leaving.ts`).
+- **Older versions** are read with `versions` and `oldVersion`. Putting one
+  back is a save of the draft, beside the notes and rules of now: learners see
+  it after the next publish, as a new version.
 - **A video embed from YouTube** goes only in a free lesson; **a promise with
-  no proof** keeps a course from being published.
+  no proof** keeps a course from being published (`publish-rules.ts`).
 - **Subjects we can't sell yet** are `SUBJECTS_TO_CHECK` in `words.ts`. They
   may be written. The screens say so.
 - **Uploads** come through `builder/media.ts`, the one door to the upload

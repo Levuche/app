@@ -59,3 +59,35 @@ export const outlineSaved = (page: Page) =>
     'data-outline-state',
     'saved'
   );
+
+/** Adds one lesson, quiz or assignment from the outline and opens it. */
+export async function openNew(
+  page: Page,
+  title: string,
+  kind: 'Lesson' | 'Quiz' | 'Assignment' = 'Lesson'
+) {
+  await page.locator('[data-add-lesson]').click();
+  if (kind !== 'Lesson')
+    await page
+      .locator('[data-composer]')
+      .getByRole('button', { name: kind, exact: true })
+      .click();
+  const box = page.getByLabel('Name of the next one');
+  await box.fill(title);
+  await box.press('Enter');
+  await box.press('Escape');
+  await outlineSaved(page);
+  await page.getByRole('link', { name: `Open ${title}`, exact: true }).click();
+  await expect(page.locator('[data-lesson]')).toBeVisible();
+  return page.url();
+}
+
+/** Everything in the lesson on the screen is kept. */
+export const lessonSaved = (page: Page) =>
+  expect(page.locator('[data-lesson]')).toHaveAttribute('data-save', 'saved');
+
+/** The kinds of the lesson's parts, in order. */
+export const partsOf = (page: Page) =>
+  page
+    .locator('[data-list="parts"] > ol > li')
+    .evaluateAll((cards) => cards.map((one) => one.getAttribute('data-card')));

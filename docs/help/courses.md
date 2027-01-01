@@ -42,6 +42,8 @@ press an arrow key: up and down move it, right puts it into the section
 above, left takes it out. On a phone, open the lesson's menu and pick
 **Move to…**.
 
+**To write a lesson**, press **Open** beside its name.
+
 Each lesson's menu also has:
 
 - **Rename**, **Duplicate** and **Delete**. Deleted something by mistake?
@@ -52,6 +54,67 @@ Each lesson's menu also has:
 Everything saves as you go. **Saved** shows at the top when it's all kept.
 If a teammate changes the same thing at the same moment, we ask which one
 to keep.
+
+## Write a lesson
+
+A new lesson is one box to write in and one button: **Add a video**. Press
+**Add something else** for the rest:
+
+- **Sound**, a **PDF**, a **File** to download or a **Picture**
+- a **Checklist** to tick off
+- a **Question to check yourself**: answered at once, never counted
+- a **Link**, or a **Video or player from another place**, such as Vimeo
+
+In the text box you can make headings, lists and links. The plus beside them
+has quotes, boxed tips and warnings, code and tables.
+
+**To move a part**, drag it by its handle, or hold Alt and press the up or
+down arrow. The plus between two parts adds one there. A part's menu
+duplicates or deletes it. Deleted one by mistake? Press **Undo delete**.
+
+**Files** go in right where you choose them, and you can go on writing.
+“Getting ready” or “Being checked” goes away by itself. If a file couldn't
+be used, we say why beside it. The length of the lesson is counted from its
+videos and sounds.
+
+**Captions** for a video come by themselves in many languages. Open
+**Captions and text**, read them once, change what's wrong and tick **I've
+read them, and they're right**. A computer mishears names. You can also add
+a VTT or SRT file of your own.
+
+**YouTube** only fits a free lesson. YouTube doesn't allow its videos where
+people have to pay first. Upload your own video instead, or turn on **Free
+for anyone to see**.
+
+Under **Settings** you say when the lesson counts as done, whether it's
+optional and whether it's free. **Notes for yourself** are only for your
+team. They are never published.
+
+## Make a quiz
+
+Add a quiz in the lesson list and open it. For each question, write it, pick
+how it's answered and say what's right:
+
+- **Pick one**, **Pick several** or **True or false**
+- **Type a short answer**: write each way to say it that you take. Big or
+  small letters don't matter.
+- **Type a number**, and how far off it may be
+- **Write a long answer**: you read these yourself
+
+Each question can have a picture, a hint, points and a line on why the
+answer is right. Under the questions we say if one can't be answered right
+yet.
+
+Under **How it goes** you set the pass mark, the number of tries, when people
+see the right answers, and whether the order is mixed. Press **Try it
+yourself** to answer it as people do. Nothing of that is kept.
+
+## Ask for work
+
+An assignment asks people to make something and send it. Write what they
+should do, add an example file if it helps, and pick what they can send:
+words, a link, or both. Then say whether you look at each one. If you do,
+it's done when you say it's good.
 
 ## What buyers read
 
@@ -85,6 +148,29 @@ Open **Finishing** to say when somebody is done: all lessons, a share of
 them, or only the ones you pick. For a library that people come back to,
 pick **Never**. Optional lessons never hold anyone up.
 
+## Publish it
+
+Open **Publish**. Before anything goes live you read:
+
+- **What changes**: each lesson that is new, changed, moved or taken out
+- **Fix these first**: what stands in the way, each with a link to it
+- **Good to do, not a must**: such as a picture with no words for people who
+  can't see it
+
+The first time, press **Publish the course**. People can't buy it yet: you
+put it on sale after that. Later, write a line on what's new, and choose
+whether we tell learners by email.
+
+**If people bought a part of the course and a lesson leaves that part**, we
+ask what happens to them. We suggest they keep it.
+
+**Changes wait.** You can change a lesson that is live. Learners see the
+change after you publish again.
+
+**To go back to an older version** of a lesson, open it and press **Older
+versions**. Look at one, and press **Put this one back**. Learners see it
+after you publish.
+
 ## If something goes wrong
 
 - **“Start selling comes first”**: the page's owner agrees to the Seller
@@ -97,6 +183,8 @@ pick **Never**. Optional lessons never hold anyone up.
   page open until all files are here.
 - **“Someone else changed this too”**: pick **Keep mine** or **Take
   theirs**. Until you do, theirs is the one that's kept.
+- **“Someone else published a moment before you”**: nothing was lost. Look at
+  what is left, and publish that.
 - **You can't change anything**: you're a viewer on this page. Ask the
   owner or an admin to make you an editor.
 - **A course can't be deleted**: people have it. You can close it to new
