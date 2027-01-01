@@ -57,6 +57,7 @@
     "@tiptap/pm": "3.35.3",
     "@tiptap/react": "3.35.3",
     "clsx": "^2.1.1",
+    "hls.js": "1.7.5",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
     "react": "19.3.1",
