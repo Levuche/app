@@ -619,3 +619,30 @@ test('small things', () => {
   assert.ok(!words.isWord(words.PRICE_KINDS, 'fixed_plan'));
   assert.ok(!words.isWord(words.PRICE_KINDS, 'toString'));
 });
+
+test('what an assignment takes, and the team’s own notes', () => {
+  const body = { blocks: [], questions: [] };
+  const good = checkBody(
+    { ...body, task: { answers: ['link'] }, notes: ' Film it ' },
+    'assignment'
+  );
+  assert.ok(good.ok);
+  assert.deepEqual(good.value.task, { answers: ['link'] });
+  assert.equal(good.value.notes, 'Film it');
+  const stored = readBody(toStored(good.value));
+  assert.equal(stored.readable, true);
+  assert.equal(withoutAnswers(stored).notes, undefined);
+  assert.deepEqual(withoutAnswers(stored).task, { answers: ['link'] });
+  for (const [task, kind] of [
+    [{ answers: [] }, 'assignment'],
+    [{ answers: ['film'] }, 'assignment'],
+    [{ answers: ['text', 'text'] }, 'assignment'],
+    [{ answers: ['text'] }, 'lesson'],
+    [{ answers: ['text'] }, 'quiz'],
+  ] as const)
+    assert.equal(checkBody({ ...body, task }, kind).ok, false);
+  assert.equal(
+    checkBody({ ...body, notes: 'x'.repeat(5001) }, 'lesson').ok,
+    false
+  );
+});

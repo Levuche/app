@@ -147,6 +147,62 @@ export const fillLesson = siteAction(
       courseActions.fillLesson(who, ...input)
     )
 );
+export const readLesson = siteAction(
+  'view',
+  READS,
+  async (access: SiteAccess, ...[, ...input]: Input<'readLesson'>) =>
+    answered(await asker(access), 'readLesson', (who) =>
+      courseActions.readLesson(who, ...input)
+    )
+);
+export const writeLesson = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'writeLesson'>) =>
+    answered(await asker(access), 'writeLesson', (who) =>
+      courseActions.writeLesson(who, ...input)
+    )
+);
+export const lessonVersions = siteAction(
+  'view',
+  READS,
+  async (access: SiteAccess, ...[, ...input]: Input<'lessonVersions'>) =>
+    answered(await asker(access), 'lessonVersions', (who) =>
+      courseActions.lessonVersions(who, ...input)
+    )
+);
+export const readVersion = siteAction(
+  'view',
+  READS,
+  async (access: SiteAccess, ...[, ...input]: Input<'readVersion'>) =>
+    answered(await asker(access), 'readVersion', (who) =>
+      courseActions.readVersion(who, ...input)
+    )
+);
+export const putBackVersion = siteAction(
+  'edit',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'putBackVersion'>) =>
+    answered(await asker(access), 'putBackVersion', (who) =>
+      courseActions.putBackVersion(who, ...input)
+    )
+);
+export const checkCourse = siteAction(
+  'view',
+  READS,
+  async (access: SiteAccess, ...[, ...input]: Input<'checkCourse'>) =>
+    answered(await asker(access), 'checkCourse', (who) =>
+      courseActions.checkCourse(who, ...input)
+    )
+);
+export const publishCourse = siteAction(
+  'publish',
+  HOW,
+  async (access: SiteAccess, ...[, ...input]: Input<'publishCourse'>) =>
+    answered(await asker(access), 'publishCourse', (who) =>
+      courseActions.publishCourse(who, ...input)
+    )
+);
 
 /**
  * Refused while anyone may come in, asked of the learners' database: with no

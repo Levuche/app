@@ -52,6 +52,10 @@ export type PublishCode =
   | 'finish-never'
   | 'certificate-names-missing'
   | 'tier-opens-nothing'
+  /** A YouTube video where people must buy first: its rules don't allow it. */
+  | 'youtube-not-free'
+  /** A promise of money, health or results with nothing to show for it. */
+  | 'claim-no-proof'
   | 'file-not-ready'
   | 'file-not-checked'
   | 'file-blocked'
@@ -76,7 +80,12 @@ export interface PublishDraft {
   rules: CourseRules;
   items: readonly ReleaseItem[];
   /** By item; none for a section. */
-  bodies: ReadonlyMap<string, BodyCount & { unmarked: number }>;
+  bodies: ReadonlyMap<
+    string,
+    BodyCount & { unmarked: number; youtube?: number }
+  >;
+  /** Promises with no proof in the course's details. */
+  unproved?: number;
   /** Files the draft shows that aren't ready to be shown. */
   files: readonly {
     /** None: the course's own, its trailer. */
@@ -97,6 +106,7 @@ const NO_BODY = {
   questions: 0,
   passMark: null,
   unmarked: 0,
+  youtube: 0,
 };
 
 const targetOf = (rule: Availability) =>
@@ -111,6 +121,7 @@ export function publishProblems(draft: PublishDraft): PublishProblem[] {
   const say = (code: PublishCode, more: Omit<PublishProblem, 'code'> = {}) =>
     problems.push({ code, ...more });
   if (!steps.length) say('no-lessons');
+  if (draft.unproved) say('claim-no-proof');
   const late = afterFinish(places);
   const toFinish = new Set(
     rules.finish.flatMap((rule) => (rule.t === 'named_items' ? rule.items : []))
@@ -153,8 +164,9 @@ export function publishProblems(draft: PublishDraft): PublishProblem[] {
       say('no-questions', { item: item.id });
     else if (!body.blocks && !body.questions)
       say('no-content', { item: item.id });
-    if (item.kind === 'quiz' && body.unmarked)
-      say('no-right-answer', { item: item.id });
+    if (body.unmarked) say('no-right-answer', { item: item.id });
+    if (body.youtube && !line.some((one) => one.rules.preview))
+      say('youtube-not-free', { item: item.id });
     const done = completionOf(item, rules, {
       pass_mark_percent: body.passMark ?? undefined,
     });

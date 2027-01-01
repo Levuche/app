@@ -12,6 +12,7 @@ import { isLanguageTag } from '../language-tag.ts';
 import { isZone, dayIn } from './clocks.ts';
 import { newId, slugFrom } from './ids.ts';
 import { lostBy, placesOf, type Placed } from './opens.ts';
+import { type ItemChange, releaseChanges } from './release-changes.ts';
 import {
   type DraftOffer,
   LEVELS_MAX,
@@ -104,6 +105,18 @@ export interface Course extends CourseDetails {
   deletedAt: string | null;
 }
 
+/** What a lesson was when it was published. */
+export interface VersionLine {
+  id: string;
+  number: number;
+  title: string;
+  seconds: number | null;
+  createdBy: string;
+  createdAt: string;
+  /** It's the one learners see now. */
+  live: boolean;
+}
+
 /** A section or lesson of the draft, without its body. */
 export interface DraftItem {
   id: string;
@@ -152,6 +165,15 @@ type ItemRow = Omit<DraftItem, 'rules' | 'kind'> & {
   rules: string;
   kind: string;
 };
+/** A body as it's published: without the team's own notes. */
+const PUBLIC_BODY = `json_remove(i.body_json, '$.notes')`;
+/** Whether an embed's address is YouTube's. checkBody wrote it: lowercase. */
+const YOUTUBE_HOST = `substr(value ->> 'url', 9,
+  instr(substr(value ->> 'url', 9), '/') - 1)`;
+const ON_YOUTUBE = `(${YOUTUBE_HOST} IN ('youtu.be', 'youtube.com')
+  OR ${YOUTUBE_HOST} LIKE '%.youtube.com'
+  OR ${YOUTUBE_HOST} LIKE '%youtube-nocookie.com')`;
+
 const toItem = (row: ItemRow): DraftItem => ({
   ...row,
   kind: isWord(ITEM_KINDS, row.kind) ? (row.kind as ItemKind) : 'unknown',
@@ -401,6 +423,33 @@ export interface PublishInput {
 export interface TierLoss {
   offer: string;
   items: string[];
+}
+/** What a lesson could do better; nothing here stops a publish. */
+export interface PublishHints {
+  item: string;
+  /** Pictures with no words for who can't see them. */
+  undescribed: number;
+  /** Videos and sounds with no captions and no text. */
+  uncaptioned: number;
+  /** Captions a computer wrote and nobody has read. */
+  unread: number;
+}
+export interface PublishCheck {
+  draftRev: number;
+  stops: PublishProblem[];
+  losses: TierLoss[];
+  /** Whether the draft was touched since it was published. */
+  changed: boolean;
+  /** What learners see now; null before the first time. */
+  live: Pick<Release, 'number' | 'publishedAt' | 'publishedBy'> | null;
+  /** The draft's outline, for names. */
+  items: Pick<ReleaseItem, 'id' | 'title' | 'kind'>[];
+  changes: ItemChange[];
+  /** The course's own name, answers or rules for finishing. */
+  detailsChanged: boolean;
+  hints: PublishHints[];
+  /** Its tiers' names. */
+  offers: { id: string; name: string }[];
 }
 export type Published =
   | { ok: true; releaseId: string; number: number; newVersions: number }
@@ -676,7 +725,13 @@ export function courseStore(
                  WHERE value ->> 'type' IN ('video', 'audio')) AS films,
                (SELECT count(*) FROM json_each(i.body_json, '$.questions')
                  WHERE value ->> 'type' <> 'long_text'
-                 AND json_type(value, '$.right') IS NULL) AS unmarked
+                 AND json_type(value, '$.right') IS NULL)
+               + (SELECT count(*) FROM json_each(i.body_json, '$.blocks')
+                 WHERE value ->> 'type' = 'question'
+                 AND value ->> '$.question.type' <> 'long_text'
+                 AND json_type(value, '$.question.right') IS NULL) AS unmarked,
+               (SELECT count(*) FROM json_each(i.body_json, '$.blocks')
+                 WHERE value ->> 'type' = 'embed' AND ${ON_YOUTUBE}) AS youtube
              FROM course_items i
              WHERE i.course_id = ?1 AND i.deleted_at IS NULL
              ORDER BY i.position, i.id`
@@ -686,7 +741,7 @@ export function courseStore(
       db
         .prepare(
           `SELECT i.id AS item, v.id AS version, v.version_num AS number,
-               v.body_json IS i.body_json AND v.title IS i.title
+               v.body_json IS ${PUBLIC_BODY} AND v.title IS i.title
                  AND v.language IS c.language AS same
              FROM course_items i JOIN courses c ON c.id = i.course_id
              JOIN course_item_versions v ON v.item_id = i.id
@@ -751,6 +806,7 @@ export function courseStore(
       passMark: number | null;
       films: number;
       unmarked: number;
+      youtube: number;
     };
     const counted = items.results as unknown as Counted[];
     const newest = new Map(
@@ -830,6 +886,7 @@ export function courseStore(
       certificates: (
         certificates.results as { id: string; needs: string }[]
       ).map((one) => ({ id: one.id, needs: readNeeds(one.needs) })),
+      unproved: (read.facts.claims ?? []).filter((one) => !one.proof).length,
       runStarts: Boolean(
         (runs.results[0] as { startsAt: string | null } | undefined)?.startsAt
       ),
@@ -852,6 +909,7 @@ export function courseStore(
       tiers,
       tiersNow: (tiersNow.results[0] as { tiers: string }).tiers,
       last,
+      before,
       stops,
       losses,
     };
@@ -878,8 +936,8 @@ export function courseStore(
       const some = changed.slice(i, i + BODIES_AT_ONCE);
       const { results } = await db
         .prepare(
-          `SELECT id, title, body_json AS body FROM course_items
-           WHERE course_id = ?1 AND id IN (SELECT value FROM json_each(?2))`
+          `SELECT i.id, i.title, ${PUBLIC_BODY} AS body FROM course_items i
+           WHERE i.course_id = ?1 AND i.id IN (SELECT value FROM json_each(?2))`
         )
         .bind(courseId, JSON.stringify(some.map((one) => one.id)))
         .all<{ id: string; title: string; body: string | null }>();
@@ -1625,27 +1683,88 @@ export function courseStore(
     },
 
     /** What stands in the way of publishing now, for the screen to list. */
-    async checkPublish(courseId: string): Promise<
-      | {
-          ok: true;
-          draftRev: number;
-          stops: PublishProblem[];
-          losses: TierLoss[];
-          /** Whether the draft differs from what learners see. */
-          changed: boolean;
-        }
-      | Refused<'gone'>
-    > {
+    async checkPublish(
+      courseId: string
+    ): Promise<({ ok: true } & PublishCheck) | Refused<'gone'>> {
       const draft = await readDraft(courseId);
-      return draft
-        ? {
-            ok: true,
-            draftRev: draft.course.draftRev,
-            stops: draft.stops,
-            losses: draft.losses,
-            changed: draft.last?.draftRev !== draft.course.draftRev,
-          }
-        : refused('gone');
+      if (!draft) return refused('gone');
+      const { course: mine, drafted, newest, last, before } = draft;
+      const [live, hints, names] = await db.batch([
+        db
+          .prepare(
+            `SELECT ${RELEASE_COLUMNS} FROM courses c
+             JOIN course_releases r ON r.id = c.published_release_id
+             WHERE c.id = ?1`
+          )
+          .bind(courseId),
+        // Pictures nobody described, and films and sounds with no captions
+        // somebody has read.
+        db
+          .prepare(
+            `SELECT i.id AS item,
+               (SELECT count(*) FROM json_each(i.body_json, '$.blocks')
+                 WHERE value ->> 'type' = 'picture'
+                 AND coalesce(value ->> 'alt', '') = '') AS undescribed,
+               (SELECT count(*) FROM course_media_uses u
+                 JOIN course_media m ON m.id = u.media_id
+                 WHERE u.used_by = 'item' AND u.used_id = i.id
+                 AND u.version_id = '' AND m.kind IN ('video', 'audio')
+                 AND NOT EXISTS (SELECT 1 FROM course_media_tracks t
+                   WHERE t.media_id = m.id
+                   AND t.kind IN ('captions', 'transcript'))) AS uncaptioned,
+               (SELECT count(*) FROM course_media_uses u
+                 JOIN course_media_tracks t ON t.media_id = u.media_id
+                 WHERE u.used_by = 'item' AND u.used_id = i.id
+                 AND u.version_id = '' AND t.kind = 'captions'
+                 AND t.source = 'automatic' AND t.checked_at IS NULL)
+                 AS unread
+             FROM course_items i
+             WHERE i.course_id = ?1 AND i.deleted_at IS NULL`
+          )
+          .bind(courseId),
+        db
+          .prepare(
+            `SELECT id, name FROM course_offers WHERE course_id = ?1
+             ORDER BY position, id`
+          )
+          .bind(courseId),
+      ]);
+      const release = live.results[0]
+        ? toRelease(live.results[0] as unknown as ReleaseRow)
+        : null;
+      const was = before ?? null;
+      const versionsLive = new Map(
+        (was?.items ?? []).map((one) => [one.id, one.version])
+      );
+      return {
+        ok: true,
+        draftRev: mine.draftRev,
+        stops: draft.stops,
+        losses: draft.losses,
+        changed: last?.draftRev !== mine.draftRev,
+        live: release && {
+          number: release.number,
+          publishedAt: release.publishedAt,
+          publishedBy: release.publishedBy,
+        },
+        items: drafted.map(({ id, title, kind }) => ({ id, title, kind })),
+        changes: releaseChanges(was?.items ?? [], drafted, (one) => {
+          const now = newest.get(one.id);
+          return now?.same !== 1 || now.version !== versionsLive.get(one.id);
+        }),
+        detailsChanged:
+          release !== null &&
+          (!was ||
+            was.title !== mine.title ||
+            was.language !== mine.language ||
+            was.timezone !== mine.timezone ||
+            toStored(was.rules) !== toStored(mine.rules) ||
+            toStored(release.facts) !== toStored(mine.facts)),
+        hints: (hints.results as unknown as PublishHints[]).filter(
+          (one) => one.undescribed || one.uncaptioned || one.unread
+        ),
+        offers: names.results as unknown as { id: string; name: string }[],
+      };
     },
 
     /**
@@ -1722,7 +1841,7 @@ export function courseStore(
               `INSERT INTO course_item_versions (id, item_id, version_num, title,
                  body_json, body_hash, language, seconds, created_by, created_at)
                SELECT j.value ->> 'id', i.id, j.value ->> 'number', i.title,
-                 coalesce(i.body_json, '{"v":1}'), j.value ->> 'hash', ?2,
+                 coalesce(${PUBLIC_BODY}, '{"v":1}'), j.value ->> 'hash', ?2,
                  j.value ->> 'seconds', ?3, ?4
                FROM json_each(?1) j
                JOIN course_items i ON i.id = j.value ->> 'item'`
@@ -1801,6 +1920,44 @@ export function courseStore(
         throw error;
       }
       return { ok: true, releaseId: id, number, newVersions: made.length };
+    },
+
+    /** One lesson's published versions, the newest first. */
+    async versions(itemId: string): Promise<VersionLine[]> {
+      const { results } = await db
+        .prepare(
+          `SELECT v.id, v.version_num AS number, v.title, v.seconds,
+             v.created_by AS createdBy, v.created_at AS createdAt,
+             EXISTS (SELECT 1 FROM course_releases r
+               WHERE r.id = c.published_release_id
+               AND instr(r.outline_json, v.id) > 0) AS live
+           FROM course_item_versions v
+           JOIN course_items i ON i.id = v.item_id
+           JOIN courses c ON c.id = i.course_id
+           WHERE v.item_id = ?2 AND c.deleted_at IS NULL AND ${OWNED}
+           ORDER BY v.version_num DESC LIMIT 200`
+        )
+        .bind(workspaceId, itemId)
+        .all<Omit<VersionLine, 'live'> & { live: 0 | 1 }>();
+      return results.map((one) => ({ ...one, live: one.live === 1 }));
+    },
+
+    /** One of them with its text, right answers too: for the team. */
+    async oldVersion(
+      itemId: string,
+      versionId: string
+    ): Promise<(VersionLine & { body: ItemWithBody['body'] }) | null> {
+      const line = (await this.versions(itemId)).find(
+        (one) => one.id === versionId
+      );
+      if (!line) return null;
+      const body = await db
+        .prepare(
+          `SELECT body_json AS body FROM course_item_versions WHERE id = ?1`
+        )
+        .bind(versionId)
+        .first<string>('body');
+      return { ...line, body: readBody(body) };
     },
 
     /** What was published and when, the newest first. */

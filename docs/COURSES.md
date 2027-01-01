@@ -7,8 +7,9 @@ for a course's tables anywhere but in `src/lib/courses/`.
 
 What is here today: the tables, the rules, the stores,
 [files in lessons](#files) (uploads, video, captions, the malware check and
-the limits), the creator's screens ([The builder](#the-builder)) and the
-player ([The player](#the-player)). No page for learners and no sale yet, and `COURSES` is off ([The switch](#the-switch)).
+the limits), the creator's screens, from the first lesson to Publish
+([The builder](#the-builder)), and the player ([The player](#the-player)). No
+page for learners and no sale yet, and `COURSES` is off ([The switch](#the-switch)).
 
 ## The parts
 
@@ -192,9 +193,11 @@ there, or not theirs), `changed` (read it again), `bad-value` with `problems`.
 | `removeItem`   | Takes one out of the draft, with all in it; what was learned stays                                        |
 | `removedItems` | What was taken out                                                                                        |
 | `putBackItem`  | Puts one back with what went at the same moment                                                           |
-| `checkPublish` | What stands in the way, lessons a tier would lose, whether anything changed                               |
+| `checkPublish` | What stands in the way, lessons a tier would lose, what would change for learners, and hints              |
 | `publish`      | Puts the draft live; `not-ready` with `stops`, `tier-loses` until `oldBuyers` is `keep` or `take`         |
 | `releases`     | What was published and when                                                                               |
+| `versions`     | One lesson's published versions, and which one learners see                                               |
+| `oldVersion`   | One of them with its text, for the team                                                                   |
 | `setState`     | Closes it to new buyers, opens it again, ends it now or on a day                                          |
 | `remove`       | Takes a course away; refused while it's on sale or anyone may come in (`anyoneIn` of the learners' store) |
 
@@ -387,38 +390,41 @@ Over every seller, so never for a person's request.
 
 ### The rest
 
-| Function                                             | File               | What it does                                                                                |
-| ---------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
-| `standingOf`                                         | `standing.ts`      | Where one learner stands: may they come in, what is open, done and due. Writes nothing      |
-| `recount`                                            | `standing.ts`      | The same, and keeps the count; `finishedNow` is true once                                   |
-| `shutForAll`                                         | `standing.ts`      | Whether the course itself is shut, for a page that knows nobody                             |
-| `courseShut`, `wayShut`, `courseOpen`                | `access.ts`        | Why a course, a way in, or all of them don't count now                                      |
-| `endOfAccess`                                        | `access.ts`        | When a length of access ends                                                                |
-| `itemOpen`, `outlineOpen`, `waitsFor`                | `access.ts`        | One lesson, all of them, one rule                                                           |
-| `mayPreview`                                         | `access.ts`        | A free lesson, for somebody we don't know                                                   |
-| `nextOpening`                                        | `access.ts`        | The next lesson that opens by itself, for its one email                                     |
-| `openedByHand`, `triesLeft`, `todayIn`               | `access.ts`        | What a creator opened, tries left, the course's own day                                     |
-| `placesOf`, `stepsOf`                                | `opens.ts`         | An outline to ask, and what in it can be done                                               |
-| `tierOpens`, `oldBuyerKeeps`, `holds`, `lostBy`      | `opens.ts`         | What a tier opens, what an old buyer keeps, both, and what a tier lost                      |
-| `completionOf`, `doneBy`, `markedByLearner`          | `progress.ts`      | How a lesson is done, whether it is, whether they say so themselves                         |
-| `isRequired`, `itemDone`, `itemPassed`               | `progress.ts`      | Must it be done, is it, was it passed                                                       |
-| `countOf`, `certificateDue`                          | `progress.ts`      | How far they are, whether a kind of certificate is due                                      |
-| `canComplete`, `canPass`, `needsPerson`              | `progress.ts`      | Whether that can ever happen, and whether a person must mark it                             |
-| `publishProblems`, `offerProblems`                   | `publish-rules.ts` | What stands in the way of a course, or of a tier                                            |
-| `bitsOf`, `joinBits`, `secondsIn`, `percentWatched`  | `watched.ts`       | A film's watched parts                                                                      |
-| `dayIn`, `momentOf`, `endOfDay`                      | `clocks.ts`        | Days and moments in a time zone                                                             |
-| `daysAfter`, `lengthAfter`, `isZone`                 | `clocks.ts`        | So many days or months on, and whether a zone is one                                        |
-| `courseKeys`, `emailKeys`                            | `keys.ts`          | The Worker's secrets, and an email's hash for one seller                                    |
-| `sealName`, `openName`                               | `keys.ts`          | The name on a certificate                                                                   |
-| `keyFor`                                             | `keys.ts`          | A key for one use, made from the Worker's secret; the stores and the player's passes use it |
-| `newId`, `isId`, `slugFrom`                          | `ids.ts`           | Our ids, and a course's short name                                                          |
-| `newCertificateCode`, `readCertificateCode`          | `ids.ts`           | A certificate's code, and one as people type it                                             |
-| `learningDb`, `orTryAgain`                           | `learning-db.ts`   | The one door to the learners' database, and "try again"                                     |
-| `eraseCourseOrders`, `eraseLearners`                 | `erase.ts`         | Forgets buyers by their orders, or learners                                                 |
-| `eraseSellers`, `sitesWithPeople`                    | `erase.ts`         | For a page removed for good                                                                 |
-| `check…` and `read…`                                 | `words.ts`         | Each JSON column as sent (all slips named), and as stored (never throws)                    |
-| `withoutAnswers`, `shownFacts`                       | `words.ts`         | A body and facts as others may see them                                                     |
-| `mediaIn`, `toStored`, `isWord`, `isDay`, `isMoment` | `words.ts`         | Files in a body, a JSON column's text, and small checks                                     |
+| Function                                             | File                 | What it does                                                                                |
+| ---------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| `standingOf`                                         | `standing.ts`        | Where one learner stands: may they come in, what is open, done and due. Writes nothing      |
+| `recount`                                            | `standing.ts`        | The same, and keeps the count; `finishedNow` is true once                                   |
+| `shutForAll`                                         | `standing.ts`        | Whether the course itself is shut, for a page that knows nobody                             |
+| `courseShut`, `wayShut`, `courseOpen`                | `access.ts`          | Why a course, a way in, or all of them don't count now                                      |
+| `endOfAccess`                                        | `access.ts`          | When a length of access ends                                                                |
+| `itemOpen`, `outlineOpen`, `waitsFor`                | `access.ts`          | One lesson, all of them, one rule                                                           |
+| `mayPreview`                                         | `access.ts`          | A free lesson, for somebody we don't know                                                   |
+| `nextOpening`                                        | `access.ts`          | The next lesson that opens by itself, for its one email                                     |
+| `openedByHand`, `triesLeft`, `todayIn`               | `access.ts`          | What a creator opened, tries left, the course's own day                                     |
+| `placesOf`, `stepsOf`                                | `opens.ts`           | An outline to ask, and what in it can be done                                               |
+| `tierOpens`, `oldBuyerKeeps`, `holds`, `lostBy`      | `opens.ts`           | What a tier opens, what an old buyer keeps, both, and what a tier lost                      |
+| `completionOf`, `doneBy`, `markedByLearner`          | `progress.ts`        | How a lesson is done, whether it is, whether they say so themselves                         |
+| `isRequired`, `itemDone`, `itemPassed`               | `progress.ts`        | Must it be done, is it, was it passed                                                       |
+| `countOf`, `certificateDue`                          | `progress.ts`        | How far they are, whether a kind of certificate is due                                      |
+| `canComplete`, `canPass`, `needsPerson`              | `progress.ts`        | Whether that can ever happen, and whether a person must mark it                             |
+| `publishProblems`, `offerProblems`                   | `publish-rules.ts`   | What stands in the way of a course, or of a tier                                            |
+| `bitsOf`, `joinBits`, `secondsIn`, `percentWatched`  | `watched.ts`         | A film's watched parts                                                                      |
+| `dayIn`, `momentOf`, `endOfDay`                      | `clocks.ts`          | Days and moments in a time zone                                                             |
+| `daysAfter`, `lengthAfter`, `isZone`                 | `clocks.ts`          | So many days or months on, and whether a zone is one                                        |
+| `courseKeys`, `emailKeys`                            | `keys.ts`            | The Worker's secrets, and an email's hash for one seller                                    |
+| `sealName`, `openName`                               | `keys.ts`            | The name on a certificate                                                                   |
+| `keyFor`                                             | `keys.ts`            | A key for one use, made from the Worker's secret; the stores and the player's passes use it |
+| `newId`, `isId`, `slugFrom`                          | `ids.ts`             | Our ids, and a course's short name                                                          |
+| `newCertificateCode`, `readCertificateCode`          | `ids.ts`             | A certificate's code, and one as people type it                                             |
+| `learningDb`, `orTryAgain`                           | `learning-db.ts`     | The one door to the learners' database, and "try again"                                     |
+| `eraseCourseOrders`, `eraseLearners`                 | `erase.ts`           | Forgets buyers by their orders, or learners                                                 |
+| `eraseSellers`, `sitesWithPeople`                    | `erase.ts`           | For a page removed for good                                                                 |
+| `check…` and `read…`                                 | `words.ts`           | Each JSON column as sent (all slips named), and as stored (never throws)                    |
+| `withoutAnswers`, `shownFacts`                       | `words.ts`           | A body and facts as others may see them                                                     |
+| `mediaIn`, `toStored`, `isWord`, `isDay`, `isMoment` | `words.ts`           | Files in a body, a JSON column's text, and small checks                                     |
+| `releaseChanges`                                     | `release-changes.ts` | What a publish changes, lesson by lesson                                                    |
+| `isRight`, `questionTrouble`                         | `marking.ts`         | Whether an answer is right (null: a person reads it), and why one never could be            |
+| `plainAnswer`, `typedNumbers`                        | `marking.ts`         | A short answer and a number as people type them                                             |
 
 ## The builder
 
@@ -444,8 +450,40 @@ place "Courses" in the page's own menu. Their words are `COURSE_WORDS`
   both changed asks "Keep mine" or "Take theirs".
 - **Unfinished answers** (a link with no address, a rule with no day) stay on
   the screen as "Not saved yet". The last whole answer stays kept.
+- **One lesson** is `[courseId]/[itemId]` (`_lesson/`). `builder/lesson.ts`
+  holds it as one field for each part and each question, so a part that isn't
+  finished keeps only itself from being saved, and two people are asked only
+  about a part both changed. An empty part isn't kept. A lesson with a word
+  this app doesn't know can be looked at nowhere and changed nowhere
+  (`lessonNow`): saving it would lose that word.
+- **Its text** is @levuche/ui's rich text with `lesson` and `headings`:
+  markdown when that says it all, else a rich document
+  (`builder/lesson-doc.ts`, `_lesson/text-nodes.ts`). Draw it with
+  `<RichText text={text} lesson headings />`.
+- **A file** is chosen in its part and sent by the uploads of every course
+  screen. An open lesson takes it in itself (`open`); otherwise `fillLesson`
+  puts it into the part it was chosen for (`block`).
+- **Notes** (`body.notes`) are the team's. A publish leaves them out of the
+  version (`json_remove`), and `withoutAnswers` drops them too.
+- **Questions** are marked by `isRight` alone, in the editor's "Try it
+  yourself" and for learners. `questionTrouble` says why one can't be answered
+  right; a question with no right answer keeps the course from going live, a
+  self-check one too.
+- **An assignment** says what may be sent in `body.task.answers` (words, a
+  link; none said is both). Whether a person looks is its completion:
+  `approved` or `sent`.
+- **Publish** (`publish-form.tsx`) shows `checkPublish`: what changes, what
+  stands in the way with a link to it, hints that stop nothing, and, when a
+  tier would lose lessons, a choice with nothing picked. It sends the draft's
+  number and the release that was read. When either is another by now nothing
+  goes out, and the answer is the new list, with `published-first` when a
+  teammate was quicker. Going there from a lesson waits for its last save
+  (`builder/leaving.ts`).
+- **Older versions** are read with `versions` and `oldVersion`. Putting one
+  back is a save of the draft, beside the notes and rules of now: learners see
+  it after the next publish, as a new version.
 - **A video embed from YouTube** goes only in a free lesson; **a promise with
-  no proof** keeps a course from being published.
+  no proof** keeps a course from being published (`publish-rules.ts`).
 - **Subjects we can't sell yet** are `SUBJECTS_TO_CHECK` in `words.ts`. They
   may be written. The screens say so.
 - **Uploads** come through `builder/media.ts`, the one door to the upload

@@ -238,6 +238,8 @@ export const SHOW_ANSWERS = [
   'after_passing',
   'never',
 ] as const;
+/** What somebody may send for an assignment. */
+export const TASK_ANSWERS = ['text', 'link'] as const;
 export const LEVELS = ['beginner', 'intermediate', 'advanced', 'all'] as const;
 
 /*
@@ -510,11 +512,20 @@ export interface QuizSettings {
   shuffle: boolean;
 }
 
+/** What an assignment takes; none said: both. */
+export interface TaskSettings {
+  answers: (typeof TASK_ANSWERS)[number][];
+}
+
 /** course_items.body_json and course_item_versions.body_json. */
 export interface Body {
   blocks: Block[];
   questions: Question[];
   quiz?: QuizSettings;
+  /** An assignment's only. */
+  task?: TaskSettings;
+  /** The team's own, in the draft alone: a publish leaves them out. */
+  notes?: string;
 }
 
 /** courses.facts_json: what the buyer is told. */
@@ -1433,6 +1444,23 @@ function quizSettings(look: Look, value: unknown, at: string): QuizSettings {
   };
 }
 
+function taskSettings(look: Look, value: unknown, at: string): TaskSettings {
+  const fields = look.fields(value, at, ['answers']);
+  const answers = look
+    .list(
+      fields.answers,
+      join(at, 'answers'),
+      TASK_ANSWERS.length,
+      (one, where) =>
+        look.word<TaskSettings['answers'][number]>(one, where, TASK_ANSWERS)
+    )
+    .flatMap((one) => one ?? []);
+  if (!answers.length) look.say(join(at, 'answers'), 'missing');
+  look.once(answers, join(at, 'answers'));
+  return { answers };
+}
+export const NOTES_MAX = 5000;
+
 /** A lesson's, quiz's or assignment's body as sent. A section has none. */
 export function checkBody(value: unknown, kind: ItemKind): Checked<Body> {
   const look = new Look();
@@ -1440,8 +1468,12 @@ export function checkBody(value: unknown, kind: ItemKind): Checked<Body> {
     'blocks',
     'questions',
     'quiz',
+    'task',
+    'notes',
   ]);
   if (kind === 'section') look.say('', 'unknown-field');
+  if (kind !== 'assignment' && fields.task !== undefined)
+    look.say('task', 'unknown-field');
   if (kind === 'lesson')
     for (const name of ['questions', 'quiz'])
       if (fields[name] !== undefined && !isEmptyList(fields[name]))
@@ -1460,6 +1492,10 @@ export function checkBody(value: unknown, kind: ItemKind): Checked<Body> {
     blocks,
     questions,
     quiz: optional(fields.quiz, () => quizSettings(look, fields.quiz, 'quiz')),
+    task: optional(fields.task, () => taskSettings(look, fields.task, 'task')),
+    notes: optional(fields.notes, () =>
+      look.text(fields.notes, 'notes', NOTES_MAX)
+    ),
   });
   if (JSON.stringify(body).length > BODY_MAX) look.say('', 'too-long');
   return look.done(body);
@@ -1499,16 +1535,20 @@ export function readBody(text: unknown): Body & { readable: boolean } {
   });
   const look = new Look();
   const quiz = optional(fields.quiz, () => quizSettings(look, fields.quiz, ''));
+  const task = optional(fields.task, () => taskSettings(look, fields.task, ''));
+  const notes = optional(fields.notes, () =>
+    look.text(fields.notes, '', NOTES_MAX)
+  );
   if (look.problems.length) readable = false;
-  return withoutNothing({ blocks, questions, quiz, readable });
+  return withoutNothing({ blocks, questions, quiz, task, notes, readable });
 }
 
-/** A body as a learner may get it: no right answer, no explanation. */
+/** As a learner may get it: no right answer, no explanation, no notes. */
 export function withoutAnswers(body: Body): Body {
   const bare = (one: Question): Question =>
     without(one, 'right', 'explanation');
   return {
-    ...body,
+    ...without(body, 'notes'),
     blocks: body.blocks.map((one) =>
       one.type === 'question' ? { ...one, question: bare(one.question) } : one
     ),
