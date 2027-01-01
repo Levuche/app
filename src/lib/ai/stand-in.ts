@@ -3,7 +3,7 @@
 // a few words in the request ask of it, so a test says what should happen:
 //
 // - "haiku down", "luna down", "every ai down": that AI has no credit
-// - "be slow": each answer takes a second and a half
+// - "be slow": each answer takes a second and a half; "take your time": five
 // - "do nothing": answers without a change
 // - "stop partway": changes one thing, then fails
 // - anything else: adds a Text section with what was asked, changes the look
@@ -38,6 +38,7 @@ export function standInAi(): AiBinding {
       const turn = messages.filter((one) => one.role === 'assistant').length;
       const has = (words: string) => asked.toLowerCase().includes(words);
       if (has('be slow')) await wait(1500);
+      if (has('take your time')) await wait(5000);
       if (
         has('every ai down') ||
         (model.startsWith('anthropic/') && has('haiku down')) ||

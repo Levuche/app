@@ -64,6 +64,8 @@ CREATE TABLE ai_requests (
   ms INTEGER NOT NULL DEFAULT 0,
   -- What the person thought: 1 good, -1 not good.
   rating INTEGER CHECK (rating IS NULL OR rating IN (-1, 1)),
+  -- When they pressed Stop: nothing is changed after it.
+  stop_at TEXT,
   undone_at TEXT,
   made_at TEXT NOT NULL
 );

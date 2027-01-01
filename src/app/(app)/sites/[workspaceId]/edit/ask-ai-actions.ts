@@ -6,7 +6,7 @@ import { database, siteAction } from '@/lib/sites';
 
 /*
  * What the person does with the built-in AI's last change (ask-ai.tsx):
- * puts the page back, or says whether it was any good.
+ * stops it, puts the page back, or says whether it was any good.
  */
 
 type Answer = { ok: true } | { error: string };
@@ -42,6 +42,20 @@ export const undoAi = siteAction(
             ? 'The AI is still finishing. Try again in a moment.'
             : 'There’s nothing to undo any more.',
     };
+  }
+);
+
+/** Stops the AI before its next change (src/lib/ai/run.ts). */
+export const stopAi = siteAction(
+  'edit',
+  EDIT,
+  async (
+    { site, userId },
+    _workspaceId: string,
+    requestId: string
+  ): Promise<Answer> => {
+    await aiStore(await database()).stop(String(requestId), site.id, userId);
+    return { ok: true };
   }
 );
 

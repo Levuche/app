@@ -251,7 +251,8 @@ export function aiStore(db: D1Database) {
         db
           .prepare(
             `SELECT 1 AS yes FROM ai_requests
-             WHERE site_id = ?1 AND state = 'running' AND made_at > ?2`
+             WHERE site_id = ?1 AND state = 'running' AND stop_at IS NULL
+             AND made_at > ?2`
           )
           .bind(siteId, iso(now.getTime() - RUNNING_MS))
           .first(),
@@ -293,6 +294,28 @@ export function aiStore(db: D1Database) {
         )
         .run();
       return id;
+    },
+
+    /** Stop was pressed: only by the person whose request it is. */
+    async stop(id: string, siteId: string, userId: string, now = new Date()) {
+      await db
+        .prepare(
+          `UPDATE ai_requests SET stop_at = ?4
+           WHERE id = ?1 AND site_id = ?2 AND user_id = ?3
+           AND state = 'running' AND stop_at IS NULL`
+        )
+        .bind(id, siteId, userId, now.toISOString())
+        .run();
+    },
+
+    async stopped(id: string): Promise<boolean> {
+      const row = await db
+        .prepare(
+          'SELECT 1 AS yes FROM ai_requests WHERE id = ?1 AND stop_at IS NOT NULL'
+        )
+        .bind(id)
+        .first();
+      return row !== null;
     },
 
     async finish(id: string, end: Finished) {

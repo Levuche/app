@@ -6,7 +6,7 @@ import { CheckIcon } from '@/components/app-icons';
 import { IconButton } from '@/components/icon-button';
 import type { AiEvent } from '@/lib/ai/run';
 import { buttonClasses } from '@/lib/button';
-import { rateAi, undoAi } from './ask-ai-actions';
+import { rateAi, stopAi, undoAi } from './ask-ai-actions';
 
 /** The longest request, as the server takes it (MAX_ASK). */
 const MAX_ASK = 2000;
@@ -73,6 +73,8 @@ export function AskAi({
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
   const stop = useRef<AbortController | null>(null);
+  /** The request on its way, for Stop. */
+  const asked = useRef<string | null>(null);
   const [ask, setAsk] = useState('');
   const [working, setWorking] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -124,6 +126,7 @@ export function AskAi({
     if (working) return;
     const controller = new AbortController();
     stop.current = controller;
+    asked.current = null;
     setWorking(true);
     setStopping(false);
     setSteps([{ line: 'Sending it to the AI', change: false }]);
@@ -162,7 +165,8 @@ export function AskAi({
           if (!line) continue;
           const event = JSON.parse(line) as AiEvent;
           if (event.type === 'step' && event.change) changed = true;
-          if (event.type === 'start') requestId = event.requestId;
+          if (event.type === 'start')
+            asked.current = requestId = event.requestId;
           if (event.type === 'end') over = true;
           changed = heard(event) || changed;
         }
@@ -287,6 +291,8 @@ export function AskAi({
             disabled={stopping}
             onClick={() => {
               setStopping(true);
+              if (asked.current)
+                void stopAi(workspaceId, asked.current).catch(() => {});
               stop.current?.abort();
             }}
           >

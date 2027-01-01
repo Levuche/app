@@ -294,6 +294,40 @@ test('Stop stops before the next change', async () => {
   assert.equal(row.changes, 1);
 });
 
+test('Stop pressed while the AI thinks: its answer changes nothing', async () => {
+  await clear();
+  const store = aiStore(db);
+  const count = (await mine().blocks(home.id)).length;
+  const real = standInAi();
+  let id = '';
+  const { end, row } = await request('Add a line', {
+    onEvent: (event) => {
+      if (event.type === 'start') id = event.requestId;
+    },
+    ai: {
+      async run(...args) {
+        // Somebody else's press doesn't stop it.
+        await store.stop(id, site.id, 'u2');
+        assert.equal(await store.stopped(id), false);
+        await store.stop(id, site.id, 'u1');
+        // The next request may start at once.
+        assert.equal(
+          await store.notNow(await store.settings(), {
+            siteId: site.id,
+            userId: 'u1',
+          }),
+          null
+        );
+        return real.run(...args);
+      },
+    },
+  });
+  assert.equal(end.state, 'stopped');
+  assert.equal(end.changed, false);
+  assert.equal(row.changes, 0);
+  assert.equal((await mine().blocks(home.id)).length, count);
+});
+
 test('an AI that never finishes is stopped', async () => {
   await clear();
   const ai: AiBinding = {

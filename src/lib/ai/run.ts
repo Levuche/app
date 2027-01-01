@@ -125,6 +125,11 @@ export async function askAi(request: AskAi): Promise<void> {
   let problem: string | undefined;
   let words: string = WORDS.none;
 
+  // Pressing Stop is written down, as a closed connection isn't always
+  // noticed before the AI's next answer.
+  let stopped = false;
+  const isStopped = () => stopped || signal?.aborted === true;
+
   try {
     await store.keepPage({ siteId: site.id, pageId: page.id }, requestId);
     const links = linksIn(request.ask);
@@ -153,7 +158,7 @@ export async function askAi(request: AskAi): Promise<void> {
       try {
         const chat = startChat(ai, id, { system, user, tools: AI_TOOLS });
         for (;;) {
-          if (signal?.aborted) {
+          if (isStopped()) {
             state = 'stopped';
             words = changes ? WORDS.stoppedPartly : WORDS.stopped;
             break;
@@ -180,6 +185,8 @@ export async function askAi(request: AskAi): Promise<void> {
             first = false;
             await store.awake(id);
           }
+          stopped ||= await store.stopped(requestId);
+          if (isStopped()) continue;
           if (!turn.calls.length) {
             state = 'done';
             words = tidy(turn.text) || (changes ? WORDS.done : WORDS.nothing);
@@ -188,7 +195,7 @@ export async function askAi(request: AskAi): Promise<void> {
           // One after another: each change reads the page the last one left.
           const results = [];
           for (const call of turn.calls) {
-            if (signal?.aborted) break;
+            if (isStopped()) break;
             const did = await act(call);
             if (did.failed) turnedDown += 1;
             if (did.added) sectionsAdded += 1;

@@ -23,7 +23,7 @@ a link or a picture holds for it too.
    The app fills in the site and the page itself. It can't publish, sell, set
    a webhook, add custom code or reach another page.
 5. Each change goes back to the browser as a line, the moment it's saved.
-   **Stop** stops before the next one. **Undo this** puts the whole page back,
+   **Stop** is written down and stops before the next one. **Undo this** puts the whole page back,
    unless someone changed it since.
 6. A request ends after 14 answers, 150 seconds or 5 US cents, whichever
    comes first (`src/lib/ai/run.ts`).

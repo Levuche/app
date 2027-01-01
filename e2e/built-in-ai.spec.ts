@@ -105,14 +105,30 @@ test('Stop stops it, and a failing AI says what happened', async ({
   test.setTimeout(90_000);
   const id = await editor(page, request);
   const before = sections(id);
-  await ask(page, 'be slow please');
+  await ask(page, 'take your time');
+  // The AI has it, and its first answer is still seconds away.
+  await expect(box(page).locator('[data-ask-ai-steps]')).toContainText(
+    'Reading what you asked'
+  );
   await box(page).getByRole('button', { name: 'Stop' }).click();
   await expect(box(page).locator('[data-ask-ai-problem]')).toContainText(
-    'Stopped.'
+    'Stopped. Nothing on your page changed.'
   );
   await expect(box(page).getByRole('button', { name: 'Do it' })).toBeVisible();
 
-  // The one just stopped may still be finishing its last answer.
+  // The stopped one changes nothing when its answer comes after all.
+  await expect
+    .poll(
+      () =>
+        d1<{ state: string }>(
+          `SELECT r.state FROM ai_requests r JOIN sites s ON s.id = r.site_id
+           WHERE s.workspace_id = '${id}'`
+        )[0].state,
+      { timeout: 20_000 }
+    )
+    .toBe('stopped');
+  expect(sections(id)).toBe(before);
+
   await expect(async () => {
     await ask(page, 'every ai down');
     await expect(box(page).locator('[data-ask-ai-end="failed"]')).toContainText(
