@@ -27,6 +27,8 @@ export interface Pass {
   item: string | null;
   /** The published version the lesson's page shows. */
   version: string | null;
+  /** A sound file, for the words of a page that can't show it. */
+  sound: boolean;
   /** The film's name, for its controls; else its lesson's. */
   title: string;
   /** The next lesson, offered at the end: a path on the creator's page. */

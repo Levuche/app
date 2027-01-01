@@ -86,6 +86,7 @@ export async function filmLesson(
     item: film,
     version,
     media,
+    sound: kind === 'audio',
     title: 'The film',
     next: null,
     accent: '#aa00ff',

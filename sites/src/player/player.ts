@@ -421,6 +421,8 @@ function play(main: HTMLElement, film: FilmData) {
     const { time: at, held } = jumpTo(to, { length, holdAt });
     if (held) say(WORDS.noSkipping);
     place = at;
+    // Left from here, it goes on from here.
+    teller.at(at);
     if (begun && media.readyState > 0) media.currentTime = at;
     if (media.ended || !front.hidden) uncover();
     draw();

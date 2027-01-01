@@ -318,7 +318,7 @@ function refusal(
       frames: found?.frames ?? ownPages(asked),
       origins: null,
     }),
-    body: `<main class="say"><p>${escape(pageWords(why, false))}</p>${link}</main>`,
+    body: `<main class="say"><p>${escape(pageWords(why, found?.pass.sound ?? false))}</p>${link}</main>`,
   });
 }
 

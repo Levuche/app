@@ -177,6 +177,14 @@ export default defineConfig({
             // Buyers sign in on creators' pages (#381), with a made-up secret.
             '--var BUYER_ACCOUNTS:on',
             '--var BUYER_ACCESS_SECRET:e2e-not-a-secret-e2e-not-a-secret',
+            // The lesson player: the app's made-up secret, and the made-up
+            // video host (e2e/e2e.env).
+            '--var COURSE_SECRET_1:e2e-not-a-secret-e2e-not-a-secret',
+            '--var MUX_TOKEN_ID:e2e-not-a-token',
+            '--var MUX_TOKEN_SECRET:e2e-not-a-token-secret',
+            '--var MUX_SIGNING_KEY_ID:e2e-not-a-key',
+            '--var MUX_SIGNING_KEY:$(node ../e2e/made-up-key.mjs)',
+            '--var MUX_STAND_IN:http://localhost:3101/mux',
           ].join(' '),
           // The icons answer at the root of every host, whatever its state.
           url: `http://localhost:${sitesPort}/favicon.ico`,

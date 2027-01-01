@@ -85,6 +85,7 @@ export async function playerAddress(
     course: input.course ?? null,
     item: input.item ?? null,
     version: input.version ?? null,
+    sound: input.sound === true,
     title: (input.title ?? '').slice(0, 200),
     next:
       next && isPath(next.path)
