@@ -19,14 +19,36 @@ published), never names, emails or payment details.
 
 ## Databases
 
-| Database          | Used by                                            | Binding |
-| ----------------- | -------------------------------------------------- | ------- |
-| `levuche-app-dev` | app-dev.levuche.com and every pull request preview | `DB`    |
-| `levuche-app`     | app.levuche.com                                    | `DB`    |
+| Database               | Used by                                                      | Binding       |
+| ---------------------- | ------------------------------------------------------------ | ------------- |
+| `levuche-app-dev`      | app-dev.levuche.com and every pull request preview           | `DB`          |
+| `levuche-app`          | app.levuche.com                                              | `DB`          |
+| `levuche-learning-dev` | app-dev.levuche.com and previews: who learns what in courses | `LEARNING_DB` |
+| `levuche-learning`     | app.levuche.com and creators' pages: the same                | `LEARNING_DB` |
 
-Both are in the levuche.com Cloudflare account and bound in
-`wrangler.jsonc`. Previews share the dev database, so a pull request's new
-migration reaches it only once the pull request is merged.
+All are in the levuche.com Cloudflare account and bound in
+`wrangler.jsonc`. Previews share the dev databases, so a pull request's new
+migration reaches them only once the pull request is merged.
+
+### Two databases
+
+`LEARNING_DB` keeps who learns what in creators' courses
+([COURSES.md](COURSES.md)). It grows with every lesson watched, so it is a
+database of its own, with migrations of its own in `migrations-learning/`.
+
+- No statement and no batch names tables of both: D1 can't. Read one, then the
+  other. `src/lib/selling/selling-db.test.ts` reads every SQL text for it.
+- All code reaches it through `learningDb(env)` (`src/lib/courses/learning-db.ts`)
+  and calls what it answers `learning`. Without the binding that throws;
+  `orTryAgain` turns it into "try again" for a page.
+- **Its id isn't in the repository.** Each deploy runs
+  `scripts/learning-database.mjs`, which finds the database by its name, makes
+  it the first time, and fills the id into that run's own copy of both
+  `wrangler.jsonc` files. Previews and the backup run it with `--find`, which
+  makes nothing and takes the binding out when there is no database. Local
+  runs, tests and `wrangler deploy --dry-run` need no id.
+- A change over both writes the learners' first and the app's last, and can
+  run again.
 
 ## Tables
 
@@ -139,6 +161,10 @@ kept when the page is removed for good, as a payment's record.
 `0108_member_notices.sql` is for `member_notices`, what a membership's
 events still have to do ([SELLING.md](SELLING.md#memberships-emails-and-ends-385)).
 `0113_member_stops.sql` adds who ended many memberships at once to it.
+`0116_courses.sql` is for creators' courses, the eleven tables starting with
+`course` ([COURSES.md](COURSES.md#tables) has a line for each), and
+`0117_course_selling.sql` adds what a course's sale card showed and lets
+`ops_flags` hold more than selling's switch (`courses`).
 `0114_page_tools.sql` adds the tools on a page, who changed them and the
 team’s stops ([SITES.md](SITES.md#tools-on-a-page)).
 `0111_buyer_erasures.sql` is for `buyer_erasures`, which buyers' orders
@@ -198,8 +224,8 @@ addresses a page holds and its reports:
 | `member_notices`         | email about a membership, or end to ask Buildbase for (#385): its event or day, the kind, Buildbase's subscription, when, tries, when it was done and, for many ended at once, who did it; no address                                                                                                                                    |
 | `checkout_reminders`     | unpaid checkout whose buyer asked for one reminder (#279): the order, when they asked, where it stands, tries, and the same hash once sent; its id is the stop link's code; no address                                                                                                                                                   |
 | `buyer_erasures`         | part of an erasure at Buildbase whose orders were forgotten (#1572): its run and part, how many orders, whether the webhook or the nightly look heard of it, and when; no order, name or address; without a row it is still to do                                                                                                        |
-| `ops_flags`              | the team's switch for every page at once: today only `selling`, the kill switch (off until turned on)                                                                                                                                                                                                                                    |
-| `selling_switches`       | flip of the kill switch or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                                                                                                                                                             |
+| `ops_flags`              | the team's switch for every page at once: `selling`, the kill switch, and `courses` (0117), both off until turned on                                                                                                                                                                                                                     |
+| `selling_switches`       | flip of one of those switches or of a page's place in the selling pilot: which, to what, who and when; insert-only                                                                                                                                                                                                                       |
 | `video_covers`           | site and YouTube video: the copy of YouTube's cover a live page shows when the creator gave none (#262)                                                                                                                                                                                                                                  |
 | `kept_pictures`          | site and address: the copy of a picture from another site a live page shows in its place (kept-pictures.ts)                                                                                                                                                                                                                              |
 | `link_card_reads`        | link card in a draft: the link last read, when, misses in a row, and per field what the page gave and what the card held from it (#5)                                                                                                                                                                                                    |
@@ -448,6 +474,9 @@ A changed migration makes a new template by itself.
 
 ## Changing the tables
 
+For the learners' database, use `LEARNING_DB` for `DB` below, and
+`migrations-learning/` for `migrations/`.
+
 1. Add a migration, never edit one that has been applied:
 
    ```sh
@@ -466,6 +495,7 @@ migration:
 
 ```sh
 npx wrangler d1 migrations apply DB --local
+npx wrangler d1 migrations apply LEARNING_DB --local
 ```
 
 ## Scripts on a database
@@ -531,6 +561,23 @@ levuche.com account (`npx wrangler login`):
 3. Keep the "previous bookmark" it prints. Restoring with
    `--bookmark=<that bookmark>` undoes the restore.
 
+The learners' database is `levuche-learning` (`levuche-learning-dev` for dev),
+and is restored apart from the other. Then:
+
+1. Buyers erased since that moment are back in it, while the app's database
+   says they were forgotten. Take those rows out, and the night's look at
+   Buildbase's list forgets them again:
+
+   ```sh
+   npx wrangler d1 execute levuche-app --remote --command "DELETE FROM buyer_erasures WHERE done_at >= '2026-11-26T10:00:00.000Z'"
+   ```
+
+2. Purchases and refunds since then are missing. Nobody was sold a course
+   Buildbase doesn't know of, so they are read again from there: a job of the
+   courses' part does it (`toRecheck`), not built yet. Until then, keep
+   courses off for new buyers (`ops_flags.courses`).
+3. Lessons done since then are gone. Nothing else has them.
+
 ### Nightly backups (#560)
 
 Every night at 21:30 UTC the **Database backup** workflow
@@ -542,6 +589,11 @@ production's and dev's database, checks the export (`backupProblems` in
 `NEEDED_TABLES` is there, that `sites` has rows and that no table lost more
 than half its rows since the night before. `<production|dev>/latest.json`
 names the newest good copy and its row counts.
+
+The learners' databases are copied after them, to folders of their own:
+`learning-production/` and `learning-dev/`. Until the first deploy made one,
+that says "not made yet" and passes; once there was a copy, a missing database
+is a failure. What must be in it is `LEARNING_NEEDED_TABLES`.
 
 Tables the app trims by itself are in `TRIMMED_TABLES` and their rows are
 never compared: the nightly job forgets a checkout nobody paid after two
@@ -598,6 +650,10 @@ comment each week until it's below:
 
 Cloudflare's end for one D1 database is 10 GB.
 
+The learners' database is measured in the same run, with the same lines and an
+issue of its own. There, `learning_events` and `play_progress` are the first
+to look at: a course nobody may enter any more needs neither for long.
+
 ### Restoring a nightly copy
 
 To restore from a nightly copy, on dev first:
@@ -612,6 +668,13 @@ npx wrangler d1 execute levuche-app-dev --remote --file=backup.sql
 make one with `npx wrangler d1 create`, restore into it, compare its row
 counts with `latest.json`, then point the Worker's `database_id` at it or
 copy the rows you need. Delete the downloaded files when done.
+
+A copy of the learners' database goes into a new, empty one the same way. The
+deploy finds that database by its name, and D1 can't rename one, so give the
+new one a name such as `levuche-learning-2`, and change the old name for it in
+`scripts/learning-database.mjs`, `scripts/backup-database.mjs` and both
+`wrangler.jsonc` files. The next deploy uses it. Then do the three steps for
+the learners' database above.
 
 For a copy outside Cloudflare, export the database:
 

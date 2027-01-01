@@ -15,7 +15,16 @@ Object.defineProperty(globalThis, CONTEXT, {
   get: () => context,
   set(next) {
     context = next?.env?.DB
-      ? { ...next, env: { ...next.env, DB: patientD1(groupedD1(next.env.DB)) } }
+      ? {
+          ...next,
+          env: {
+            ...next.env,
+            DB: patientD1(groupedD1(next.env.DB)),
+            // Who learns what (docs/COURSES.md), in a file of its own.
+            LEARNING_DB:
+              next.env.LEARNING_DB && patientD1(next.env.LEARNING_DB),
+          },
+        }
       : next;
   },
 });

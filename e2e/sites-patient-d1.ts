@@ -36,6 +36,7 @@ const dataset: StatsDataset = {
 const patient = (env: Env): Env => ({
   ...env,
   DB: patientD1(groupedD1(env.DB)),
+  LEARNING_DB: env.LEARNING_DB && patientD1(env.LEARNING_DB),
   PAGE_STATS: dataset,
 });
 

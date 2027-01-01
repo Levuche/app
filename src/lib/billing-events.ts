@@ -45,7 +45,7 @@ import {
 } from './guest-cleanup.ts';
 import { isAddOnFeature, packOfFeature } from './packs.ts';
 import type { FileBucket } from './files.ts';
-import type { SellingEnv } from './selling/db.ts';
+import type { CoursesEnv } from './courses/erase.ts';
 import {
   BUYER_ERASED,
   eraseOrders,
@@ -139,7 +139,7 @@ export interface WebhookInput {
   headers: Headers;
   /** The endpoint's signing secret (BUILDBASE_WEBHOOK_SECRET). */
   secret: string | undefined;
-  env: SellingEnv;
+  env: CoursesEnv;
   /**
    * Buildbase's public add-on catalog, read only when an event names an
    * add-on by its slug alone. Null when it couldn't be read: the event is

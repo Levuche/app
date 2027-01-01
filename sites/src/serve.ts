@@ -178,6 +178,8 @@ import { joinProgramPath } from '../../src/lib/selling/owner-affiliates.ts';
 export interface SitesEnv
   extends SitesConfig, PriceConfig, FormEnv, AccountEnv {
   DB: D1Database;
+  /** Who learns what (src/lib/courses/learning-db.ts); may be missing. */
+  LEARNING_DB?: D1Database;
   /** "true" on the dev Worker: nothing it serves is ever indexed. */
   SITES_NOINDEX?: string;
   /**

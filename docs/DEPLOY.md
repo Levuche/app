@@ -62,6 +62,11 @@ own Git builds (Workers Builds), or every push would deploy twice.
 5. **The terms archive** (#1550): two more buckets, made once by the
    owner. See [Terms archive](#terms-archive).
 
+The learners' database needs no step: each branch's deploy makes its own the
+first time, with the key that already applies the migrations (D1 Edit), and
+finds it by name from then on ([DATABASE.md](DATABASE.md#two-databases)).
+Don't make or rename one by hand.
+
 The first deploy of each branch creates its Worker and its custom domain on
 the `levuche.com` zone. A new domain's certificate can take a few minutes.
 
@@ -653,6 +658,17 @@ of them shows anything by itself.
    `BUYER_ACCOUNTS` on the sites Worker. Without the sign-in nobody can join,
    since nobody could cancel.
 5. `MEMBERSHIPS` on the app Worker, last.
+
+`COURSES` (a plain variable) offers creators the courses they write in Levuche
+([COURSES.md](COURSES.md)). Leave it off: the tables and the rules are there,
+no screen and no page yet. Off, no course is offered or sold, and people who
+have one keep it. Before it goes on, `COURSE_SECRET_1` must be a secret on
+both Workers, with the same value: 32 characters or more, made for this and
+used for nothing else (`openssl rand -hex 32`). It hashes learners' emails and
+seals the names on certificates. To change it, add `COURSE_SECRET_2` beside it
+and keep the first one: what it made can only be read with it. Losing it means
+nobody is known by their email any more, and no name on a certificate can be
+read, so keep a copy with the team's other secrets.
 
 `OWNER_AFFILIATES` (a plain variable, app#1018) switches on page owners' own
 affiliate programs: set it to `on` on both Workers, dev first. On the sites

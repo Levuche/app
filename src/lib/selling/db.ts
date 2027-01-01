@@ -20,7 +20,11 @@ export interface SellingEnv {
  */
 export const sellingDb = (env: SellingEnv): D1Database => env.DB;
 
-/** Every selling table, those a later migration adds included. */
+/**
+ * Every selling table, those a later migration adds included. Who learns
+ * what in a course is in a database of its own (LEARNING_TABLES,
+ * ../courses/learning-db.ts).
+ */
 export const SELLING_TABLES: readonly string[] = [
   'order_origins',
   'buyer_consents',
@@ -40,7 +44,6 @@ export const SELLING_TABLES: readonly string[] = [
   'site_closings',
   'live_checks',
   'job_state',
-  'course_progress',
 ];
 
 /** The columns of buyer_consents, by database, as last read. */

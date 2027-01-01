@@ -663,8 +663,10 @@ const KEPT_SNAPSHOTS = `WITH kept AS MATERIALIZED (
  * removed ones too, so a page brought back keeps its pictures), not one of
  * its last ten published versions or the live one (KEPT_VERSIONS, #1201),
  * not a report's copy of the page, not its theme or its sharing picture and icon (C17),
- * not a discarded draft that can still be put back (app#1061), and not what
- * a live section shows since it was published (live_reads, #253).
+ * not a discarded draft that can still be put back (app#1061), not what
+ * a live section shows since it was published (live_reads, #253), and not
+ * what a course tells buyers with a picture (its teachers, docs/COURSES.md).
+ * Files inside lessons aren't in `files` at all: this never sees them.
  * Pictures newer than an hour stay, as
  * one may be between upload and save. Also clears its spent upload
  * addresses and a discarded draft the draft has since moved on from.
@@ -715,7 +717,14 @@ export async function sweepFiles(
            AND NOT EXISTS (
              SELECT 1 FROM sites s WHERE s.id = ?1 AND (instr(s.theme, f.id) > 0
                OR instr(coalesce(s.share_picture, ''), f.id) > 0
-               OR instr(coalesce(s.site_icon, ''), f.id) > 0))`
+               OR instr(coalesce(s.site_icon, ''), f.id) > 0))
+           AND NOT EXISTS (
+             SELECT 1 FROM courses c
+             WHERE c.site_id = ?1 AND instr(c.facts_json, f.id) > 0)
+           AND NOT EXISTS (
+             SELECT 1 FROM course_releases r JOIN courses c
+             ON c.id = r.course_id
+             WHERE c.site_id = ?1 AND instr(r.facts_json, f.id) > 0)`
       )
       .bind(siteId, before),
     db

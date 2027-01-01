@@ -564,7 +564,12 @@ export default async function StaffPage({ searchParams }: Props) {
               <li key={`${flip.at}-${flip.switch}-${flip.handle ?? ''}`}>
                 {flip.switch === 'ops_flags.selling'
                   ? SELLING.log.selling(Boolean(flip.value))
-                  : SELLING.log.page(flip.handle ?? null, Boolean(flip.value))}
+                  : flip.switch === 'ops_flags.courses'
+                    ? SELLING.log.courses(Boolean(flip.value))
+                    : SELLING.log.page(
+                        flip.handle ?? null,
+                        Boolean(flip.value)
+                      )}
                 , {when(flip.at)}, by {flip.actor}
               </li>
             ))}

@@ -97,6 +97,8 @@ payment details.
 | `0111_buyer_erasures`         | #1572. `buyer_erasures` (a selling table: `<run>-<part>`, `orders`, `heard_by` event or list, `done_at`): parts of Buildbase's erasures whose orders were forgotten here. Written last by `eraseOrders`; no order id or buyer in it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `0106_discount_codes`         | `sites.codes_until`: until when the page has a discount code that works (#263), null for none, written by `keepCodesUntil` from Selling > Discount codes; `/buy` asks for a code by it. The codes are Buildbase's.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `0115_email_tools`            | #1936. `email_tools` (one of each tool a page: the key sealed by `email-tool-keys.ts` with the row's and page's id, `key_end`, the list, `stopped_for` key, access or list) and `email_tool_sends` (a sign-up by its `form_answers` id, never the email; `email_key`, the hash of `news_signups`, while it may go; `leased_until` apart from `next_at`). Store `src/lib/email-tools.ts`. `deleteSite` deletes both at once, before the purge, and `finishClaim` when a showcase changes hands, as a key opens someone's account elsewhere: do the same for any new kept key.                                                                                                                                                                                                                                                                                                                                                                                        |
+| `0116_courses`                | Courses. `courses`, `course_items`, `course_item_versions` and `course_releases` (frozen by triggers), `course_runs`, `course_offers`, `course_prices`, `course_certificates`, `course_media`, `course_media_tracks`, `course_media_uses`. Stores in `src/lib/courses/` only; details in `docs/COURSES.md`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `0117_course_selling`         | `sale_confirmations.course` (JSON text or NULL, not written yet). `ops_flags` and `selling_switches` made again so a new switch needs no migration: `ops_flags.courses`, off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -714,13 +716,37 @@ table that grows with orders goes on that list. Tests: wrap the D1 with
 `groupedD1` (`src/test/selling-groups.ts`), which throws on a mix. Details:
 `docs/DATABASE.md`.
 
+## Courses, and the learners' database
+
+Load `docs/COURSES.md` first: rules, tables, every function. In short:
+
+- Two databases: `DB` (what a creator writes and sells) and `LEARNING_DB`
+  (who learns what, `migrations-learning/`). Never one statement or batch over
+  both. Reach the second through `learningDb(env)`, call it `learning`, and
+  wrap a page's reads in `orTryAgain`.
+- No SQL for those tables outside `src/lib/courses/`. Creator stores take a
+  workspace and see only what its seller of now made; `learningStore` takes a
+  seller; `learningJobs`, `mediaJobs` and `courseReader` are held to neither, so
+  never answer a person's request with them before settling who asks.
+- The second one's id is in no file: `scripts/learning-database.mjs` finds it by
+  name in each deploy. `git diff` showing an id in a `wrangler.jsonc` means it
+  ran here: take it out before a commit.
+- A word stored by a later release reads as shut (`read…` in `words.ts`). A new
+  word, rule or column needs that case in a test.
+- A publish and a save of a tier compare each other (`TIERS_OF`,
+  `published_release_id`): keep both when changing either, or a tier's old
+  buyers are lost.
+- Files in lessons are `course_media`, never `files`: a new place that shows
+  one writes `course_media_uses`, or `removeUnused` deletes it.
+
 ## Changing a table
 
 1. `npx wrangler d1 migrations create DB short-name`. Never edit a
    migration that has reached any database; add a new one. Two PRs with the
    same number conflict: renumber before merge.
 2. Write the SQL; `npm test` applies every migration to a throwaway local D1.
-3. Locally: `npx wrangler d1 migrations apply DB --local`.
+3. Locally: `npx wrangler d1 migrations apply DB --local`, and the same for
+   `LEARNING_DB` (its migrations are in `migrations-learning/`).
 4. Merge to dev applies it to the dev database before the dev deploy; the
    release applies it to production.
 5. Update `docs/DATABASE.md`.
@@ -792,7 +818,8 @@ kind, slug, version. Rules:
 ## Restoring
 
 D1 Time Travel (30 days): `npx wrangler d1 time-travel info|restore
-levuche-app --timestamp=…`; keep the printed bookmark to undo. Exports
+levuche-app --timestamp=…` (`levuche-learning` for the learners', whose restore
+has steps after it: docs/DATABASE.md); keep the printed bookmark to undo. Exports
 contain creator content: keep private, delete after. Restores are the
 owner's call.
 

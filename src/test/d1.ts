@@ -1,5 +1,6 @@
 // A local D1 with every migration already applied, for the database tests
-// (docs/DATABASE.md). Applying all of migrations/ takes most of a minute,
+// (docs/DATABASE.md): the app's (DB) and the learners' (LEARNING_DB).
+// Applying all of migrations/ takes most of a minute,
 // and each D1 test file used to do it again in its own temp dir, so
 // `npm test` spent nine minutes or more on it in CI. Now the migrations are
 // applied once into a template, kept under the system temp dir and named by
@@ -29,16 +30,22 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const READY = '.ready';
 
+/** The databases a test gets, by binding, and where their migrations are. */
+const DATABASES = [
+  { binding: 'DB', folder: 'migrations' },
+  { binding: 'LEARNING_DB', folder: 'migrations-learning' },
+] as const;
+
 /** Everything that changes what `migrations apply` leaves behind. */
 function templateKey(): string {
   const hash = createHash('sha256');
-  const dir = join(root, 'migrations');
-  for (const name of readdirSync(dir).sort()) {
-    hash
-      .update(name)
-      .update('\0')
-      .update(readFileSync(join(dir, name)));
-  }
+  for (const { folder } of DATABASES)
+    for (const name of readdirSync(join(root, folder)).sort()) {
+      hash
+        .update(`${folder}/${name}`)
+        .update('\0')
+        .update(readFileSync(join(root, folder, name)));
+    }
   hash.update(readFileSync(join(root, 'wrangler.jsonc')));
   const wrangler = JSON.parse(
     readFileSync(join(root, 'node_modules/wrangler/package.json'), 'utf8')
@@ -52,27 +59,28 @@ export function d1Template(): string {
   const dir = join(tmpdir(), `levuche-d1-template-${templateKey()}`);
   if (existsSync(join(dir, READY))) return dir;
   const staging = mkdtempSync(join(tmpdir(), 'levuche-d1-staging-'));
-  execFileSync(
-    'npx',
-    [
-      'wrangler',
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      staging,
-    ],
-    {
-      cwd: root,
-      env: { ...process.env, CI: '1' },
-      stdio: 'pipe',
-      // Wrangler prints the whole list again after every migration, over
-      // 1 MiB from the 74th on, where Node's own limit ends the command.
-      maxBuffer: 64 * 1024 * 1024,
-    }
-  );
+  for (const { binding } of DATABASES)
+    execFileSync(
+      'npx',
+      [
+        'wrangler',
+        'd1',
+        'migrations',
+        'apply',
+        binding,
+        '--local',
+        '--persist-to',
+        staging,
+      ],
+      {
+        cwd: root,
+        env: { ...process.env, CI: '1' },
+        stdio: 'pipe',
+        // Wrangler prints the whole list again after every migration, over
+        // 1 MiB from the 74th on, where Node's own limit ends the command.
+        maxBuffer: 64 * 1024 * 1024,
+      }
+    );
   writeFileSync(join(staging, READY), '');
   try {
     // Whole or not at all: another process may have made it meanwhile.
@@ -86,9 +94,9 @@ export function d1Template(): string {
 }
 
 /**
- * Puts a freshly migrated local D1 in `dir`, as
- * `wrangler d1 migrations apply DB --local --persist-to <dir>` would, so
- * `getPlatformProxy({ persist: { path: join(dir, 'v3') } })` opens it.
+ * Puts freshly migrated local databases in `dir`, as
+ * `wrangler d1 migrations apply <binding> --local --persist-to <dir>` would,
+ * so `getPlatformProxy({ persist: { path: join(dir, 'v3') } })` opens them.
  */
 export function migratedD1(dir: string): void {
   cpSync(d1Template(), dir, {
