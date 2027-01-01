@@ -70,7 +70,7 @@ export function QuestionForm({
       data-question-trouble={trouble ?? undefined}
       className="flex min-w-0 flex-col gap-4"
     >
-      <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
         <TextArea
           label={WORDS.text}
           value={question.text}

@@ -238,6 +238,15 @@ export function checkOne(
   return found;
 }
 
+/** Whether leaving now would lose a part somebody began. */
+export const isUnfinished = (form: LessonForm): boolean =>
+  (['parts', 'questions'] as const).some((list) =>
+    listed(form, list).some(
+      (one) =>
+        one.type !== 'unknown' && checkOne(list, one).state === 'unfinished'
+    )
+  );
+
 /** What's wrong with every answer beside the parts and the questions. */
 export function formProblems(
   form: LessonForm,

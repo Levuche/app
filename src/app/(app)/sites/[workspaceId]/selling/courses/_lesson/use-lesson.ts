@@ -13,6 +13,7 @@ import { leaving } from '@/lib/courses/builder/leaving';
 import {
   formOf,
   formProblems,
+  isUnfinished,
   type Lesson,
   lessonChanges,
   type LessonForm,
@@ -157,7 +158,8 @@ export function useLesson({
     });
     saver.current = one;
     const warn = (event: BeforeUnloadEvent) => {
-      if (one.waiting()) event.preventDefault();
+      // What isn't finished isn't kept either.
+      if (one.waiting() || isUnfinished(now.current)) event.preventDefault();
     };
     const look = async () => {
       if (document.visibilityState !== 'visible' || one.waiting()) return;

@@ -70,6 +70,21 @@ interface Gone {
   name: string;
 }
 
+/** Where writing starts in a new card; an input for the rest. */
+const WRITES: Partial<Record<One['type'], string>> = {
+  text: '[role=textbox]',
+  question: 'textarea',
+  one_answer: 'textarea',
+  several_answers: 'textarea',
+  true_false: 'textarea',
+  short_text: 'textarea',
+  number: 'textarea',
+  long_text: 'textarea',
+  callout: 'textarea',
+  code_text: 'textarea',
+  item_ref: 'select',
+};
+
 const kindName = (list: ListName, one: One) =>
   list === 'questions'
     ? QUIZ.question
@@ -407,9 +422,11 @@ function ItemList({ list, edit, quick = 'video' }: ListProps) {
     const card = ref.current?.querySelector(
       `[data-item="${CSS.escape(wanted.id)}"]`
     );
-    if (!card) return;
+    // A text box comes a moment after its card: then this runs again.
+    const part = card?.querySelector<HTMLElement>(wanted.part);
+    if (!card || !part) return;
     focus.current = null;
-    card.querySelector<HTMLElement>(wanted.part)?.focus();
+    part.focus();
     // Somebody who asked for a video wants to choose it, not to press again.
     if (wanted.choose)
       card.querySelector<HTMLInputElement>('[data-file-input]')?.click();
@@ -481,10 +498,7 @@ function ItemList({ list, edit, quick = 'video' }: ListProps) {
       focus.current =
         'media' in one && !one.media
           ? { id: one.id, part: '[data-choose-file]', choose: true }
-          : {
-              id: one.id,
-              part: 'textarea, select, input:not([type=file]), [role=textbox]',
-            };
+          : { id: one.id, part: WRITES[one.type] ?? 'input' };
     },
     [change, list]
   );

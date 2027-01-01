@@ -99,14 +99,12 @@ export const Card = memo(function Card({
     event.preventDefault();
     asks.by(one.id, by);
   };
-  const title = `card-${one.id}`;
   return (
     <li
       data-item={one.id}
       data-card={one.type}
       data-state={read?.state}
       data-drop={drop ?? undefined}
-      aria-labelledby={title}
       className={cn(
         'relative flex min-w-0 flex-col gap-2',
         carried && 'opacity-45',
@@ -136,10 +134,7 @@ export const Card = memo(function Card({
               </button>
             </Tip>
           ) : null}
-          <h3
-            id={title}
-            className="text-app-label text-lv-text-2 m-0 me-auto min-w-0 font-semibold"
-          >
+          <h3 className="text-app-label text-lv-text-2 m-0 me-auto min-w-0 font-semibold">
             {name}
           </h3>
           {canEdit ? (

@@ -10,6 +10,18 @@ import {
 } from '../../../test/course-world.ts';
 import type { Block, Body } from '../words.ts';
 import { type Asker, courseActions } from './actions.ts';
+import { autosave, type SaveAnswer } from './autosave.ts';
+import {
+  formOf,
+  type Lesson,
+  lessonChanges,
+  type LessonForm,
+  listed,
+  mergeLesson,
+  putIn,
+  startPart,
+  takeOut,
+} from './lesson.ts';
 
 let world: CourseWorld;
 let shop: Shop;
@@ -295,4 +307,77 @@ test('a file that arrives later goes into the part it was chosen for', async () 
   );
   assert.equal(blocks[1].id, 'p1');
   assert.equal(why(await fill(one, 'No id!')), 'bad-value');
+});
+
+/** One person's open editor, saving as the screen does. */
+async function opened() {
+  const first = (await now()) as never as { lesson: Lesson; rev: number };
+  return autosave<LessonForm>({
+    base: { value: formOf(first.lesson, 'lesson'), rev: first.rev },
+    merge: mergeLesson,
+    onView: () => {},
+    save: async (value, base): Promise<SaveAnswer<LessonForm>> => {
+      const answer = await courseActions.writeLesson(
+        me,
+        id,
+        item,
+        lessonChanges(value, base.value, 'lesson'),
+        base.rev
+      );
+      if (answer.ok) return { ok: true, base: { value, rev: answer.rev } };
+      assert.ok('lesson' in answer, JSON.stringify(answer));
+      return {
+        ok: false,
+        reason: 'changed',
+        base: { value: formOf(answer.lesson, 'lesson'), rev: answer.rev },
+      };
+    },
+  });
+}
+const wrote = (form: LessonForm, part: string, words: string) =>
+  ({
+    ...form,
+    [`part.${part}`]: { id: part, type: 'text', text: words },
+  }) as LessonForm;
+
+test('two people in one lesson: both stay, and only the same part is asked', async () => {
+  const [ana, ben] = [await opened(), await opened()];
+  ana.change(
+    putIn(
+      ana.view().value,
+      'parts',
+      { ...startPart('text', 'a1'), text: 'From Ana' } as Block,
+      'b1'
+    )
+  );
+  await ana.flush();
+  ben.change(wrote(ben.view().value, 'b1', 'From Ben'));
+  await ben.flush();
+  assert.equal(ben.view().state, 'saved');
+  const words = async () =>
+    (await now()).lesson.body.blocks.map((one) => 'text' in one && one.text);
+  assert.deepEqual(await words(), ['From Ben', 'From Ana']);
+  // Ana writes in the part Ben just changed.
+  ana.change(wrote(ana.view().value, 'b1', 'From Ana too'));
+  await ana.flush();
+  assert.equal(ana.view().state, 'clash');
+  assert.deepEqual(ana.view().clash?.names, ['part.b1']);
+  assert.deepEqual(await words(), ['From Ben', 'From Ana']);
+  await ana.choose('mine');
+  assert.deepEqual(await words(), ['From Ana too', 'From Ana']);
+  // Taken out by one, written in by the other, who takes it back.
+  await ben.flush();
+  const fresh = await opened();
+  const late = await opened();
+  fresh.change(wrote(fresh.view().value, 'a1', 'New words'));
+  await fresh.flush();
+  late.change(takeOut(late.view().value, 'parts', 'a1'));
+  await late.flush();
+  assert.equal(late.view().state, 'clash');
+  await late.choose('theirs');
+  assert.deepEqual(
+    listed(late.view().value, 'parts').map((one) => one.id),
+    ['b1', 'a1']
+  );
+  assert.deepEqual(await words(), ['From Ana too', 'New words']);
 });
