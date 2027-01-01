@@ -105,10 +105,13 @@ const crisp = {
  * hands the browser a signed URL on Google Cloud Storage and the browser
  * sends the bytes straight there. Check the host in app-dev's CSP reports
  * after the first real upload. A font the creator uploads (app#1144) goes
- * straight to R2 on a presigned address at <account>.r2.cloudflarestorage.com.
+ * straight to R2 on a presigned address at <account>.r2.cloudflarestorage.com,
+ * and so does a lesson's file; its video goes to the host's upload address,
+ * on Google's storage or its own (docs/COURSES.md, "Files").
  */
 const fileUploads = {
-  connect: 'https://storage.googleapis.com https://*.r2.cloudflarestorage.com',
+  connect:
+    'https://storage.googleapis.com https://*.r2.cloudflarestorage.com https://*.mux.com',
 };
 
 /**

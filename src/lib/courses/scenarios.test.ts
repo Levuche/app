@@ -955,7 +955,7 @@ test("17. erasing a gift's giver, and erasing a learner", async () => {
   assert.equal(
     (await everywhere(ben)).length,
     14,
-    'the test fills every table that can name a learner, all but video_use_months'
+    'the test fills every table that can name a learner, all but the two about video use'
   );
 
   // Ana also gave Ben a course: her order, his place.

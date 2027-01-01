@@ -56,6 +56,8 @@ export interface PresignInput {
   at?: Date;
   /** Headers the sender must send exactly, as content-length. */
   headers?: Record<string, string>;
+  /** What the answer's own headers say, as response-content-type. */
+  answer?: Record<string, string>;
 }
 
 /** An address signed with Signature Version 4 in its query (service s3). */
@@ -77,6 +79,7 @@ export async function presignUrl(input: PresignInput): Promise<string> {
     ['X-Amz-Date', stamp],
     ['X-Amz-Expires', String(input.expires)],
     ['X-Amz-SignedHeaders', signedHeaders],
+    ...Object.entries(input.answer ?? {}),
   ];
   const canonicalQuery = query
     .map(([key, value]) => [encode(key), encode(value)])
@@ -150,4 +153,29 @@ export const presignR2Put = (
     secretAccessKey: signer.secretAccessKey,
     expires: seconds,
     headers: { 'content-length': String(bytes) },
+  });
+
+/**
+ * An address that reads one object for `seconds`, answered with the type and
+ * the Content-Disposition given here, whatever was kept with it.
+ */
+export const presignR2Get = (
+  signer: R2Signer,
+  key: string,
+  seconds: number,
+  { type, disposition }: { type: string; disposition: string }
+) =>
+  presignUrl({
+    method: 'GET',
+    host: `${signer.accountId}.r2.cloudflarestorage.com`,
+    path: `/${signer.bucket}/${key}`,
+    region: 'auto',
+    accessKeyId: signer.accessKeyId,
+    secretAccessKey: signer.secretAccessKey,
+    expires: seconds,
+    answer: {
+      'response-content-type': type,
+      'response-content-disposition': disposition,
+      'response-cache-control': 'private, no-store',
+    },
   });

@@ -139,6 +139,9 @@ const ROUTES: Record<string, How> = {
   'api/showcase/remove/route.ts': 'public',
   'api/showcase/undo/route.ts': 'team',
   'api/sites/[workspaceId]/fonts/route.ts': 'may',
+  // Only a page somebody sells from, which a guest's never is.
+  'api/sites/[workspaceId]/courses/media/[mediaId]/route.ts': 'may',
+  'api/sites/[workspaceId]/courses/media/route.ts': 'may',
   'api/sites/[workspaceId]/fonts/uploads/[uploadId]/route.ts': 'may',
   'api/sites/[workspaceId]/fonts/uploads/route.ts': 'may',
   'api/sites/[workspaceId]/link-card/route.ts': 'may',
@@ -148,6 +151,8 @@ const ROUTES: Record<string, How> = {
   'api/sites/[workspaceId]/share-link/route.ts': 'may',
   'api/uploads/[token]/route.ts': 'may',
   'api/webhooks/buildbase/route.ts': 'public',
+  // The video host's, signed.
+  'api/webhooks/video/route.ts': 'public',
   // An agent's sign-in, which a guest never gets (api/agent/token).
   'mcp/[[...card]]/route.ts': 'email',
   // The Levuche team's own agents: a guest is never on the team (isStaff).
