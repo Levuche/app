@@ -121,6 +121,26 @@ test('Stop stops it, and a failing AI says what happened', async ({
   d1('UPDATE ai_providers SET resting_until = NULL, resting_for = NULL');
 });
 
+test('a viewer of a page can’t ask the AI to change it', async ({
+  page,
+  request,
+}) => {
+  const id = await teamPage(page, request, newCreator(), { [STAFF]: 'viewer' });
+  await signInAs(page, STAFF);
+  await page.goto(`${APP}/sites/${id}/edit`);
+  await expect(box(page)).toHaveCount(0);
+  const [home] = d1<{ id: string }>(
+    `SELECT p.id FROM pages p JOIN sites s ON s.id = p.site_id
+     WHERE s.workspace_id = '${id}' LIMIT 1`
+  );
+  const refused = await page.request.post(`${APP}/api/sites/${id}/ask-ai`, {
+    data: { ask: 'Add a line', page: home.id },
+    headers: { origin: APP },
+  });
+  expect(refused.status()).toBe(403);
+  expect(sections(id)).toBe(0);
+});
+
 test('the box is the team’s own until they open it, and they set the shares', async ({
   page,
   isMobile,
