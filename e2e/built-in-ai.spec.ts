@@ -175,15 +175,15 @@ test('the box is the team’s own until they open it, and they set the shares', 
   );
   const form = page.locator('[data-ai-settings]');
   try {
-    await form.getByLabel('Claude Haiku').fill('25');
-    await form.getByLabel('OpenAI').fill('25');
-    await form.getByLabel('Cloudflare').fill('50');
+    await form.getByLabel('Claude Haiku 5.5').fill('25');
+    await form.getByLabel('OpenAI GPT').fill('25');
+    await form.getByLabel('Cloudflare’s AI').fill('50');
     await expect(form).toContainText('50% of requests');
     await form.getByLabel('Everyone who can edit a page').check();
     await form.getByLabel('Most to spend a month').fill('15');
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').first()).toContainText('Saved.');
-    await expect(form.getByLabel('Cloudflare')).toHaveValue('50');
+    await expect(form.getByLabel('Cloudflare’s AI')).toHaveValue('50');
     await expect(form.getByLabel('Most to spend a month')).toHaveValue('15.00');
     await expectNoA11yViolations(page);
 
