@@ -259,7 +259,7 @@ export function AskAi({
           value={ask}
           disabled={working}
           aria-describedby={`${id}-note`}
-          placeholder="I run a home bakery in Pune. Make my page with my prices and WhatsApp."
+          placeholder="A page for my home bakery"
           onChange={(event) => setAsk(event.target.value)}
           onKeyDown={(event) => {
             // Enter sends, Shift and Enter starts a line; not while a word

@@ -382,7 +382,14 @@ export type SiteAccess = Awaited<ReturnType<typeof getSite>>;
  * a role lowered while the page was open redraws it read-only (#437).
  */
 export const siteAction = guardWith(getSite, {
-  onRefused: refresh,
+  onRefused: () => {
+    try {
+      refresh();
+    } catch {
+      // In a route there is no screen to refresh, and Next.js throws: the
+      // refusal itself is the answer.
+    }
+  },
   // Saves a minute per person (SAVE_LIMITER): a stuck script is refused.
   tooFast: (access) => savesUsedUp(access.userId),
   // What a guest gives an email for first (#1275, #1276): GUEST_RULES.
