@@ -325,6 +325,11 @@ input.volume {
   border-radius: 8px;
   background: rgb(0 0 0 / 85%);
 }
+.sounds .note {
+  position: absolute;
+  inset: auto 16px 80px;
+  background: var(--ground);
+}
 .wheel {
   position: absolute;
   inset: 0;
@@ -362,6 +367,15 @@ input.volume {
   padding: 16px 16px 96px;
   align-content: center;
   background: rgb(0 0 0 / 78%);
+}
+.sounds .cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 8px 16px;
+  gap: 4px 12px;
+  align-content: center;
+  background: var(--ground);
 }
 .cover p {
   flex-basis: 100%;
@@ -414,9 +428,13 @@ input.volume {
   max-height: calc(100% - 66px);
   overflow: auto;
 }
+/* A sound's frame is low: what opens lies over its name and captions. */
 .sounds .panel {
-  width: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  position: absolute;
+  inset: 8px 8px 62px;
+  width: auto;
+  overflow: auto;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 .panel label {
   display: flex;

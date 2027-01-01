@@ -46,3 +46,15 @@ Authors (https://github.com/rsms/inter), and Sora, Copyright 2019 The Sora
 Project Authors (https://github.com/sora-xor/sora-font). Both under the SIL
 Open Font License 1.1, whose full text is in `src/fonts/OFL-Inter.txt` and
 `src/fonts/OFL-Sora.txt`.
+
+## hls.js (Apache License 2.0)
+
+The lesson player at play.levuche.page serves
+[hls.js](https://github.com/video-dev/hls.js), its minified build and its
+worker, as they come in the `hls.js` npm package, with one line added on top
+that names it and its licence and without the line that points to a source
+map. Copyright (c) 2017 Dailymotion (http://www.dailymotion.com). Parts are
+derived from videojs-contrib-hls, Copyright (c) 2013-2015 Brightcove. Both are
+licensed under the Apache License, Version 2.0, whose full text is at
+https://www.apache.org/licenses/LICENSE-2.0. Their own notice is the `LICENSE`
+file of that package.

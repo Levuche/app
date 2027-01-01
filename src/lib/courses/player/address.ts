@@ -15,6 +15,8 @@ export const ADDRESS_MINUTES = 60;
 
 /** For the frame's `allow`: nothing else is asked of the browser. */
 export const PLAYER_ALLOW = 'fullscreen; picture-in-picture';
+/** Pixels for a sound's frame: its name, the controls and a line of captions. */
+export const PLAYER_SOUND_HEIGHT = 150;
 
 /**
  * The player's own address, no slash at the end: play.levuche.page, or
