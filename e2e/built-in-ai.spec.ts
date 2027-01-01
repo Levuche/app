@@ -28,12 +28,16 @@ async function ask(page: Page, words: string) {
   await box(page).getByRole('button', { name: 'Do it' }).click();
 }
 
-/** A new page of the staff's own, open in the editor. */
+/**
+ * A new page, open in the editor as staff. Someone else's page that they
+ * edit: a person may have only a few pages they haven't bought.
+ */
 async function editor(
   page: Page,
   request: Parameters<typeof teamPage>[1]
 ): Promise<string> {
-  const id = await teamPage(page, request, STAFF);
+  const id = await teamPage(page, request, newCreator(), { [STAFF]: 'editor' });
+  await signInAs(page, STAFF);
   await page.goto(`${APP}/sites/${id}/edit`);
   await expect(box(page)).toBeVisible();
   return id;
