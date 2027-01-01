@@ -277,7 +277,10 @@ export function AskAi({
           className="border-lv-line-strong bg-lv-surface text-lv-text placeholder:text-lv-text-3 rounded-app-md focus-visible:outline-lv-focus text-app-body min-h-11 w-full flex-1 resize-none border px-3 py-2.5 font-[inherit] focus-visible:outline-2 disabled:opacity-60 pointer-coarse:text-base"
         />
         {working ? (
+          // Its own button, by its key: as one button with Do it, a press of
+          // Stop that ends the work at once would turn into sending again.
           <button
+            key="stop"
             type="button"
             data-ask-ai-stop
             className={buttonClasses('outline', 'min-h-11 px-4')}
@@ -291,6 +294,7 @@ export function AskAi({
           </button>
         ) : (
           <button
+            key="send"
             type="submit"
             data-ask-ai-send
             className={buttonClasses('primary', 'min-h-11 px-4')}
