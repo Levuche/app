@@ -7,7 +7,8 @@ import { APP, teamPage } from './live-page';
 // Pictures of the built-in AI for its pull request's UI review, kept in CI's
 // help-pictures artifact. Only on its own branch.
 test.skip(
-  process.env.GITHUB_HEAD_REF !== 'feature/built-in-ai',
+  process.env.GITHUB_HEAD_REF !== 'feature/built-in-ai' ||
+    Boolean(process.env.E2E_BASE_URL),
   'only for the pull request’s own pictures'
 );
 

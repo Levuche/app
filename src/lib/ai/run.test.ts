@@ -175,6 +175,21 @@ test('Undo puts back the sections, their ids and the look', async () => {
   await clear();
   const before = await mine().blocks(home.id);
   const theme = await mine().savedTheme(site.id);
+  // A section that follows a saved style still follows it after Undo.
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO style_presets (id, site_id, name, block_type, props,
+         created_by) VALUES ('p1', ?1, 'Mine', 'text-block', '{}', 'u1')`
+      )
+      .bind(site.id),
+    db
+      .prepare(
+        `INSERT INTO style_preset_sections (block_id, preset_id)
+         VALUES (?1, 'p1')`
+      )
+      .bind(before[0].id),
+  ]);
   const { end } = await request('Another line');
   const where = { siteId: site.id, pageId: home.id };
   const store = aiStore(db);
@@ -194,6 +209,13 @@ test('Undo puts back the sections, their ids and the look', async () => {
     before.map(({ id, type, props }) => ({ id, type, props }))
   );
   assert.equal(await mine().savedTheme(site.id), theme);
+  const followed = await db
+    .prepare('SELECT block_id FROM style_preset_sections')
+    .all<{ block_id: string }>();
+  assert.deepEqual(
+    followed.results.map((one) => one.block_id),
+    [before[0].id]
+  );
   assert.equal(await store.undo(where, end.requestId!), 'gone');
   // Once the person changed something, Undo would lose it.
   const again = await request('A third line');

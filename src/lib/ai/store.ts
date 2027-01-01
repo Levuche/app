@@ -421,13 +421,23 @@ export function aiStore(db: D1Database) {
       if (!row.same) return 'changed';
       const copy = JSON.parse(row.page) as PageCopy;
       await db.batch([
-        db.prepare('DELETE FROM blocks WHERE page_id = ?1').bind(pageId),
+        // Only what the AI added goes: a section that stays keeps what hangs
+        // on its row, such as the style it follows.
+        db
+          .prepare(
+            `DELETE FROM blocks WHERE page_id = ?1
+             AND id NOT IN (SELECT value FROM json_each(?2))`
+          )
+          .bind(pageId, JSON.stringify(copy.blocks.map((block) => block.id))),
         db.prepare('DELETE FROM layouts WHERE page_id = ?1').bind(pageId),
         ...copy.blocks.map((block) =>
           db
             .prepare(
               `INSERT INTO blocks (id, page_id, type, props, position, created_at)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6)`
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+               ON CONFLICT (id) DO UPDATE SET type = excluded.type,
+               props = excluded.props, position = excluded.position
+               WHERE page_id = excluded.page_id`
             )
             .bind(
               block.id,

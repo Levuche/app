@@ -241,6 +241,8 @@ export async function askAi(request: AskAi): Promise<void> {
   }
 
   if (!able.length) problem = 'all-resting';
+  // Before the request reads as over, so an Undo that waits finds it.
+  if (changes) await store.doneAt(page.id, requestId);
   await store.finish(requestId, {
     state,
     provider,
@@ -253,7 +255,6 @@ export async function askAi(request: AskAi): Promise<void> {
     costMicros: cost,
     ms: Date.now() - began,
   });
-  if (changes) await store.doneAt(page.id, requestId);
   say({
     type: 'end',
     state,
