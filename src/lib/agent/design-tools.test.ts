@@ -27,7 +27,7 @@ const {
   setSharing,
   uploadFont,
 } = await import('./design-tools.ts');
-const { addSection, getSectionSchema, updateSection } =
+const { addSection, getSectionSchema, removeSection, updateSection } =
   await import('./draft-tools.ts');
 const { ChangedMeanwhile, overLatest } = await import('./over-latest.ts');
 const { readDesign } = await import('../design.ts');
@@ -1599,6 +1599,32 @@ test('arrange_sections places sections on one screen, fits them and says what it
     read.arrangements.desktop?.find((place) => place.section_id === a.id)?.w,
     5
   );
+
+  // A removed section's place goes with it.
+  const extra = await call<{ section: { section_id: string } }>(addSection, {
+    site_id: MINE,
+    type: 'section-heading',
+    settings: { title: 'Gone soon' },
+  });
+  const gone = extra.section.section_id;
+  await call(arrangeSections, {
+    site_id: MINE,
+    screen: 'desktop',
+    places: [
+      { section_id: a.id, x: 0, y: 0, w: 5, h: 4 },
+      { section_id: b.id, x: 5, y: 0, w: 5, h: 4 },
+    ],
+  });
+  const places = async () =>
+    (
+      await call<{
+        arrangements: Record<string, { section_id: string }[]>;
+      }>(getPage, { site_id: MINE })
+    ).arrangements.desktop.map((place) => place.section_id);
+  assert.ok((await places()).includes(gone));
+  await call(removeSection, { site_id: MINE, section_id: gone });
+  assert.ok(!(await places()).includes(gone));
+  assert.ok((await places()).includes(a.id));
 
   // Too narrow for its kind and on top of another: resized, moved, and said.
   const fitted = await call<Answer>(arrangeSections, {

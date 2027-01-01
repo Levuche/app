@@ -858,7 +858,7 @@ export const addSection = defineMcpTool<never, AgentContext>({
   name: 'add_section',
   title: 'Add a section to a page draft',
   description:
-    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty, except that a link card or player reads its link for a title, picture or cover it wasn’t sent, and a section that shows something from another site (a GitHub profile, repository or contributions, an npm package, a Twitch channel, newest videos, posts or episodes) is read from its link right away: the answer has read_now, or not_read with why. The section shows on the live page once its required settings are filled and the creator publishes. A selling section is added without a product: only the creator picks one, in Levuche.',
+    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty, except that a link card or player reads its link for a title, picture or cover it wasn’t sent, and a section that shows something from another site (a GitHub profile, repository or contributions, an npm package, a Twitch channel, newest videos, posts or episodes) is read from its link right away: the answer has read_now, or not_read with why. The section shows on the live page once its required settings are filled and the creator publishes. A selling section is added without a product: pick_product puts one in it, in the draft. Buyers get it only once the creator offers it to them, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: {

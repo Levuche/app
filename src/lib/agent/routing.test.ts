@@ -160,16 +160,20 @@ test('a section is named only by a plain id', () => {
 test('the agent is told who a request waits on, and what still runs outside', async () => {
   const { requestAnswer } = await import('./held.ts');
   const routed = requestAnswer(request('owner'));
-  assert.equal(routed.waiting_on, 'owner');
+  assert.ok('waiting_on' in routed && routed.waiting_on === 'owner');
   assert.equal(routed.status, 'waiting_for_owner');
   assert.ok('confirm_url' in routed);
   const own = requestAnswer(request('you'));
-  assert.equal(own.waiting_on, 'you');
+  assert.ok('waiting_on' in own && own.waiting_on === 'you');
   assert.equal(own.status, 'waiting_for_creator');
   const stripe = requestAnswer(
     request('you', { status: 'done', waitingOutside: 'stripe' })
   );
   assert.equal(stripe.status, 'waiting_on_stripe');
+  assert.ok(!('waiting_on' in stripe));
   const done = requestAnswer(request('you', { status: 'done' }));
   assert.equal(done.status, 'done');
+  // Decided, so it waits on nobody.
+  for (const status of ['done', 'declined'] as const)
+    assert.ok(!('waiting_on' in requestAnswer(request('you', { status }))));
 });

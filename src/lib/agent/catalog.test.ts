@@ -254,6 +254,36 @@ test('no description tells the agent how to behave or to call another tool', () 
     );
 });
 
+test('a first sign-in asks for every permission a tool needs (#742)', async () => {
+  const { SIGN_IN_SCOPES } = await import('./held.ts');
+  const needed = new Set(agentTools.flatMap((tool) => tool.requiredScopes));
+  assert.deepEqual([...SIGN_IN_SCOPES].sort(), [...needed].sort());
+});
+
+test('a tool named in a description is one that exists', () => {
+  const names = new Set(catalog.tools.map((tool) => tool.name));
+  // A setting, an argument or a status may be worded like a tool.
+  const words = new Set(
+    agentTools.flatMap((tool) =>
+      [...JSON.stringify(tool.inputSchema).matchAll(/"([a-z]+(?:_[a-z]+)+)"/g)]
+        .map((match) => match[1])
+        .filter((word) => !names.has(word))
+    )
+  );
+  // So may a field of an answer (add_section, list_draft_changes, publish_site).
+  for (const word of ['read_now', 'change_key', 'publish_url']) words.add(word);
+  const verbs = new Set([...names].map((name) => name.split('_')[0]));
+  const found: string[] = [];
+  for (const tool of agentTools)
+    for (const [word] of JSON.stringify([
+      tool.description,
+      tool.inputSchema,
+    ]).matchAll(/\b[a-z]+(?:_[a-z]+)+\b/g))
+      if (verbs.has(word.split('_')[0]) && !words.has(word) && !names.has(word))
+        found.push(`${tool.name} names ${word}`);
+  assert.deepEqual(found, []);
+});
+
 test('a tool that waits says so once, and only a group set to Allow may not wait', () => {
   const held = catalog.tools.filter(
     (tool) =>

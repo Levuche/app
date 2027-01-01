@@ -253,14 +253,12 @@ userId, seen, keys, clientId)`; `put_back_discarded_changes` calls
   was not granted..."). Declared
   `requiredScopes` are checked by the kit before `execute`, so that text
   doesn't pass through `formatToolError`.
-  claude.ai's connector doesn't follow the step-up: reconnecting asks for
-  the first sign-in's scopes again, so the group scopes it leaves out are
-  never granted there (9 Dec 2026, app#742). So the first sign-in
-  (`challengeScope` in `stack.ts`) asks for `sites:read`, `sites:edit`,
-  `sites:live` (owner, 10 Dec 2026) and `sites:manage` (owner, 12 Dec
-  2026, so `create_site` works from claude.ai): those groups' steps still
-  wait for the creator's Confirm unless they chose Allow. Delete, team and
-  billing stay step-up only. A connection keeps its old scopes until the
+  claude.ai's connector doesn't follow the step-up (9 Dec 2026, app#742),
+  so the first sign-in (`challengeScope` in `stack.ts`) asks for every
+  scope a `/mcp` tool needs: `SIGN_IN_SCOPES` in `held.ts`, built from
+  `GROUP_SCOPES`, and `catalog.test.ts` checks none is missing (delete,
+  team and billing since 1 Jan 2027). Those groups' steps still
+  wait for the creator's Confirm unless they chose Allow. A connection keeps its old scopes until the
   creator reconnects it, and a scope added here must also be on the
   Buildbase console's Agent readiness tab.
   `siteAccess` gives `paid`, and `{ allowDeleted: true }` for restore.
