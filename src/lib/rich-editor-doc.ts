@@ -251,7 +251,7 @@ export function fromEditorDoc(doc: EditorNode): RichBlock[] {
 const escape = (text: string) => text.replace(/([*_~[\]()\\])/g, '\\$1');
 
 /** Runs as markdown, or null when one has a mark markdown can't say. */
-function markdownRuns(nodes: RichLine): string | null {
+export function markdownRuns(nodes: RichLine): string | null {
   let out = '';
   for (const node of nodes) {
     if (node.type === 'text') {

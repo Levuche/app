@@ -16,10 +16,12 @@ import type {
   Course,
   CourseDetails,
   CourseStore,
+  ItemWithBody,
   NewCourse,
   NewTree,
+  PublishCheck,
 } from '../content-store.ts';
-import { newId } from '../ids.ts';
+import { isId, newId } from '../ids.ts';
 import {
   type Block,
   type ItemRules,
@@ -29,6 +31,7 @@ import {
 } from '../words.ts';
 import type { Place } from './outline.ts';
 import type { Draft } from './outline-queue.ts';
+import type { Lesson } from './lesson.ts';
 
 /** Which row of docs/ROLES.md each one is under. */
 export const COURSE_ACTIONS = {
@@ -45,6 +48,13 @@ export const COURSE_ACTIONS = {
   removedLessons: 'view',
   saveLessonRules: 'edit',
   fillLesson: 'edit',
+  readLesson: 'view',
+  writeLesson: 'edit',
+  lessonVersions: 'view',
+  readVersion: 'view',
+  putBackVersion: 'edit',
+  checkCourse: 'view',
+  publishCourse: 'publish',
 } as const satisfies Record<string, Action>;
 
 /** Whose courses, and who asks. */
@@ -170,6 +180,68 @@ function detailsIn(value: unknown): Partial<Details> | null {
   )
     ? (value as Partial<Details>)
     : null;
+}
+
+/** A lesson as its editor has it; null for one that isn't there. */
+export async function lessonNow(
+  { courses }: Asker,
+  courseId: string,
+  itemId: string
+): Promise<{ lesson: Lesson; rev: number; item: ItemWithBody } | null> {
+  const item = await courses.item(itemId);
+  if (
+    !item ||
+    item.deletedAt ||
+    item.courseId !== courseId ||
+    item.kind === 'section' ||
+    item.kind === 'unknown'
+  )
+    return null;
+  const { readable, ...body } = item.body;
+  // What this app can't read must never be saved over.
+  if (!readable) return null;
+  return {
+    lesson: { title: item.title, rules: item.rules, body },
+    rev: item.rev,
+    item,
+  };
+}
+
+const LESSON_NAMES: readonly string[] = ['title', 'rules', 'body'];
+
+/** `changed` comes with the lesson as it is now, to go on from. */
+async function writeLesson(
+  asker: Asker,
+  courseId: string,
+  itemId: string,
+  changes: Partial<Lesson>,
+  rev: number
+) {
+  if (
+    !isText(courseId) ||
+    !isText(itemId) ||
+    !isRecord(changes) ||
+    !Object.keys(changes).every((one) => LESSON_NAMES.includes(one)) ||
+    (changes.title !== undefined && !isText(changes.title)) ||
+    !isRev(rev)
+  )
+    return no('bad-value');
+  const was = await lessonNow(asker, courseId, itemId);
+  if (!was) return no('gone');
+  if (!Object.keys(changes).length) return { ok: true as const, rev };
+  const answer = await asker.courses.saveItem(itemId, changes, rev);
+  if (answer.ok) return { ok: true as const, rev: answer.rev };
+  if (answer.reason !== 'changed') return no(answer.reason, answer.problems);
+  const now = await lessonNow(asker, courseId, itemId);
+  return now
+    ? {
+        ok: false as const,
+        reason: 'changed' as const,
+        message: COURSE_WORDS.refused.changed,
+        lesson: now.lesson,
+        rev: now.rev,
+      }
+    : no('gone');
 }
 
 export const courseActions = {
@@ -387,12 +459,13 @@ export const courseActions = {
    * Puts files that just arrived into a lesson: what is watched at its top,
    * the rest at its end. A file that's in it already is left, so the same
    * press twice adds nothing, and a teammate writing in it loses nothing.
+   * With `block`, it takes the place of that part's file.
    */
   async fillLesson(
     asker: Asker,
     courseId: string,
     itemId: string,
-    files: readonly { kind: MediaKind; media: string }[]
+    files: readonly { kind: MediaKind; media: string; block?: string }[]
   ) {
     if (
       !isText(courseId) ||
@@ -404,6 +477,7 @@ export const courseActions = {
         (one) =>
           isRecord(one) &&
           isText(one.media) &&
+          (one.block === undefined || isId(one.block)) &&
           (MEDIA_KINDS as readonly unknown[]).includes(one.kind)
       )
     )
@@ -418,11 +492,27 @@ export const courseActions = {
           !blocks.some((one) => 'media' in one && one.media === media)
       );
       if (!more.length) return { ok: true as const };
-      const made = more.map(({ kind, media }): Block =>
-        kind === 'picture'
-          ? { id: newId(), type: kind, media, alt: '' }
-          : { id: newId(), type: kind, media }
+      const inPlace = new Map(
+        more.flatMap(({ kind, media, block }) =>
+          blocks.some((one) => one.id === block && one.type === kind)
+            ? [[block!, media] as const]
+            : []
+        )
       );
+      const kept = blocks.map((one): Block =>
+        'media' in one && inPlace.has(one.id)
+          ? { ...one, media: inPlace.get(one.id)! }
+          : one
+      );
+      const made = more
+        .filter(({ block }) => !inPlace.has(block ?? ''))
+        .map(({ kind, media, block }): Block => {
+          const id =
+            block && !blocks.some((one) => one.id === block) ? block : newId();
+          return kind === 'picture'
+            ? { id, type: kind, media, alt: '' }
+            : { id, type: kind, media };
+        });
       const watched = (one: Block) =>
         one.type === 'video' || one.type === 'audio';
       const top = blocks.filter(watched).length
@@ -434,9 +524,9 @@ export const courseActions = {
           body: {
             ...item.body,
             blocks: [
-              ...blocks.slice(0, top),
+              ...kept.slice(0, top),
               ...made.filter(watched),
-              ...blocks.slice(top),
+              ...kept.slice(top),
               ...made.filter((one) => !watched(one)),
             ],
           },
@@ -448,6 +538,159 @@ export const courseActions = {
         return no(answer.reason, answer.problems);
     }
     return no('try-again');
+  },
+
+  /** Null lesson: nothing changed since `seen`. */
+  async readLesson(
+    asker: Asker,
+    courseId: string,
+    itemId: string,
+    seen: number | null
+  ) {
+    if (!isText(courseId) || !isText(itemId)) return no('bad-value');
+    const now = await lessonNow(asker, courseId, itemId);
+    if (!now) return no('gone');
+    return now.rev === seen
+      ? { ok: true as const, lesson: null, rev: now.rev }
+      : { ok: true as const, lesson: now.lesson, rev: now.rev };
+  },
+
+  writeLesson,
+
+  /** What learners had of it, the newest first. */
+  async lessonVersions(asker: Asker, courseId: string, itemId: string) {
+    if (!isText(courseId) || !isText(itemId)) return no('bad-value');
+    if (!(await lessonNow(asker, courseId, itemId))) return no('gone');
+    return {
+      ok: true as const,
+      versions: (await asker.courses.versions(itemId)).map(
+        ({ id, number, title, createdBy, createdAt, live }) => ({
+          id,
+          number,
+          title,
+          at: createdAt,
+          live,
+          mine: createdBy === asker.userId,
+        })
+      ),
+    };
+  },
+
+  async readVersion(
+    asker: Asker,
+    courseId: string,
+    itemId: string,
+    versionId: string
+  ) {
+    if (!isText(courseId) || !isText(itemId) || !isText(versionId))
+      return no('bad-value');
+    if ((await asker.courses.item(itemId))?.courseId !== courseId)
+      return no('gone');
+    const found = await asker.courses.oldVersion(itemId, versionId);
+    return found
+      ? { ok: true as const, title: found.title, body: found.body }
+      : no('gone');
+  },
+
+  /**
+   * Puts an older version into the draft: its name and all in it, beside the
+   * notes and the rules of now. Learners see nothing of it until a publish.
+   */
+  async putBackVersion(
+    asker: Asker,
+    courseId: string,
+    itemId: string,
+    versionId: string,
+    rev: number
+  ) {
+    if (
+      !isText(courseId) ||
+      !isText(itemId) ||
+      !isText(versionId) ||
+      !isRev(rev)
+    )
+      return no('bad-value');
+    const now = await lessonNow(asker, courseId, itemId);
+    const old = now && (await asker.courses.oldVersion(itemId, versionId));
+    // One this app can't read whole would lose what it can't read.
+    if (!old?.body.readable) return no('gone');
+    const { readable, ...body } = old.body;
+    void readable;
+    const { notes } = now!.lesson.body;
+    return writeLesson(
+      asker,
+      courseId,
+      itemId,
+      { title: old.title, body: { ...body, ...(notes ? { notes } : {}) } },
+      rev
+    );
+  },
+
+  /** What a publish would do, in full; anyone on the team may read it. */
+  async checkCourse(asker: Asker, courseId: string) {
+    if (!isText(courseId)) return no('bad-value');
+    const check = await asker.courses.checkPublish(courseId);
+    return check.ok ? { ok: true as const, check } : no('gone');
+  },
+
+  /**
+   * Puts the draft live, the very one the person read. When it's another by
+   * now, nothing goes out, and they get what there is to read instead:
+   * `first` says that somebody published before them.
+   */
+  async publishCourse(
+    asker: Asker,
+    courseId: string,
+    input: {
+      draftRev: number;
+      /** The release that was live when they looked; 0: none. */
+      seen: number;
+      note: string;
+      notify: boolean;
+      oldBuyers: 'keep' | 'take' | null;
+    }
+  ) {
+    if (
+      !isText(courseId) ||
+      !isRecord(input) ||
+      !isRev(input.draftRev) ||
+      !isRev(input.seen) ||
+      !isText(input.note) ||
+      typeof input.notify !== 'boolean' ||
+      ![null, 'keep', 'take'].includes(input.oldBuyers)
+    )
+      return no('bad-value');
+    const answer = await asker.courses.publish(courseId, {
+      by: asker.userId,
+      draftRev: input.draftRev,
+      changeNote: input.note,
+      notify: input.notify,
+      ...(input.oldBuyers ? { oldBuyers: input.oldBuyers } : {}),
+    });
+    if (!answer.ok)
+      switch (answer.reason) {
+        case 'gone':
+        case 'taken-down':
+          return no(answer.reason);
+        case 'bad-value':
+          return no(answer.reason, answer.problems);
+      }
+    const check = await asker.courses.checkPublish(courseId);
+    if (!check.ok) return no('gone');
+    if (answer.ok) return { ok: true as const, number: answer.number, check };
+    const first = (check.live?.number ?? 0) > input.seen;
+    const reason = first
+      ? 'published-first'
+      : (answer.reason as Exclude<
+          typeof answer.reason,
+          'gone' | 'taken-down' | 'bad-value'
+        >);
+    return {
+      ok: false as const,
+      reason,
+      message: COURSE_WORDS.publish.refused[reason],
+      check: check as PublishCheck,
+    };
   },
 } satisfies Record<
   keyof typeof COURSE_ACTIONS,
