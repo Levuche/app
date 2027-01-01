@@ -10,6 +10,7 @@ import { CRISP_CONNECT_ORIGINS, CRISP_SCRIPT_ORIGIN } from './src/lib/crisp.ts';
 import { CATALOGUE_FONT_ORIGIN } from './src/lib/font-origin.ts';
 import { EDITOR_PLAYER_ORIGINS } from './src/lib/editor-players.ts';
 import { BILLING_REDIRECTS } from './src/lib/notification-link.ts';
+import { appPlayerBase } from './src/lib/courses/player/address.ts';
 import { previewOrigin } from './src/lib/preview-link.ts';
 import { privatePageHeaderRules } from './src/lib/private-paths.ts';
 import {
@@ -142,7 +143,8 @@ const contentSecurityPolicy = [
   // Free catalogue fonts (#1137) for the editor's previews and font picker.
   `font-src 'self' data: ${crisp.script} ${CATALOGUE_FONT_ORIGIN}`,
   `connect-src 'self' ${buildbaseApi} ${buildbaseLive} ${stripe.connect} ${cloudflareAnalytics.connect} ${newRelic.connect} ${crisp.connect} ${fileUploads.connect} ${tagConnectHosts.join(' ')}`,
-  `frame-src 'self' ${EDITOR_PLAYER_ORIGINS.join(' ')} ${stripe.frame}`,
+  // And the lesson player, for the creator's own look at a film.
+  `frame-src 'self' ${appPlayerBase()}/ ${EDITOR_PLAYER_ORIGINS.join(' ')} ${stripe.frame}`,
   "object-src 'none'",
   "base-uri 'self'",
   // The Preview button posts to the app, which answers with a redirect to

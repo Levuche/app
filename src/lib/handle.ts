@@ -103,6 +103,9 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   'img',
   'images',
   'media',
+  // play.levuche.page shows the films of lessons (docs/COURSES.md, "The player").
+  'play',
+  'player',
   'files',
   'upload',
   'uploads',

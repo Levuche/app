@@ -63,7 +63,7 @@ test('the app’s policy frames the players and still no objects', () => {
   );
   assert.match(
     config,
-    /`frame-src 'self' \$\{EDITOR_PLAYER_ORIGINS\.join\(' '\)\} \$\{stripe\.frame\}`/
+    /`frame-src 'self' \$\{appPlayerBase\(\)\}\/ \$\{EDITOR_PLAYER_ORIGINS\.join\(' '\)\} \$\{stripe\.frame\}`/
   );
   assert.match(config, /"object-src 'none'"/);
 });

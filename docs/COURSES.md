@@ -7,8 +7,9 @@ for a course's tables anywhere but in `src/lib/courses/`.
 
 What is here today: the tables, the rules, the stores,
 [files in lessons](#files) (uploads, video, captions, the malware check and
-the limits) and the creator's screens, from the first lesson to Publish
-([The builder](#the-builder)). No page for learners and no sale yet, and `COURSES` is off ([The switch](#the-switch)).
+the limits), the creator's screens, from the first lesson to Publish
+([The builder](#the-builder)), and the player ([The player](#the-player)). No
+page for learners and no sale yet, and `COURSES` is off ([The switch](#the-switch)).
 
 ## The parts
 
@@ -342,6 +343,9 @@ Films, quizzes, certificates and the rest:
 | `startPlaying`     | A film starts; the third at once stops the oldest                                   |
 | `keepPlaying`      | Every few seconds; false means stop                                                 |
 | `stopPlaying`      | It ended                                                                            |
+| `playing`          | One player's place, ended ones too                                                  |
+| `countedToNow`     | What an ended player watched is counted until now                                   |
+| `filmStartedSince` | Whether a film was started in a pass since a moment                                 |
 | `startAttempt`     | Starts a try, or answers the open one; `no-tries`                                   |
 | `saveAnswer`       | Keeps one answer while the try is open                                              |
 | `sendAttempt`      | Sends it with the marks our server gave                                             |
@@ -386,40 +390,41 @@ Over every seller, so never for a person's request.
 
 ### The rest
 
-| Function                                             | File                 | What it does                                                                           |
-| ---------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------- |
-| `standingOf`                                         | `standing.ts`        | Where one learner stands: may they come in, what is open, done and due. Writes nothing |
-| `recount`                                            | `standing.ts`        | The same, and keeps the count; `finishedNow` is true once                              |
-| `shutForAll`                                         | `standing.ts`        | Whether the course itself is shut, for a page that knows nobody                        |
-| `courseShut`, `wayShut`, `courseOpen`                | `access.ts`          | Why a course, a way in, or all of them don't count now                                 |
-| `endOfAccess`                                        | `access.ts`          | When a length of access ends                                                           |
-| `itemOpen`, `outlineOpen`, `waitsFor`                | `access.ts`          | One lesson, all of them, one rule                                                      |
-| `mayPreview`                                         | `access.ts`          | A free lesson, for somebody we don't know                                              |
-| `nextOpening`                                        | `access.ts`          | The next lesson that opens by itself, for its one email                                |
-| `openedByHand`, `triesLeft`, `todayIn`               | `access.ts`          | What a creator opened, tries left, the course's own day                                |
-| `placesOf`, `stepsOf`                                | `opens.ts`           | An outline to ask, and what in it can be done                                          |
-| `tierOpens`, `oldBuyerKeeps`, `holds`, `lostBy`      | `opens.ts`           | What a tier opens, what an old buyer keeps, both, and what a tier lost                 |
-| `completionOf`, `doneBy`, `markedByLearner`          | `progress.ts`        | How a lesson is done, whether it is, whether they say so themselves                    |
-| `isRequired`, `itemDone`, `itemPassed`               | `progress.ts`        | Must it be done, is it, was it passed                                                  |
-| `countOf`, `certificateDue`                          | `progress.ts`        | How far they are, whether a kind of certificate is due                                 |
-| `canComplete`, `canPass`, `needsPerson`              | `progress.ts`        | Whether that can ever happen, and whether a person must mark it                        |
-| `publishProblems`, `offerProblems`                   | `publish-rules.ts`   | What stands in the way of a course, or of a tier                                       |
-| `releaseChanges`                                     | `release-changes.ts` | What a publish changes, lesson by lesson                                               |
-| `isRight`, `questionTrouble`                         | `marking.ts`         | Whether an answer is right (null: a person reads it), and why one never could be       |
-| `plainAnswer`, `typedNumbers`                        | `marking.ts`         | A short answer and a number as people type them                                        |
-| `bitsOf`, `joinBits`, `secondsIn`, `percentWatched`  | `watched.ts`         | A film's watched parts                                                                 |
-| `dayIn`, `momentOf`, `endOfDay`                      | `clocks.ts`          | Days and moments in a time zone                                                        |
-| `daysAfter`, `lengthAfter`, `isZone`                 | `clocks.ts`          | So many days or months on, and whether a zone is one                                   |
-| `courseKeys`, `emailKeys`                            | `keys.ts`            | The Worker's secrets, and an email's hash for one seller                               |
-| `sealName`, `openName`                               | `keys.ts`            | The name on a certificate                                                              |
-| `newId`, `isId`, `slugFrom`                          | `ids.ts`             | Our ids, and a course's short name                                                     |
-| `newCertificateCode`, `readCertificateCode`          | `ids.ts`             | A certificate's code, and one as people type it                                        |
-| `learningDb`, `orTryAgain`                           | `learning-db.ts`     | The one door to the learners' database, and "try again"                                |
-| `eraseCourseOrders`, `eraseLearners`                 | `erase.ts`           | Forgets buyers by their orders, or learners                                            |
-| `eraseSellers`, `sitesWithPeople`                    | `erase.ts`           | For a page removed for good                                                            |
-| `check…` and `read…`                                 | `words.ts`           | Each JSON column as sent (all slips named), and as stored (never throws)               |
-| `withoutAnswers`, `shownFacts`                       | `words.ts`           | A body and facts as others may see them                                                |
-| `mediaIn`, `toStored`, `isWord`, `isDay`, `isMoment` | `words.ts`           | Files in a body, a JSON column's text, and small checks                                |
+| Function                                             | File                 | What it does                                                                                |
+| ---------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| `standingOf`                                         | `standing.ts`        | Where one learner stands: may they come in, what is open, done and due. Writes nothing      |
+| `recount`                                            | `standing.ts`        | The same, and keeps the count; `finishedNow` is true once                                   |
+| `shutForAll`                                         | `standing.ts`        | Whether the course itself is shut, for a page that knows nobody                             |
+| `courseShut`, `wayShut`, `courseOpen`                | `access.ts`          | Why a course, a way in, or all of them don't count now                                      |
+| `endOfAccess`                                        | `access.ts`          | When a length of access ends                                                                |
+| `itemOpen`, `outlineOpen`, `waitsFor`                | `access.ts`          | One lesson, all of them, one rule                                                           |
+| `mayPreview`                                         | `access.ts`          | A free lesson, for somebody we don't know                                                   |
+| `nextOpening`                                        | `access.ts`          | The next lesson that opens by itself, for its one email                                     |
+| `openedByHand`, `triesLeft`, `todayIn`               | `access.ts`          | What a creator opened, tries left, the course's own day                                     |
+| `placesOf`, `stepsOf`                                | `opens.ts`           | An outline to ask, and what in it can be done                                               |
+| `tierOpens`, `oldBuyerKeeps`, `holds`, `lostBy`      | `opens.ts`           | What a tier opens, what an old buyer keeps, both, and what a tier lost                      |
+| `completionOf`, `doneBy`, `markedByLearner`          | `progress.ts`        | How a lesson is done, whether it is, whether they say so themselves                         |
+| `isRequired`, `itemDone`, `itemPassed`               | `progress.ts`        | Must it be done, is it, was it passed                                                       |
+| `countOf`, `certificateDue`                          | `progress.ts`        | How far they are, whether a kind of certificate is due                                      |
+| `canComplete`, `canPass`, `needsPerson`              | `progress.ts`        | Whether that can ever happen, and whether a person must mark it                             |
+| `publishProblems`, `offerProblems`                   | `publish-rules.ts`   | What stands in the way of a course, or of a tier                                            |
+| `bitsOf`, `joinBits`, `secondsIn`, `percentWatched`  | `watched.ts`         | A film's watched parts                                                                      |
+| `dayIn`, `momentOf`, `endOfDay`                      | `clocks.ts`          | Days and moments in a time zone                                                             |
+| `daysAfter`, `lengthAfter`, `isZone`                 | `clocks.ts`          | So many days or months on, and whether a zone is one                                        |
+| `courseKeys`, `emailKeys`                            | `keys.ts`            | The Worker's secrets, and an email's hash for one seller                                    |
+| `sealName`, `openName`                               | `keys.ts`            | The name on a certificate                                                                   |
+| `keyFor`                                             | `keys.ts`            | A key for one use, made from the Worker's secret; the stores and the player's passes use it |
+| `newId`, `isId`, `slugFrom`                          | `ids.ts`             | Our ids, and a course's short name                                                          |
+| `newCertificateCode`, `readCertificateCode`          | `ids.ts`             | A certificate's code, and one as people type it                                             |
+| `learningDb`, `orTryAgain`                           | `learning-db.ts`     | The one door to the learners' database, and "try again"                                     |
+| `eraseCourseOrders`, `eraseLearners`                 | `erase.ts`           | Forgets buyers by their orders, or learners                                                 |
+| `eraseSellers`, `sitesWithPeople`                    | `erase.ts`           | For a page removed for good                                                                 |
+| `check…` and `read…`                                 | `words.ts`           | Each JSON column as sent (all slips named), and as stored (never throws)                    |
+| `withoutAnswers`, `shownFacts`                       | `words.ts`           | A body and facts as others may see them                                                     |
+| `mediaIn`, `toStored`, `isWord`, `isDay`, `isMoment` | `words.ts`           | Files in a body, a JSON column's text, and small checks                                     |
+| `releaseChanges`                                     | `release-changes.ts` | What a publish changes, lesson by lesson                                                    |
+| `isRight`, `questionTrouble`                         | `marking.ts`         | Whether an answer is right (null: a person reads it), and why one never could be            |
+| `plainAnswer`, `typedNumbers`                        | `marking.ts`         | A short answer and a number as people type them                                             |
 
 ## The builder
 
@@ -528,8 +533,8 @@ The numbers are in `media-limits.ts` alone.
   an email, once a month each. At the limit new uploads are refused, and with
   the watched minutes used up `courseSalesPaused` is true: sell nothing new.
   **Nobody who is learning is ever cut off.**
-- The player adds what was watched with `addPlayed`: the limits, the cost and
-  the pause count only that.
+- The player adds what was watched with `addPlayed` ([The
+  player](#the-player)): the limits, the cost and the pause count only that.
 - The team hears of a month's video past $100 and $500, at list prices, as an
   error named `CourseVideoCost` (so by email, [DEPLOY.md](DEPLOY.md)) and in
   its Slack.
@@ -569,6 +574,101 @@ The numbers are in `media-limits.ts` alone.
 | `courseSalesPaused`                                                               | `video-use.ts`         | Whether a page's courses take no new buyers for now                                                         |
 | `limitsOf`, `setLimits`, `measure`, `measureAll`, `yearFrom`, `monthOf`, `costOf` | `video-use.ts`         | Limits, use and cost                                                                                        |
 | `videoUseEmail`                                                                   | `video-use-email.ts`   | The email at 80% and 100%                                                                                   |
+
+## The player
+
+A lesson's video or sound plays in a frame, from an address of its own:
+`play.levuche.page`, or `sites-dev.levuche.com/play` on dev. So the lesson's
+own page runs no script, and the player's can't touch it. The sites Worker
+answers there (`sites/src/play.ts`); no creator can have the name.
+
+```ts
+const address = await playerAddress(env, sitePlayerBase(env, url), {
+  who: { t: 'learner', enrolment: standing.enrolment.id },
+  ...{ siteId, course: courseId, item: itemId, version: versionId, media },
+  ...{ sound: block.type === 'audio', title, accent: '#0f766e', theme: 'auto' },
+  ...{ language, next: { title: 'Bends', path: '/account/course/…' } },
+});
+```
+
+```html
+<iframe
+  src="{address}"
+  title="{title}"
+  allow="{PLAYER_ALLOW}"
+  allowfullscreen
+></iframe>
+```
+
+- Call it each time the page is drawn, after `itemOpen` (a learner),
+  `mayPreview` (`who: { t: 'preview' }`) or the team's role
+  (`{ t: 'team' }`, with `appPlayerBase()`; `media` and `siteId` are enough).
+  Null means `COURSE_SECRET_1` isn't set: say the film isn't available.
+- The page around it lets it in with `frame-src <base>/` and is never cached.
+- The player fills its frame. Give a video its own shape (`width`, `height`),
+  and sound `PLAYER_SOUND_HEIGHT` pixels.
+- A page with a script may listen for `{ from: 'levuche-player', is:
+'done' }` and `{ …, is: 'position', seconds }`. They go to its exact origin
+  and nothing else ever does. A page without one shows "done" when it's
+  opened again.
+
+**Passes.** Who, which film, on which page and until when are sealed with the
+Worker's secret (`player/pass.ts`). One made for one use opens no other:
+
+| Pass    | Works for                 | Opens                                   |
+| ------- | ------------------------- | --------------------------------------- |
+| `open`  | 1 hour                    | the player's page, in a frame only      |
+| `play`  | 24 hours (the team's: 12) | what the open page asks and tells       |
+| `words` | 24 hours                  | one file of captions                    |
+| `sound` | 5 hours                   | one sound file, from the private bucket |
+
+**Who may watch** is asked when it opens and each time the film's address is
+renewed, ten minutes before it ends (`filmFor`). Access that was taken back
+stops there, so an open film may go on for the life of one address, five hours
+at most. A film of an older published version goes on for whoever has that
+page open. While the learners' database can't be asked, whoever a lesson's
+page just let in goes on.
+
+**What was watched.**
+
+- Every 15 seconds, at a pause, at the end and when the page is left, the
+  player sends the parts that really played. `saw` holds them to what the time
+  since its last message allows, at twice the speed and a quarter over, and
+  keeps them as bits (`saveFilm`). It keeps honest people right. It's no proof.
+- When the lesson's rule is "watched so much", it's set done there, and
+  `recount` counts the course again. `saw` answers `finishedNow` once, for
+  whoever sends the course's last email and certificate.
+- Seconds played go to `addPlayed`, a part seen twice twice, as the host
+  bills. The team's looks and free lessons count there and nowhere else.
+- What nobody heard waits in the page, and in the tab (`sessionStorage`) when
+  the page closes. It's sent when somebody answers again.
+- `allow_skip: false` on a video holds the learner at the furthest second
+  they've seen, until they've seen all of it or the lesson is done.
+
+**Two at once.** A third player of one learner stops the oldest at its next
+message, and it offers "Watch here". One that closed says so. One that was cut
+off loses its place after a minute.
+
+**What it loads**: our script, hls.js and its worker, each by its exact
+address, and the film from its host. No inline code, no cookie, no referrer.
+Speed, volume and captions are remembered in the tab and go with it. hls.js is
+loaded except in Apple's browsers, which play the stream themselves: there the
+quality is the browser's to pick, and our menu leaves it out.
+
+**Code.** `sites/src/player/`: `player.ts` is the page, `teller.ts` what it
+tells and keeps, `logic.ts` the rest as plain functions. `npm run
+sites:player` builds them, with hls.js, into files named by their hash. Words
+are in `src/lib/player-copy.ts`. Try it in real browsers after a change,
+iPhone included: the tests have no decoder for videos.
+
+| Function                                        | File                 | What it does                                                            |
+| ----------------------------------------------- | -------------------- | ----------------------------------------------------------------------- |
+| `playerAddress`                                 | `player/address.ts`  | The address for a frame                                                 |
+| `sitePlayerBase`, `appPlayerBase`, `playerBase` | `player/address.ts`  | Where the player stands, for the sites Worker and for the app           |
+| `seal`, `unseal`                                | `player/pass.ts`     | Makes and opens a pass                                                  |
+| `filmFor`                                       | `player/film.ts`     | The film if this watcher may see it now, or `shut`, `again`, `not-here` |
+| `started`, `saw`                                | `player/watching.ts` | What a player tells                                                     |
+| `possible`, `canWatch`, `startAt`, `furthestIn` | `player/claims.ts`   | What can be true of it, and where to go on                              |
 
 ## The switch
 

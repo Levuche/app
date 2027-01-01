@@ -155,6 +155,18 @@ export interface FilmProgress {
   updatedAt: string;
 }
 
+/** One player that is open, or was. */
+export interface PlaySession {
+  id: string;
+  enrolmentId: string;
+  itemId: string;
+  mediaId: string;
+  startedAt: string;
+  /** When it last said anything. */
+  seenAt: string;
+  endedReason: string | null;
+}
+
 export interface ExceptionRow extends Exception {
   id: string;
   reason: string | null;
@@ -1484,6 +1496,53 @@ export function learningStore(
         )
         .bind(sessionId, reason, sellerId)
         .run();
+    },
+
+    /** A player's place, ended ones too, until the night clears it. */
+    async playing(sessionId: string): Promise<PlaySession | null> {
+      return learning
+        .prepare(
+          `SELECT p.id, p.enrolment_id AS enrolmentId, p.item_id AS itemId,
+             p.media_id AS mediaId, p.started_at AS startedAt,
+             p.seen_at AS seenAt, p.ended_reason AS endedReason
+           FROM play_sessions p JOIN enrolments e ON e.id = p.enrolment_id
+           WHERE p.id = ?1 AND e.seller_id = ?2`
+        )
+        .bind(sessionId, sellerId)
+        .first<PlaySession>();
+    },
+
+    /**
+     * What an ended player watched is counted up to now, so the same time
+     * is never counted twice. Its place stays given away.
+     */
+    async countedToNow(sessionId: string): Promise<void> {
+      await learning
+        .prepare(
+          `UPDATE play_sessions SET seen_at = ?2
+           WHERE id = ?1 AND ended_reason IS NOT NULL AND EXISTS (
+             SELECT 1 FROM enrolments e WHERE e.id = play_sessions.enrolment_id
+               AND e.seller_id = ?3)`
+        )
+        .bind(sessionId, now(), sellerId)
+        .run();
+    },
+
+    /** Whether this film was started in this pass since a moment. */
+    async filmStartedSince(
+      enrolmentId: string,
+      film: { itemId: string; mediaId: string },
+      since: string
+    ): Promise<boolean> {
+      const row = await learning
+        .prepare(
+          `SELECT 1 AS yes FROM play_sessions
+           WHERE enrolment_id = ?1 AND item_id = ?3 AND media_id = ?4
+             AND started_at >= ?5 AND EXISTS (${MINE}) LIMIT 1`
+        )
+        .bind(enrolmentId, sellerId, film.itemId, film.mediaId, since)
+        .first();
+      return row !== null;
     },
 
     /* ------------------------------------- quizzes and assignments */

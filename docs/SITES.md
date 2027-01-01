@@ -465,6 +465,11 @@ Page views and clicks also go to Analytics Engine
   shows `sites-dev.levuche.com/<handle>`; unset, it's `<handle>.levuche.page`.
   Never write `.levuche.page` by hand in the app: on dev it opens
   production, which says the address is free (#292).
+- **The lesson player.** `play.levuche.page`, and `/play` on the dev host,
+  aren't a creator's page: `worker.ts` hands them to `play.ts` before anything
+  else. It runs a script of ours, in a frame inside a course's lesson, under
+  rules of its own, and reads and sets no cookie. `play` and `player` are kept
+  from creators (`RESERVED_HANDLES`). See [COURSES.md](COURSES.md#the-player).
 - **Website links.** Each environment's links stay on its own domain
   (#292). In the app, `websiteUrl` (`src/lib/site.ts`) is levuche.com for
   the production app and dev.levuche.com for every other copy (app-dev,

@@ -199,7 +199,9 @@ The sites Worker (`sites/`, [SITES.md](SITES.md)) deploys with the app:
    proxied wildcard record, `*` AAAA `100::`, so every handle reaches the
    Worker, and a proxied record for the bare domain, `@` AAAA `100::`, so
    `levuche.page` itself reaches it and shows the Levuche intro (without
-   it the bare domain doesn't load at all). Universal SSL covers both.
+   it the bare domain doesn't load at all). Universal SSL covers both, and
+   `play.levuche.page`, where lessons' videos play
+   ([COURSES.md](COURSES.md#the-player)): it needs no record of its own.
 2. Production's API token also covers the `levuche.page` zone
    ([Workflow settings](#workflow-settings)).
 3. For profile photos in sharing pictures (#7), turn on Images >
@@ -668,8 +670,9 @@ people who have one keep it. Files need two things set up first:
 the build as well as on the Worker: the guide "Making a course" is in Help and
 in the public docs only when the app was built with it on. Before it goes on, `COURSE_SECRET_1` must be a secret on
 both Workers, with the same value: 32 characters or more, made for this and
-used for nothing else (`openssl rand -hex 32`). It hashes learners' emails and
-seals the names on certificates. To change it, add `COURSE_SECRET_2` beside it
+used for nothing else (`openssl rand -hex 32`). It hashes learners' emails,
+seals the names on certificates and the passes of the lesson player: without
+it on the sites Worker no lesson's video plays. To change it, add `COURSE_SECRET_2` beside it
 and keep the first one: what it made can only be read with it. Losing it means
 nobody is known by their email any more, and no name on a certificate can be
 read, so keep a copy with the team's other secrets.
@@ -1666,7 +1669,7 @@ owner does this once for development and once for production:
    `MUX_WEBHOOK_SECRET`. Without it videos are found by the nightly look, or
    when somebody asks again.
 6. Set all five on the app, and the first four on the sites Worker too, which
-   looks after videos each night. Leave out `--env dev` for production:
+   plays videos to learners and looks after them each night. Leave out `--env dev` for production:
 
    ```sh
    npx wrangler secret put MUX_TOKEN_ID --env dev
@@ -1679,6 +1682,18 @@ owner does this once for development and once for production:
 
 7. Upload one short video on dev and look at **Settings > Webhooks** at Mux:
    each message should be answered with 200.
+8. Before the first course opens in production, check that the player's
+   address is free: no page may have the handle `play`. The name is kept from
+   new pages since this was built. This should answer nothing:
+
+   ```sh
+   npx wrangler d1 execute DB --remote --command \
+     "SELECT kind, site_id FROM handles WHERE handle = 'play'"
+   ```
+
+   Then open `https://play.levuche.page/robots.txt`. It should say
+   `Disallow: /`. There is no certificate and no DNS record to add: the
+   wildcard's cover it. Leave the player out of any cache or page rule.
 
 A signing key that got out: make a new one, set both settings on both Workers,
 then delete the old one at Mux. Every link made with it stops at once.

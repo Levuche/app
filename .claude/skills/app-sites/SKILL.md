@@ -28,11 +28,18 @@ Cloudflare side (routes, DNS, token) is in `cloudflare`.
 | `site.css`                            | Tailwind entry with explicit `@source` lines                                                                                                                                                                                                                                         |
 | `build-css.mjs`                       | builds `sites/generated/site.css` (gitignored)                                                                                                                                                                                                                                       |
 | `build-og.mjs`                        | copies Next's @vercel/og edge build into `sites/generated/og/`, font patched                                                                                                                                                                                                         |
+| `play.ts`                             | the lesson player's host, play.levuche.page or `/play` on dev (docs/COURSES.md "The player"): `playerPath`, `servePlayer`, its own CSP (`playerPolicy`); called from `worker.ts` before `serve` (`play.test.ts`)                                                                     |
+| `player/`                             | that page's script and styles: `player.ts` (the page), `teller.ts` (what it tells and keeps), `logic.ts` (plain functions). Nothing in it may run before the end of `player.ts`; `player.test.ts` runs it in a stand-in browser                                                      |
+| `build-player.mjs`                    | bundles `player/` and copies hls.js into `sites/generated/player.json`, each file named by its hash (`npm run sites:player`)                                                                                                                                                         |
 | `../src/lib/sharing.ts`               | titles, picture hash and path, link tagging; plain TS (`sharing.test.ts`)                                                                                                                                                                                                            |
 | `../src/components/share-picture.tsx` | the 1200×630 picture, inline styles only (satori)                                                                                                                                                                                                                                    |
 
 ## Request → page
 
+0. The lesson player's address (`playerPath`) never gets to `serve`: the one
+   place on levuche.page with a script of ours on every page, no cookie, and
+   frames allowed (only the page its pass is for). Don't add headers, cookies
+   or a cache for it in `serve.ts` or `visitor.ts`; `play.ts` sets its own.
 1. GET/HEAD only (else 405), except a POST with `?form=<block id>`: a
    form section's, contact form's or newsletter sign-up's send (C7, #513,
    `POSTING_BLOCKS`, `sites/src/forms.ts`, docs/SITES.md "Forms"). The
@@ -1241,7 +1248,8 @@ coloured sections. Never Levuche's navy on a creator page: it was about
 ## In the end-to-end tests (#185)
 
 - `playwright.config.ts` starts the Worker itself:
-  `npm run sites:css && npm run sites:og`, then, in `sites/`,
+  `npm run sites:css && npm run sites:og && npm run sites:player`, then, in
+  `sites/`,
   `wrangler dev --port 3102 --persist-to ../.wrangler/state
 --local-upstream localhost:3102` with
   `--var SITES_PATH_HOST:localhost --var SITES_NOINDEX:true

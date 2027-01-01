@@ -114,7 +114,7 @@ import {
   targetParts,
   type StatsDataset,
 } from './stats.ts';
-import type { FormEnv } from './forms.ts';
+import type { FormEnv, RateLimit } from './forms.ts';
 import { asksToConfirm } from '../../src/lib/selling/news-signups.ts';
 import type {
   FileNote,
@@ -253,12 +253,17 @@ export interface SitesEnv
   FILES?: FileBucket;
   /**
    * Secrets: the video host's keys, the same as the app's (docs/DEPLOY.md,
-   * "Videos in courses"), for the nightly look at files in lessons.
+   * "Videos in courses"), for the lesson player and the nightly look at files
+   * in lessons.
    */
   MUX_TOKEN_ID?: string;
   MUX_TOKEN_SECRET?: string;
   MUX_SIGNING_KEY_ID?: string;
   MUX_SIGNING_KEY?: string;
+  /** Tests on this computer only: where the stand-in host is. */
+  MUX_STAND_IN?: string;
+  /** What the lesson player says, by learner or visitor (play.ts). */
+  PLAY_LIMITER?: RateLimit;
   /** Secret: the team's Slack, as on the app; may be missing. */
   TEAM_SLACK_WEBHOOK_URL?: string;
   /**
