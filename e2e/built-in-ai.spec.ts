@@ -125,6 +125,23 @@ test('Stop stops it, and a failing AI says what happened', async ({
   d1('UPDATE ai_providers SET resting_until = NULL, resting_for = NULL');
 });
 
+test('the box stays clear of a section’s settings on a wide screen', async ({
+  page,
+  request,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'The settings dock beside the page on wide screens.');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await editor(page, request);
+  const settings = page.locator('[data-editor-settings]');
+  await expect(settings).toBeVisible();
+  const [mine, docked] = await Promise.all([
+    box(page).boundingBox(),
+    settings.boundingBox(),
+  ]);
+  expect(mine!.x + mine!.width).toBeLessThanOrEqual(docked!.x);
+});
+
 test('a viewer of a page can’t ask the AI to change it', async ({
   page,
   request,
