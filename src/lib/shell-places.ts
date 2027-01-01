@@ -90,6 +90,7 @@ export const TEAM_PLACES = [
   },
   { key: 'growth', label: 'Growth', href: '/staff/stats' },
   { key: 'tools', label: 'Tools on pages', href: '/staff/tools' },
+  { key: 'ai', label: 'Built-in AI', href: '/staff/ai' },
   { key: 'cost', label: 'Running cost', href: '/staff/cost' },
 ] as const satisfies readonly (PlaceMatch & { key: string; label: string })[];
 

@@ -1464,6 +1464,15 @@ backgrounds come from the data centre nearest the visitor too.
 sites Worker (`levuche.page`) and the pictures Worker aren't part of this:
 they answer near the visitor.
 
+## The built-in AI
+
+The app's Worker has an `AI` binding (`wrangler.jsonc`); there is no key to
+set. Cloudflare's own AI works at once. Claude and OpenAI are paid from AI
+credit the owner loads in Cloudflare, under **AI** > **AI Gateway**; dev and
+production share it, as they share the account. The team sets the shares and
+the monthly limit at `/staff/ai`, on each site separately, so the two limits
+add up. See [BUILT-IN-AI.md](BUILT-IN-AI.md).
+
 ## Running cost (#549)
 
 **Where to read it.** `/staff/cost` (the Team menu's Running cost) shows

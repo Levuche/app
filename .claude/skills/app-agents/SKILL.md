@@ -617,6 +617,13 @@ Catch the eye (#785): a section's `attention` look (`{ effect, plays }`) plays o
 
 Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset` (sites:edit, `openDraft`) in `draft-tools.ts`. Apply goes through `checked()` like update_section (set = the preset's look, cleared = look keys the preset leaves unset) and `updateBlockIf`, then links the section. Only a preset of the same section type on the same site; `preset_id: null` unlinks and keeps the look. Agents can't save, change or delete presets: that stays in the editor.
 
+- **The built-in AI calls these same tools** (`src/lib/ai/page-tools.ts`,
+  `docs/BUILT-IN-AI.md`): `tool.execute` with its own ctx and client id
+  `levuche-ai`. A change to the section, order or design tools reaches it
+  too, so run `src/lib/ai/run.test.ts`. The `AI` binding is declared under
+  `unsafe` in `wrangler.jsonc`: as `ai` it makes `getPlatformProxy` ask for
+  a Cloudflare sign-in and every D1 test fails.
+
 ## Tokens
 
 - `/api/agent/token`: `handleAppTokenRequest` checks Buildbase's call with

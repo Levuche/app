@@ -14,6 +14,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { refresh } from 'next/cache';
 import { agentRequests } from '@/lib/agent/requests';
+import { aiStore } from '@/lib/ai/store';
 import { addOnOffer, hasPages, isPaid } from '@/lib/billing';
 import { bb, bbWrites, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -222,6 +223,7 @@ export async function purgeOldSites() {
     const env = await databases();
     await purgeDeletedSites(env, await fileBucket());
     await agentRequests(env.DB).purge();
+    await aiStore(env.DB).purge();
   } catch (error) {
     console.error(
       JSON.stringify({

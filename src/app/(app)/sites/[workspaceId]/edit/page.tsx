@@ -8,7 +8,9 @@ import { PrivacyReminder } from '@/components/privacy-reminder';
 import { TrackPageStarted } from '@/components/track-outcome';
 import { detailsKind, withSavedLayouts } from '@/lib/blocks';
 import { addOnOffer, PAGES_FEATURE, priceWords } from '@/lib/billing';
-import { currentSessionId } from '@/lib/buildbase';
+import { aiOpenFor } from '@/lib/ai/open';
+import { aiStore } from '@/lib/ai/store';
+import { currentSessionId, requireUser } from '@/lib/buildbase';
 import { agentsOn, buildbase } from '@/lib/buildbase-config';
 import { hasDraftChanges, siteStore } from '@/lib/db';
 import { pageStore } from '@/lib/page-store';
@@ -38,7 +40,7 @@ import {
   sitePolicies,
 } from '@/lib/sites';
 import { stylePresetStore } from '@/lib/style-preset-store';
-import { FreshEditor } from './fresh-editor';
+import { EditorWithAi } from './editor-with-ai';
 import { LogoField } from './logo-field';
 import { PageEditor } from './page-editor';
 import { PageStrip } from './page-strip';
@@ -112,6 +114,7 @@ export default async function EditPage({ params, searchParams }: Props) {
     wholeDraft,
     own,
     presses,
+    askAi,
   ] = await Promise.all([
     store.blocks(open.id),
     store.layouts(open.id),
@@ -132,6 +135,12 @@ export default async function EditPage({ params, searchParams }: Props) {
     ownSite(db, { workspaceId, site, pages }),
     // The tiers a section can be for (#383): what Put on sale confirmed.
     membershipPresses(db, site.id),
+    // The built-in AI's box (docs/BUILT-IN-AI.md), for whoever may ask it.
+    can(SITE_EDIT)
+      ? Promise.all([aiStore(db).settings(), requireUser()]).then((asked) =>
+          aiOpenFor(...asked)
+        )
+      : false,
   ]);
   const memberTiers = soldTiers(presses)
     .tiers.filter((tier) => tier.offered)
@@ -216,7 +225,11 @@ export default async function EditPage({ params, searchParams }: Props) {
           />
         ) : null}
         {/* A new editor for each page: nothing of one stays in the next. */}
-        <FreshEditor key={open.id} rendered={crypto.randomUUID()}>
+        <EditorWithAi
+          key={open.id}
+          rendered={crypto.randomUUID()}
+          ask={askAi ? { workspaceId, pageId: open.id } : undefined}
+        >
           <PageEditor
             workspaceId={workspaceId}
             pageId={open.id}
@@ -287,7 +300,7 @@ export default async function EditPage({ params, searchParams }: Props) {
               selling,
             }}
           />
-        </FreshEditor>
+        </EditorWithAi>
       </main>
     </>
   );
