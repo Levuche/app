@@ -13,7 +13,7 @@ import {
   readParts,
   startAt,
 } from './claims.ts';
-import { type Pass, seal, unseal } from './pass.ts';
+import { type Pass, unseal } from './pass.ts';
 import { readSaid } from './watching.ts';
 
 const env = { COURSE_SECRET_1: 'made-up-secret-made-up-secret-made' };

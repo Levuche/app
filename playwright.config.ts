@@ -152,7 +152,7 @@ export default defineConfig({
           // It runs from e2e/sites-patient-d1.ts, which is the Worker with
           // a D1 that waits its turn.
           command: [
-            'npm run sites:css && npm run sites:og && cd sites &&',
+            'npm run sites:css && npm run sites:og && npm run sites:player && cd sites &&',
             // --local-upstream: without it wrangler dev hands the Worker
             // the first route's host (levuche.page), which is the intro.
             `npx wrangler dev ../e2e/sites-patient-d1.ts --config wrangler.jsonc`,

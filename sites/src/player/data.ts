@@ -20,6 +20,8 @@ export interface FilmTrack {
 export interface FilmData {
   /** Sealed: who and which film. Goes back with everything that is said. */
   key: string;
+  /** Something is kept of what they watch; not of the team's or a free look. */
+  learner: boolean;
   sound: boolean;
   title: string;
   length: number | null;

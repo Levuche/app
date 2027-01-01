@@ -31,11 +31,15 @@ import { buyerEmailsOn } from '../../src/lib/selling/buyer-news';
 import { mailFromSellerOn } from '../../src/lib/selling/mail-from';
 import { runMemberNight } from '../../src/lib/selling/member-notices';
 import type { CourseBucket } from '../../src/lib/courses/file-check';
+import { learningDb } from '../../src/lib/courses/learning-db';
+import { learningJobs } from '../../src/lib/courses/learning-jobs';
 import { courseMediaNight } from '../../src/lib/courses/media-night';
 import { videoHost } from '../../src/lib/courses/video/settings';
+import playerFiles from '../generated/player.json';
 import { eraseMissedBuyers } from './erased-buyers';
 import { fillSellerIds } from './fill-seller-ids';
 import { handleBase } from './locate';
+import { playerPath, servePlayer } from './play';
 import { render } from './render';
 import { failed, serve, type SitesEnv } from './serve';
 import { tellSearchEngines } from './search-engines';
@@ -48,6 +52,9 @@ async function answer(
   env: SitesEnv,
   ctx?: { waitUntil(work: Promise<unknown>): void }
 ): Promise<Response> {
+  // The lesson player stands apart from every creator's page.
+  const player = playerPath(new URL(request.url), env);
+  if (player !== null) return servePlayer(request, env, playerFiles, player);
   try {
     return await serve(
       request,
@@ -164,10 +171,18 @@ async function nightly(env: SitesEnv) {
 
 /**
  * Files in lessons (docs/COURSES.md, "Files"), beside the nightly job:
- * videos no message told us of, unused files, how much video was used. It
+ * videos no message told us of, unused files, how much video was used, and
+ * players that closed. It
  * asks no switch, since people who have a course keep it.
  */
 async function courseFiles(env: SitesEnv) {
+  // Places of players that closed: kept a day, for what they still tell.
+  if (env.LEARNING_DB)
+    await learningJobs(learningDb(env))
+      .sweepPlaying(new Date(Date.now() - 86_400_000).toISOString())
+      .catch((error: unknown) =>
+        console.error('Old players were not cleared', loggable(error))
+      );
   if (!env.FILES) return;
   const night = await courseMediaNight({
     env,

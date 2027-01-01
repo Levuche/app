@@ -11,6 +11,12 @@ declare module '*/generated/og/index.edge.js' {
   export { ImageResponse } from 'next/dist/compiled/@vercel/og/index.edge';
 }
 
+// The lesson player's files, as sites/build-player.mjs builds them.
+declare module '*/generated/player.json' {
+  const files: import('./play').PlayerFiles;
+  export default files;
+}
+
 // The app's icons in public/, bundled into the sites Worker so every site
 // address has them too (the Data and Text rules in sites/wrangler.jsonc).
 // Next.js types *.ico, *.png and *.svg as its own image imports when its

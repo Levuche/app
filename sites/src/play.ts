@@ -387,6 +387,7 @@ async function page(asked: Asked, text: string): Promise<Response> {
   const isSound = film.media.kind === 'audio';
   const data: FilmData = {
     key: await sealKey(asked, keys, film.key),
+    learner: film.key.learner !== null,
     sound: isSound,
     title: pass.title,
     length: film.media.seconds,
@@ -560,7 +561,8 @@ export function partOf(
 
 async function sound({ request, env, keys, now }: Asked, text: string) {
   const opened = keys && (await unseal<SoundFile>(keys, 'sound', text, now));
-  if (!opened?.ok || !env.FILES) return plain(opened?.ok === false ? 403 : 404);
+  if (!opened?.ok || !env.FILES)
+    return plain(opened?.ok === false && opened.why === 'old' ? 403 : 404);
   const { id, kind, mime, name } = opened.data;
   const bucket = env.FILES as Pick<CourseBucket, 'get'> & {
     head?(key: string): Promise<{ size: number } | null>;

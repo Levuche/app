@@ -62,6 +62,8 @@ export const PLAYER_WORDS = {
   next: 'Next lesson',
   watchAgain: 'Watch again',
   listenAgain: 'Listen again',
+  over: 'This lesson can’t go on here. Open it again to see why.',
+  openLesson: 'Open the lesson',
   noSkipping: 'You can skip ahead once you’ve seen all of it.',
   keys: 'Keys: Space or K plays and pauses. J and L go back and forward 10 seconds, the left and right arrows 5. Up and down change the volume. M turns the sound off, C the captions, F is full screen. 0 to 9 go to a part.',
 } as const;
