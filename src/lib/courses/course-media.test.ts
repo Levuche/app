@@ -610,6 +610,12 @@ test('hours of video: the ones on their way count, and the team may give more', 
 
   good(await media.start(film({ seconds: 500 })));
   assert.equal(why(await media.start(film({ seconds: 101 }))), 'video-full');
+  const exact = good(await media.start(film({ seconds: 100 }))).media;
+  assert.equal(
+    why(await media.start(film({ seconds: undefined }))),
+    'video-full'
+  );
+  good(await media.remove(exact.id));
   // Five at once: no more than fit.
   const some = await Promise.all(
     [1, 2, 3, 4, 5].map(() => media.start(film({ seconds: 60 })))
@@ -740,7 +746,13 @@ test('the night finds what no message told us, and what never came', async () =>
     'the host may have it'
   );
   video.mux.setDown(false);
-  assert.equal((await night()).neverArrived, 2);
+  await night({ host: null });
+  assert.deepEqual(
+    await status(lost.id),
+    ['uploading', null],
+    'nor without keys'
+  );
+  assert.ok((await night()).neverArrived >= 1);
   assert.deepEqual(await status(lost.id), ['failed', 'never-arrived']);
   assert.deepEqual(await status(file.id), ['failed', 'never-arrived']);
 });

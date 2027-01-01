@@ -123,10 +123,10 @@ export async function courseMediaNight(parts: NightParts) {
           await syncVideo({ db, bucket, host, clock }, media);
         } catch (error) {
           if (!(error instanceof HostDown)) throw error;
-          // It may be here for all we know: ask again tomorrow.
+          // It may be there for all we know: ask again tomorrow.
           continue;
         }
-      }
+      } else if (media.store !== 'r2') continue;
       // Once the host has it, only the host says how it went.
       if (
         media.createdAt < late &&

@@ -1698,8 +1698,7 @@ container with no internet. Until it's there and the app has its queue, the
 app takes no such file. The order matters, once for each environment:
 
 1. The bucket: the four `R2_*` secrets and the CORS rule are the same as for
-   fonts (above). The rule must also let the app's address `PUT` with no
-   `Content-Type`. Under **R2 > the bucket > Settings > Object lifecycle rules**
+   fonts (above). Under **R2 > the bucket > Settings > Object lifecycle rules**
    add one that deletes `course-files/incoming/` after 7 days, for uploads
    nobody finished.
 2. Make the queue, `levuche-course-files-dev` or `levuche-course-files`:

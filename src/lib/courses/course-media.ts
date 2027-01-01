@@ -157,19 +157,24 @@ export function courseMedia(parts: MediaParts) {
     };
   }
 
-  /** Room for a file, the ones on their way counted; null when there is. */
+  /**
+   * Why there is no room for a file, the ones on their way counted; null
+   * when there is. Without `beside` it asks whether it's over already.
+   */
   async function noRoom(
     kind: MediaKind,
-    beside: { bytes: number; seconds: number }
+    beside?: { bytes: number; seconds: number }
   ) {
     const limits = await limitsOf(db, parts.siteId);
     const stored = await store.stored();
-    if (kind === 'video')
-      return stored.seconds + beside.seconds > limits.storedMinutes * 60 ||
-        stored.seconds >= limits.storedMinutes * 60
-        ? 'video-full'
+    if (kind !== 'video')
+      return stored.bytes + (beside?.bytes ?? 0) > limits.fileBytes
+        ? 'files-full'
         : null;
-    return stored.bytes + beside.bytes > limits.fileBytes ? 'files-full' : null;
+    const most = limits.storedMinutes * 60;
+    // One that doesn't say how long it is needs some room at least.
+    const more = beside ? Math.max(1, beside.seconds) : 0;
+    return stored.seconds + more > most ? 'video-full' : null;
   }
 
   async function start(input: {
@@ -203,7 +208,6 @@ export function courseMedia(parts: MediaParts) {
     const hourAgo = new Date(now().getTime() - 60 * 60_000).toISOString();
     if ((await store.startedSince(hourAgo)) >= UPLOADS_PER_HOUR)
       return refuse('busy', kind);
-    const none = { bytes: 0, seconds: 0 };
     const full = await noRoom(kind, { bytes, seconds: seconds ?? 0 });
     if (full) return refuse(full, kind);
 
@@ -221,7 +225,7 @@ export function courseMedia(parts: MediaParts) {
     });
     if (!added) return refuse('no-seller', kind);
     // Two at once both found room: look again with both counted.
-    const over = await noRoom(kind, none);
+    const over = await noRoom(kind);
     if (over) {
       await forgetNew(id);
       return refuse(over, kind);
