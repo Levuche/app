@@ -39,6 +39,13 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   const google = card(page, 'google-analytics');
   await google.getByRole('button', { name: 'Set up Google Analytics' }).click();
   const box = google.getByRole('textbox', { name: 'Measurement ID' });
+  const title = google.getByRole('heading', { name: 'Google Analytics' });
+  // The box is ready to type in, and Cancel leaves the keyboard on the tool.
+  await expect(box).toBeFocused();
+  await google.getByRole('button', { name: 'Cancel' }).click();
+  await expect(title).toBeFocused();
+  await google.getByRole('button', { name: 'Set up Google Analytics' }).click();
+  await expect(box).toBeFocused();
   await picture(page, info, 'owner-2-set-up', { at: google });
   await box.fill('GTM-ABC123');
   await google.getByRole('button', { name: 'Turn on' }).click();
@@ -64,9 +71,7 @@ test('an owner turns tools on by their ID, off again and removes one', async ({
   await expect(google.locator('[data-chip]')).toHaveText(
     'Waiting for your domain'
   );
-  await expect(
-    google.getByRole('heading', { name: 'Google Analytics' })
-  ).toBeFocused();
+  await expect(title).toBeFocused();
 
   // Clarity asks who the page is for first.
   const clarity = card(page, 'clarity');
