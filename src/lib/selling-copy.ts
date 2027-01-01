@@ -613,6 +613,11 @@ export const CREATOR_SELLING_WORDS = {
         intro:
           'What your page sells. Open a product to change it, add its files or put it on sale.',
       },
+      courses: {
+        name: 'Courses',
+        intro:
+          'What you teach: videos, texts and quizzes, in the order you like.',
+      },
       codes: {
         name: 'Discount codes',
         intro:
@@ -692,6 +697,8 @@ export const CREATOR_SELLING_WORDS = {
           'Your sales, latest orders and payouts show here once your page can sell.',
         products:
           'Your products show here once payments are set up, so a buyer can pay for them.',
+        courses:
+          'You can make a course once you’ve agreed to the Seller terms.',
         codes: 'You can make discount codes once your page can sell.',
         orders: 'Orders show here once your page can sell and a buyer pays.',
         requests:

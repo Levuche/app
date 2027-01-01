@@ -151,7 +151,10 @@ export function ShellFrame({
   // Sales joins the menu on its own address, as the old tab did, so a
   // link to it never lands on a screen with no place lit.
   const sitePlaces =
-    page?.salesPlace && isHere(pathname, page.salesPlace)
+    page?.salesPlace &&
+    isHere(pathname, page.salesPlace) &&
+    // An editor's Courses is a place of its own, under the same address.
+    !page.places.some((one) => isHere(pathname, one))
       ? [...page.places, page.salesPlace]
       : (page?.places ?? []);
 

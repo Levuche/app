@@ -645,6 +645,7 @@ export const mr: Words = {
   'A band of words that scrolls across': 'शब्दांची चालती पट्टी',
   Offers: 'ऑफर',
   Store: 'दुकान',
+  Courses: 'कोर्स',
   'Pictures and video': 'फोटो आणि व्हिडिओ',
   Trust: 'विश्वास',
   Contact: 'संपर्क',

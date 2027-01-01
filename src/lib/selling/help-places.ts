@@ -2,7 +2,7 @@ import type { ProductKind } from './product-rows';
 import type { SellingTab } from './tabs';
 
 type HelpPlace = {
-  guide: 'selling' | 'selling-tax' | 'free-downloads';
+  guide: 'selling' | 'selling-tax' | 'free-downloads' | 'courses';
   place?: string;
 };
 
@@ -15,6 +15,7 @@ type HelpPlace = {
 export const SELLING_HELP: Record<SellingTab, HelpPlace> = {
   overview: { guide: 'selling', place: 'overview' },
   products: { guide: 'selling', place: 'products' },
+  courses: { guide: 'courses' },
   codes: { guide: 'selling', place: 'discount-codes' },
   orders: { guide: 'selling', place: 'orders-and-refunds' },
   requests: { guide: 'selling', place: 'requests' },

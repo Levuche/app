@@ -53,6 +53,7 @@ const appUrl = (
   process.env.APP_URL?.trim() || 'https://app.levuche.com'
 ).replace(/\/+$/, '');
 const agentsOn = process.env.NEXT_PUBLIC_AGENTS?.trim() === 'on';
+const coursesOn = process.env.COURSES?.trim() === 'on';
 const appVersion =
   process.env.APP_VERSION?.trim() ||
   process.env.GITHUB_SHA?.trim().slice(0, 7) ||
@@ -110,7 +111,7 @@ const idOf = (value) =>
 const order = guideOrder(
   readFileSync(new URL('src/lib/help-guides.ts', root), 'utf8')
 );
-const slugs = guidesToSync(order, { agentsOn });
+const slugs = guidesToSync(order, { agentsOn, coursesOn });
 const sources = new Map(
   slugs.map((slug) => [
     slug,
@@ -122,7 +123,8 @@ const links = { appUrl, synced: new Set(slugs) };
 say(
   `${dryRun ? 'Dry run: nothing is written.' : 'Writing to Buildbase Docs.'} ` +
     `${slugs.length} guides, links to ${appUrl}` +
-    `${agentsOn ? '' : ', AI agents guide left out (agents are off)'}.`
+    `${agentsOn ? '' : ', AI agents guide left out (agents are off)'}` +
+    `${coursesOn ? '' : ', courses guide left out (courses are off)'}.`
 );
 
 if (!token) {

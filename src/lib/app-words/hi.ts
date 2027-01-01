@@ -646,6 +646,7 @@ export const hi: Words = {
   'A band of words that scrolls across': 'शब्दों की चलती पट्टी',
   Offers: 'ऑफ़र',
   Store: 'दुकान',
+  Courses: 'कोर्स',
   'Pictures and video': 'फ़ोटो और वीडियो',
   Trust: 'भरोसा',
   Contact: 'संपर्क',

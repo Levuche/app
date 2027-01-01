@@ -78,3 +78,16 @@ test('the page is read from its address', () => {
   assert.equal(siteInPath('/sites/nope'), null);
   assert.equal(siteInPath('/'), null);
 });
+
+test('Courses is a place of its own for an editor, and part of Store for the rest', () => {
+  const courses = sitePlace(id, 'courses');
+  for (const path of [
+    'selling/courses',
+    'selling/courses/new',
+    'selling/courses/c1/details',
+  ]) {
+    assert.equal(isHere(`/sites/${id}/${path}`, courses), true, path);
+    assert.equal(isHere(`/sites/${id}/${path}`, sitePlace(id, 'sales')), true);
+  }
+  assert.equal(isHere(`/sites/${id}/selling/orders`, courses), false);
+});

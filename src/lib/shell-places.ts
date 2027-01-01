@@ -48,7 +48,7 @@ export function isHere(pathname: string, place: PlaceMatch): boolean {
 
 /** A page's places, in the order the menu lists them. */
 export type SitePlace =
-  'home' | 'page' | 'stats' | 'answers' | 'sales' | 'settings';
+  'home' | 'page' | 'stats' | 'answers' | 'sales' | 'courses' | 'settings';
 
 /** The address and the addresses under it for each of a page's places. */
 export function sitePlace(workspaceId: string, place: SitePlace): PlaceMatch {
@@ -60,6 +60,10 @@ export function sitePlace(workspaceId: string, place: SitePlace): PlaceMatch {
       // Selling (#1065): its own area, Start selling in it, and the old
       // Sales tab's address, which redirects there.
       return { href: `${base}/selling`, also: [`${base}/sales`] };
+    case 'courses':
+      // Its own place only for those without the Store: an editor writes
+      // lessons and sees no sales.
+      return { href: `${base}/selling/courses` };
     case 'page':
       // The buyers of a section and the publish screen were the Page tab's;
       // Brand's old address goes to the editor's Design tab (#865).

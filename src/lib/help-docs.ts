@@ -67,11 +67,17 @@ export function guideOrder(helpGuidesSource: string): string[] {
 /** What's switched on here that some guides are about (buildbase-config.ts). */
 export interface GuideSwitches {
   agentsOn: boolean;
+  /** The deploy's `COURSES`, read when the app is built. */
+  coursesOn: boolean;
 }
 
 /** Whether a guide shows here: some only where what they're about is on. */
-export function guideShown(slug: string, { agentsOn }: GuideSwitches): boolean {
+export function guideShown(
+  slug: string,
+  { agentsOn, coursesOn }: GuideSwitches
+): boolean {
   if (slug === 'ai-agents') return agentsOn;
+  if (slug === 'courses') return coursesOn;
   return true;
 }
 

@@ -5,6 +5,7 @@ import {
   GearIcon,
   HomeIcon,
   PencilIcon,
+  PlayIcon,
 } from '@/components/app-icons';
 import { RoleChip } from '@/components/role-notice';
 import { sayHere } from '@/lib/app-words/here';
@@ -12,7 +13,7 @@ import { hasDraftChanges } from '@/lib/db';
 import { ANSWERS_VIEW } from '@/lib/forms';
 import { SITE_PUBLISH } from '@/lib/permissions';
 import { policiesChanged } from '@/lib/policy-store';
-import { sellingVisible } from '@/lib/selling/switches';
+import { coursesOn, sellingVisible } from '@/lib/selling/switches';
 import { CREATOR_SELLING_WORDS } from '@/lib/selling-copy';
 import { type SitePlace, sitePlace } from '@/lib/shell-places';
 import { SITE_STATUS } from '@/lib/site-status';
@@ -28,6 +29,11 @@ const PLACES: { place: SitePlace; label: string; icon: React.ReactNode }[] = [
     place: 'sales',
     label: CREATOR_SELLING_WORDS.sales.tab,
     icon: <BagIcon />,
+  },
+  {
+    place: 'courses',
+    label: CREATOR_SELLING_WORDS.area.screens.courses.name,
+    icon: <PlayIcon />,
   },
   { place: 'settings', label: 'Settings', icon: <GearIcon /> },
 ];
@@ -82,10 +88,15 @@ export async function shellSite(
     (hasDraftChanges(site) || policiesChanged(written));
   const live = site.status === 'live';
   const showSales = allows('seeSales') && sellingVisible(site, process.env);
+  // Under Store for those who have it; a place of its own for an editor, who
+  // writes lessons and sees no sales, and a viewer, who reads them.
+  const showCourses =
+    !showSales && sellingVisible(site, process.env) && coursesOn(process.env);
 
   const say = await sayHere();
   const places: ShellItem[] = PLACES.filter(
-    ({ place }) => place !== 'sales' || showSales
+    ({ place }) =>
+      (place !== 'sales' || showSales) && (place !== 'courses' || showCourses)
   ).map(({ place, label, icon }) => ({
     key: place,
     label: say(label),

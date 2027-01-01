@@ -659,6 +659,7 @@ export const ta: Words = {
   'A band of words that scrolls across': 'வார்த்தைகள் ஓடும் பட்டை',
   Offers: 'ஆஃபர்கள்',
   Store: 'கடை',
+  Courses: 'படிப்புகள்',
   'Pictures and video': 'படங்களும் வீடியோவும்',
   Trust: 'நம்பிக்கை',
   Contact: 'தொடர்பு',

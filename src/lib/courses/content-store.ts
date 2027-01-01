@@ -313,6 +313,61 @@ export interface NewItem {
   rules?: Partial<ItemRules>;
   body?: Body;
 }
+/** One to add with all in it, for many at once. */
+export interface NewTree extends Omit<NewItem, 'parent' | 'after'> {
+  inside?: readonly NewTree[];
+}
+interface ReadyTree {
+  kind: ItemKind;
+  title: string;
+  rules: ItemRules;
+  body: Body | null;
+  inside: readonly ReadyTree[];
+}
+
+interface Deep {
+  inside?: readonly Deep[];
+}
+/** How many levels a tree has; it stops counting past what may be. */
+const deepOf = (trees: readonly Deep[], most = LEVELS_MAX + 1): number =>
+  !trees.length || most === 0
+    ? 0
+    : 1 + Math.max(...trees.map((one) => deepOf(one.inside ?? [], most - 1)));
+
+/** One to add, checked with all in it; `at` names it among its brothers. */
+function checkNew(input: NewTree, at: string): Checked<ReadyTree> {
+  const rules = checkItemRules(input.rules ?? {}, input.kind);
+  const body = input.body ? checkBody(input.body, input.kind) : null;
+  const title = input.title.trim();
+  const inside = (input.inside ?? []).map((one, i) =>
+    checkNew(one, `inside.${i}`)
+  );
+  const problems: Problem[] = [
+    ...(isWord(ITEM_KINDS, input.kind)
+      ? []
+      : [{ at: 'kind', what: 'unknown-word' as const }]),
+    ...(inside.length && input.kind !== 'section'
+      ? [{ at: 'inside', what: 'unknown-field' as const }]
+      : []),
+    ...(title ? [] : [{ at: 'title', what: 'missing' as const }]),
+    ...(title.length > 150 ? [{ at: 'title', what: 'too-long' as const }] : []),
+    ...(rules.ok ? [] : inField('rules', rules.problems)),
+    ...(!body || body.ok ? [] : inField('body', body.problems)),
+    ...inside.flatMap((one) => (one.ok ? [] : one.problems)),
+  ];
+  if (problems.length || !rules.ok)
+    return { ok: false, problems: at ? inField(at, problems) : problems };
+  return {
+    ok: true,
+    value: {
+      kind: input.kind,
+      title,
+      rules: rules.value,
+      body: body?.ok ? body.value : null,
+      inside: inside.flatMap((one) => (one.ok ? [one.value] : [])),
+    },
+  };
+}
 export interface ItemChanges {
   title?: string;
   rules?: Partial<ItemRules>;
@@ -840,6 +895,105 @@ export function courseStore(
     return made;
   }
 
+  /** Checked ones with all in them, side by side in one place. */
+  async function addAll(
+    courseId: string,
+    trees: readonly ReadyTree[],
+    to: { parent?: string | null; after?: string | null },
+    rev: number
+  ): Promise<{ ok: true; ids: string[] } | Refused<OutlineRefusal>> {
+    const mine = await course(courseId);
+    if (!mine) return refused('gone');
+    const items = await outline(courseId);
+    const parent = to.parent ?? null;
+    const wrong = mayStandIn(items, parent, deepOf(trees));
+    if (wrong) return wrong;
+    const place = placeIn(items, parent, to.after);
+    if (!place) return refused('changed');
+    const row = items.filter((one) => one.parent === parent);
+    const at =
+      to.after === undefined
+        ? row.length
+        : row.findIndex((one) => one.id === to.after) + 1;
+    // One goes between two others; several move those after them along.
+    const last = at === row.length;
+    const others =
+      last || trees.length === 1
+        ? place.others
+        : Object.fromEntries(
+            row.map((one, i) => [
+              one.id,
+              (i < at ? i + 1 : i + 1 + trees.length) * STEP,
+            ])
+          );
+    const from = last || trees.length === 1 ? place.position : (at + 1) * STEP;
+
+    const rows: {
+      id: string;
+      parent: string | null;
+      position: number;
+      kind: ItemKind;
+      title: string;
+      rules: unknown;
+      body: unknown;
+    }[] = [];
+    const uses: { id: string; block: string; media: string }[] = [];
+    const walk = (
+      list: readonly ReadyTree[],
+      within: string | null,
+      first: number
+    ) =>
+      list.forEach((one, i) => {
+        const id = newId();
+        rows.push({
+          id,
+          parent: within,
+          position: first + i * STEP,
+          kind: one.kind,
+          title: one.title,
+          rules: JSON.parse(toStored(one.rules)),
+          body: one.body ? JSON.parse(toStored(one.body)) : null,
+        });
+        if (one.body)
+          uses.push(...mediaIn(one.body).map((use) => ({ id, ...use })));
+        walk(one.inside, id, STEP);
+      });
+    walk(trees, parent, from);
+    if (items.length + rows.length > ITEMS_MAX) return refused('too-many');
+    const strange = await strangeMedia(mine.siteId, [
+      ...new Set(uses.map((one) => one.media)),
+    ]);
+    if (strange.length)
+      return refused(
+        'bad-value',
+        strange.map((id) => ({ at: `body.media.${id}`, what: 'bad-value' }))
+      );
+    const when = now();
+    const stopped = await guarded([
+      unchanged(courseId, rev),
+      ...makeRoom(courseId, others),
+      db
+        .prepare(
+          `INSERT INTO course_items (id, course_id, parent_id, position, kind,
+             title, rules_json, body_json, created_at, updated_at)
+           SELECT value ->> 'id', ?1, value ->> 'parent',
+             value ->> 'position', value ->> 'kind', value ->> 'title',
+             value -> 'rules', nullif(value -> 'body', 'null'), ?3, ?3
+           FROM json_each(?2)`
+        )
+        .bind(courseId, JSON.stringify(rows), when),
+      db
+        .prepare(
+          `INSERT INTO course_media_uses (used_by, used_id, version_id, block_id, media_id)
+           SELECT 'item', value ->> 'id', '', value ->> 'block',
+             value ->> 'media' FROM json_each(?1)`
+        )
+        .bind(JSON.stringify(uses)),
+      bump(courseId),
+    ]);
+    return stopped ?? { ok: true, ids: rows.map((one) => one.id) };
+  }
+
   return {
     course,
     outline,
@@ -856,6 +1010,33 @@ export function courseStore(
         .bind(workspaceId)
         .all<CourseRow>();
       return results.map(toCourse);
+    },
+
+    /**
+     * For the list of courses: how many lessons each has, and whether its
+     * draft holds changes learners don't see yet.
+     */
+    async counts(): Promise<
+      Record<string, { steps: number; changed: boolean }>
+    > {
+      const { results } = await db
+        .prepare(
+          `SELECT c.id, (SELECT count(*) FROM course_items i
+               WHERE i.course_id = c.id AND i.deleted_at IS NULL
+                 AND i.kind <> 'section') AS steps,
+             r.draft_rev IS NOT NULL AND r.draft_rev <> c.draft_rev AS changed
+           FROM courses c
+           LEFT JOIN course_releases r ON r.id = c.published_release_id
+           WHERE c.deleted_at IS NULL AND ${OWNED}`
+        )
+        .bind(workspaceId)
+        .all<{ id: string; steps: number; changed: 0 | 1 }>();
+      return Object.fromEntries(
+        results.map((one) => [
+          one.id,
+          { steps: one.steps, changed: one.changed === 1 },
+        ])
+      );
     },
 
     /**
@@ -1121,66 +1302,148 @@ export function courseStore(
       input: NewItem,
       rev: number
     ): Promise<{ ok: true; id: string } | Refused<OutlineRefusal>> {
-      const rules = checkItemRules(input.rules ?? {}, input.kind);
-      const body = input.body ? checkBody(input.body, input.kind) : null;
-      const title = input.title.trim();
-      const problems = [
-        ...(isWord(ITEM_KINDS, input.kind)
-          ? []
-          : [{ at: 'kind', what: 'unknown-word' as const }]),
-        ...(title ? [] : [{ at: 'title', what: 'missing' as const }]),
-        ...(title.length > 150
-          ? [{ at: 'title', what: 'too-long' as const }]
-          : []),
-        ...(rules.ok ? [] : inField('rules', rules.problems)),
-        ...(!body || body.ok ? [] : inField('body', body.problems)),
-      ];
-      if (problems.length || !rules.ok) return refused('bad-value', problems);
-      const mine = await course(courseId);
-      if (!mine) return refused('gone');
-      const uses = body?.ok ? mediaIn(body.value) : [];
-      const strange = await strangeMedia(
-        mine.siteId,
-        uses.map((one) => one.media)
+      const { parent, after, ...one } = input;
+      const read = checkNew(one, '');
+      if (!read.ok) return refused('bad-value', read.problems);
+      const added = await addAll(
+        courseId,
+        [read.value],
+        { parent, after },
+        rev
       );
-      if (strange.length)
-        return refused(
-          'bad-value',
-          strange.map((id) => ({ at: `body.media.${id}`, what: 'bad-value' }))
-        );
-      const items = await outline(courseId);
-      if (items.length >= ITEMS_MAX) return refused('too-many');
-      const parent = input.parent ?? null;
-      const wrong = mayStandIn(items, parent, 1);
-      if (wrong) return wrong;
-      const place = placeIn(items, parent, input.after);
+      return added.ok ? { ok: true, id: added.ids[0] } : added;
+    },
+
+    /**
+     * Adds many at once, sections with all in them, all or none: a folder of
+     * files, a pasted list. `ids` are in reading order.
+     */
+    async addItems(
+      courseId: string,
+      input: readonly NewTree[],
+      to: { parent?: string | null; after?: string | null },
+      rev: number
+    ): Promise<{ ok: true; ids: string[] } | Refused<OutlineRefusal>> {
+      // Nobody has so deep a tree by hand, and it's read by a function that
+      // calls itself.
+      if (deepOf(input) > LEVELS_MAX) return refused('too-deep');
+      const read = input.map((one, i) => checkNew(one, `${i}`));
+      const problems = read.flatMap((one) => (one.ok ? [] : one.problems));
+      if (problems.length || !input.length)
+        return refused('bad-value', problems);
+      return addAll(
+        courseId,
+        read.flatMap((one) => (one.ok ? [one.value] : [])),
+        to,
+        rev
+      );
+    },
+
+    /**
+     * A copy of a lesson, or of a section with all in it, right after it.
+     * A rule that names something inside the section names its copy there.
+     */
+    async copyItem(
+      itemId: string,
+      rev: number,
+      title?: string
+    ): Promise<{ ok: true; id: string } | Refused<OutlineRefusal>> {
+      const mine = await item(itemId);
+      if (!mine || mine.deletedAt || mine.kind === 'unknown')
+        return refused('gone');
+      const items = await outline(mine.courseId);
+      const were = [
+        items.find((one) => one.id === itemId)!,
+        ...placesOf(items).under(itemId),
+      ];
+      if (items.length + were.length > ITEMS_MAX) return refused('too-many');
+      const place = placeIn(items, mine.parent, itemId);
       if (!place) return refused('changed');
-      const id = newId();
+      const copyOf = new Map(were.map((one) => [one.id, newId()]));
+      const list = JSON.stringify(
+        were.map((one) => ({
+          from: one.id,
+          id: copyOf.get(one.id),
+          parent: one.id === itemId ? one.parent : copyOf.get(one.parent ?? ''),
+          position: one.id === itemId ? place.position : one.position,
+          title: (one.id === itemId && title?.trim()) || one.title,
+          rules: {
+            v: 1,
+            ...one.rules,
+            availability: one.rules.availability.map((rule) =>
+              'item' in rule
+                ? { ...rule, item: copyOf.get(rule.item) ?? rule.item }
+                : rule
+            ),
+          },
+        }))
+      );
       const at = now();
       const stopped = await guarded([
-        unchanged(courseId, rev),
-        ...makeRoom(courseId, place.others),
+        unchanged(mine.courseId, rev),
+        ...makeRoom(mine.courseId, place.others),
         db
           .prepare(
             `INSERT INTO course_items (id, course_id, parent_id, position, kind,
                title, rules_json, body_json, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)`
+             SELECT j.value ->> 'id', i.course_id, j.value ->> 'parent',
+               j.value ->> 'position', i.kind,
+               substr(j.value ->> 'title', 1, 150), j.value -> 'rules',
+               i.body_json, ?2, ?2
+             FROM json_each(?1) j
+             JOIN course_items i ON i.id = j.value ->> 'from'`
           )
-          .bind(
-            id,
-            courseId,
-            parent,
-            place.position,
-            input.kind,
-            title,
-            toStored(rules.value),
-            body?.ok ? toStored(body.value) : null,
-            at
-          ),
-        ...usesOf('item', id, uses),
+          .bind(list, at),
+        db
+          .prepare(
+            `INSERT INTO course_media_uses (used_by, used_id, version_id, block_id, media_id)
+             SELECT 'item', j.value ->> 'id', '', u.block_id, u.media_id
+             FROM json_each(?1) j JOIN course_media_uses u
+               ON u.used_by = 'item' AND u.used_id = j.value ->> 'from'
+               AND u.version_id = ''`
+          )
+          .bind(list),
+        bump(mine.courseId),
+      ]);
+      return stopped ?? { ok: true, id: copyOf.get(itemId)! };
+    },
+
+    /**
+     * Saves the rules of many at once, all or none: a lesson a day, or a
+     * section a week. Whole rules, as `outline` answered them.
+     */
+    async saveRules(
+      courseId: string,
+      rules: Readonly<Record<string, ItemRules>>,
+      rev: number
+    ): Promise<{ ok: true } | Refused> {
+      const items = new Map(
+        (await outline(courseId)).map((one) => [one.id, one])
+      );
+      const problems: Problem[] = [];
+      const next: Record<string, unknown> = {};
+      for (const [id, one] of Object.entries(rules)) {
+        const mine = items.get(id);
+        if (!mine || mine.kind === 'unknown') return refused('gone');
+        const read = checkItemRules(one, mine.kind);
+        if (read.ok) next[id] = JSON.parse(toStored(read.value));
+        else problems.push(...inField(id, read.problems));
+      }
+      if (problems.length) return refused('bad-value', problems);
+      if (!Object.keys(next).length) return { ok: true };
+      const stopped = await guarded([
+        unchanged(courseId, rev),
+        db
+          .prepare(
+            `UPDATE course_items SET rev = rev + 1, updated_at = ?3,
+               rules_json = (SELECT value FROM json_each(?2)
+                 WHERE key = course_items.id)
+             WHERE course_id = ?1 AND id IN (SELECT key FROM json_each(?2))`
+          )
+          .bind(courseId, JSON.stringify(next), now()),
         bump(courseId),
       ]);
-      return stopped ?? { ok: true, id };
+      return stopped ?? { ok: true };
     },
 
     /**

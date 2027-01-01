@@ -15,6 +15,7 @@ import {
   LockIcon,
   PagesIcon,
   PencilIcon,
+  PlayIcon,
   StarIcon,
   StoreIcon,
   TagIcon,
@@ -41,6 +42,7 @@ const AREA = CREATOR_SELLING_WORDS.area;
 const ICONS: Record<SellingTab, React.ReactNode> = {
   overview: <ChartIcon />,
   products: <StoreIcon />,
+  courses: <PlayIcon />,
   codes: <TagIcon />,
   orders: <BagIcon />,
   requests: <PencilIcon />,
@@ -64,6 +66,7 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
     tabs: [
       'overview',
       'products',
+      'courses',
       'codes',
       'orders',
       'requests',
@@ -88,18 +91,21 @@ const GROUPS: { title: string; tabs: SellingTab[] }[] = [
  * (#372), Members (#386) and Requests (#395) show only where pages can sell them, once
  * Buildbase has the type, as New shipped product, New call and New service do. Emails shows only
  * where the deploy has it on (`emails`, #279), as Discount codes (`codes`,
- * #263).
+ * #263) and Courses (`courses`).
  */
 export function SellingMenu({
   workspaceId,
   emails,
   codes,
+  courses,
   affiliates,
 }: {
   workspaceId: string;
   emails: boolean;
   /** Discount codes are switched on (#263). */
   codes: boolean;
+  /** Courses are switched on (`COURSES`). */
+  courses: boolean;
   /** Page owners' own affiliate programs are switched on (app#1018). */
   affiliates: boolean;
 }) {
@@ -133,6 +139,7 @@ export function SellingMenu({
       .filter((tab) => tab !== 'members' || memberships)
       .filter((tab) => emails || tab !== 'emails')
       .filter((tab) => codes || tab !== 'codes')
+      .filter((tab) => courses || tab !== 'courses')
       .filter((tab) => affiliates || tab !== 'affiliates')
       .map((tab) => ({
         key: tab,
