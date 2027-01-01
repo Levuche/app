@@ -169,6 +169,7 @@ test('the box is the team’s own until they open it, and they set the shares', 
   // The settings are one row for everyone, so one project changes them.
   test.skip(isMobile, 'The desktop run changes the settings.');
   test.setTimeout(120_000);
+  page.setDefaultTimeout(15_000);
   const creator = newCreator();
   await signInAs(page, creator);
   expect((await page.goto(`${APP}/staff/ai`))?.status()).toBe(404);
@@ -196,11 +197,14 @@ test('the box is the team’s own until they open it, and they set the shares', 
     await form.getByLabel('OpenAI GPT').fill('25');
     await form.getByLabel('Cloudflare’s AI').fill('50');
     await expect(form).toContainText('50% of requests');
-    await form.getByLabel('Everyone who can edit a page').check();
+    await form.getByText('Everyone who can edit a page').click();
     await form.getByLabel('Most to spend a month').fill('15');
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').first()).toContainText('Saved.');
     await expect(form.getByLabel('Cloudflare’s AI')).toHaveValue('50');
+    await expect(
+      form.getByRole('radio', { name: /^Everyone who can edit/ })
+    ).toBeChecked();
     await expect(form.getByLabel('Most to spend a month')).toHaveValue('15.00');
     await expectNoA11yViolations(page);
 
@@ -219,7 +223,7 @@ test('the box is the team’s own until they open it, and they set the shares', 
   } finally {
     await page.goto(`${APP}/staff/ai`);
     await form.getByRole('button', { name: 'A third each' }).click();
-    await form.getByLabel('Only the Levuche team').check();
+    await form.getByText('Only the Levuche team').click();
     await form.getByLabel('Most to spend a month').fill('20');
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').first()).toContainText('Saved.');
