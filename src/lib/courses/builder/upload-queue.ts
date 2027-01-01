@@ -6,10 +6,12 @@
  */
 export type UploadState = 'waiting' | 'sending' | 'done' | 'failed';
 
-export interface Upload<File> {
+export interface Upload<File, Job = unknown> {
   id: number;
   name: string;
   file: File;
+  /** What it's for, as it was handed in. */
+  job?: Job;
   state: UploadState;
   /** 0 to 100. */
   percent: number;
@@ -35,20 +37,25 @@ export function uploadQueue<File, Job, Media>({
   ) => Promise<Sent<Media>>;
   /** Puts it where it belongs; words when that couldn't be done. */
   place: (media: Media, job: Job) => Promise<string | null>;
-  onChange: (all: readonly Upload<File>[]) => void;
+  onChange: (all: readonly Upload<File, Job>[]) => void;
   /** For something that threw instead of answering. */
   failedWords: string;
 }) {
-  type One = Upload<File> & { job: Job; media?: Media; stop?: AbortController };
+  type One = Upload<File, Job> & {
+    job: Job;
+    media?: Media;
+    stop?: AbortController;
+  };
   let all: One[] = [];
   let next = 1;
 
   const show = () =>
     onChange(
-      all.map(({ id, name, file, state, percent, words }) => ({
+      all.map(({ id, name, file, job, state, percent, words }) => ({
         id,
         name,
         file,
+        job,
         state,
         percent,
         words,

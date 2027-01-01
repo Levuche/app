@@ -16,6 +16,7 @@ import {
   fieldsOf,
   savable,
 } from '@/lib/courses/builder/details';
+import { leaving } from '@/lib/courses/builder/leaving';
 import { saveCourse } from './actions';
 
 const same = (one: unknown, other: unknown) =>
@@ -98,7 +99,7 @@ export function useDetails({
     return () => {
       window.removeEventListener('beforeunload', warn);
       // Going to another screen: what waits is sent now.
-      void one.flush();
+      if (one.waiting()) leaving(one.flush());
       one.stop();
     };
     // The details as they were when the screen opened; what changes later

@@ -26,12 +26,13 @@ import {
   type Block,
   type ItemRules,
   MEDIA_KINDS,
+  mediaIn,
   type MediaKind,
   type Problem,
 } from '../words.ts';
 import type { Place } from './outline.ts';
 import type { Draft } from './outline-queue.ts';
-import type { Lesson } from './lesson.ts';
+import { formOf, type Lesson, lessonOf, listed, withFile } from './lesson.ts';
 
 /** Which row of docs/ROLES.md each one is under. */
 export const COURSE_ACTIONS = {
@@ -486,33 +487,28 @@ export const courseActions = {
       const item = await asker.courses.item(itemId);
       if (!item || item.deletedAt || item.courseId !== courseId)
         return no('gone');
-      const { blocks } = item.body;
-      const more = files.filter(
-        ({ media }) =>
-          !blocks.some((one) => 'media' in one && one.media === media)
-      );
+      if (item.kind === 'section' || item.kind === 'unknown')
+        return no('bad-value');
+      const has = new Set(mediaIn(item.body).map((one) => one.media));
+      const more = files.filter(({ media }) => !has.has(media));
       if (!more.length) return { ok: true as const };
-      const inPlace = new Map(
-        more.flatMap(({ kind, media, block }) =>
-          blocks.some((one) => one.id === block && one.type === kind)
-            ? [[block!, media] as const]
-            : []
-        )
-      );
-      const kept = blocks.map((one): Block =>
-        'media' in one && inPlace.has(one.id)
-          ? { ...one, media: inPlace.get(one.id)! }
-          : one
-      );
-      const made = more
-        .filter(({ block }) => !inPlace.has(block ?? ''))
-        .map(({ kind, media, block }): Block => {
-          const id =
-            block && !blocks.some((one) => one.id === block) ? block : newId();
-          return kind === 'picture'
+      let form = formOf(item, item.kind);
+      const made = more.flatMap(({ kind, media, block }): Block[] => {
+        const inPlace = block ? withFile(form, block, kind, media) : null;
+        if (inPlace) {
+          form = inPlace;
+          return [];
+        }
+        const parts = listed(form, 'parts');
+        const id =
+          block && !parts.some((one) => one.id === block) ? block : newId();
+        return [
+          kind === 'picture'
             ? { id, type: kind, media, alt: '' }
-            : { id, type: kind, media };
-        });
+            : { id, type: kind, media },
+        ];
+      });
+      const { blocks, questions } = lessonOf(form, item.kind).body;
       const watched = (one: Block) =>
         one.type === 'video' || one.type === 'audio';
       const top = blocks.filter(watched).length
@@ -523,10 +519,11 @@ export const courseActions = {
         {
           body: {
             ...item.body,
+            questions,
             blocks: [
-              ...kept.slice(0, top),
+              ...blocks.slice(0, top),
               ...made.filter(watched),
-              ...kept.slice(top),
+              ...blocks.slice(top),
               ...made.filter((one) => !watched(one)),
             ],
           },

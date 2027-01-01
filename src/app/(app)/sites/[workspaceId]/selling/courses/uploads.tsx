@@ -4,6 +4,7 @@ import {
   createContext,
   type ReactNode,
   useContext,
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -32,14 +33,33 @@ export interface LessonFile {
   language: string;
   file: File;
   captions?: { file: File; language: string | null }[];
+  /** The part it was chosen for. */
+  block?: string;
 }
 
+/** A lesson on the screen takes its own files in; false: not any more. */
+type Taker = (job: LessonFile, media: MediaView) => boolean;
 interface Uploads {
   add: (files: LessonFile[]) => void;
+  again: (id: number) => void;
+  stop: (id: number) => void;
+  /** While a lesson is open its files go to it, and are shown in it. */
+  open: (itemId: string, take: Taker) => () => void;
 }
-const UploadsContext = createContext<Uploads>({ add: () => {} });
+const UploadsContext = createContext<Uploads>({
+  add: () => {},
+  again: () => {},
+  stop: () => {},
+  open: () => () => {},
+});
 /** Sends files into lessons, in the background of every course screen. */
 export const useUploads = () => useContext(UploadsContext);
+
+/** A file on its way, and the part it's for. */
+export type OnItsWay = Upload<File, LessonFile>;
+/** Apart from the rest: it changes with every percent. */
+const OnItsWayContext = createContext<readonly OnItsWay[]>([]);
+export const useOnItsWay = () => useContext(OnItsWayContext);
 
 export function UploadsProvider({
   workspaceId,
@@ -48,7 +68,10 @@ export function UploadsProvider({
   workspaceId: string;
   children: ReactNode;
 }) {
-  const [all, setAll] = useState<readonly Upload<File>[]>([]);
+  const [all, setAll] = useState<readonly OnItsWay[]>([]);
+  /** Lessons open now: their files are shown in them, not at the foot. */
+  const [openNow, setOpenNow] = useState<readonly string[]>([]);
+  const [takers] = useState(() => new Map<string, Taker>());
   const [queue] = useState(() =>
     uploadQueue<File, LessonFile, MediaView>({
       send: async (file, job, onPercent, signal) => {
@@ -62,10 +85,15 @@ export function UploadsProvider({
         return answer.ok ? answer : { ok: false, words: answer.words };
       },
       place: async (media, job) => {
-        const answer = await fillLesson(workspaceId, job.courseId, job.itemId, [
-          { kind: job.kind, media: media.id },
-        ]);
-        if (!answer.ok) return WORDS.notSaved;
+        if (!takers.get(job.itemId)?.(job, media)) {
+          const answer = await fillLesson(
+            workspaceId,
+            job.courseId,
+            job.itemId,
+            [{ kind: job.kind, media: media.id, block: job.block }]
+          );
+          if (!answer.ok) return WORDS.notSaved;
+        }
         // The film is in its lesson either way: captions that can't be read
         // are said, and can be added there.
         for (const { file, language } of job.captions ?? []) {
@@ -77,7 +105,7 @@ export function UploadsProvider({
         }
         return null;
       },
-      onChange: setAll,
+      onChange: (next) => setAll(next),
       failedWords: COURSE_WORDS.refused['try-again'],
     })
   );
@@ -90,22 +118,46 @@ export function UploadsProvider({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [busy]);
+  const open = useCallback<Uploads['open']>(
+    (itemId, take) => {
+      takers.set(itemId, take);
+      setOpenNow((was) => [...was, itemId]);
+      return () => {
+        if (takers.get(itemId) === take) takers.delete(itemId);
+        setOpenNow((was) => {
+          const at = was.indexOf(itemId);
+          return was.filter((_, i) => i !== at);
+        });
+      };
+    },
+    [takers]
+  );
   const value = useMemo<Uploads>(
     () => ({
       add: (files) =>
         queue.add(
           files.map((job) => ({ file: job.file, name: job.file.name, job }))
         ),
+      again: queue.again,
+      stop: queue.stop,
+      open,
     }),
-    [queue]
+    [queue, open]
+  );
+  const elsewhere = all.filter(
+    (one) => !one.job || !openNow.includes(one.job.itemId)
   );
   return (
     <UploadsContext.Provider value={value}>
-      {children}
-      {all.length ? (
+      <OnItsWayContext.Provider value={all}>
+        {children}
+      </OnItsWayContext.Provider>
+      {elsewhere.length ? (
         <UploadsPanel
-          all={all}
-          busy={busy}
+          all={elsewhere}
+          busy={elsewhere.some(
+            (one) => one.state === 'waiting' || one.state === 'sending'
+          )}
           onAgain={queue.again}
           onStop={queue.stop}
           onClear={queue.clear}
@@ -187,7 +239,7 @@ function UploadsPanel({
               ) : one.state === 'sending' ? (
                 <span className="w-40">
                   <Progress
-                    value={one.percent}
+                    value={one.percent / 100}
                     label={`${one.name}: ${WORDS.sending(one.percent)}`}
                   />
                 </span>

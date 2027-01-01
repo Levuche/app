@@ -12,6 +12,7 @@ import {
   checkItemRules,
   type ItemKind,
   type ItemRules,
+  type MediaKind,
   type Problem,
   type Question,
   type QuestionKind,
@@ -482,4 +483,53 @@ export function copyOne(
   const copy = { ...structuredClone(one), id: newId() } as Block;
   if (copy.type === 'question') copy.question = copied(copy.question);
   return { form: putIn(form, list, copy, id), id: copy.id };
+}
+
+/* ------------------------------------------------------------------ files */
+
+/** Where a picture of a question is, as an upload carries it. */
+export const pictureSpot = (question: string, option?: string) =>
+  `${question}-${option ?? 'q'}`;
+
+const pictured = (question: Question, spot: string, media: string) =>
+  spot === pictureSpot(question.id)
+    ? { ...question, picture: media }
+    : question.options?.some((one) => spot === pictureSpot(question.id, one.id))
+      ? {
+          ...question,
+          options: question.options.map((one) =>
+            spot === pictureSpot(question.id, one.id)
+              ? { ...one, picture: media }
+              : one
+          ),
+        }
+      : null;
+
+/**
+ * Puts a file that arrived where it was chosen: a part, or a question's
+ * picture. Null when that isn't there, or is for another kind by now.
+ */
+export function withFile(
+  form: LessonForm,
+  spot: string,
+  kind: MediaKind,
+  media: string
+): LessonForm | null {
+  const part = form[fieldOf('parts', spot)] as Block | undefined;
+  if (part)
+    return part.type === kind && 'media' in part
+      ? { ...form, [fieldOf('parts', spot)]: { ...part, media } }
+      : null;
+  if (kind !== 'picture') return null;
+  for (const one of listed(form, 'parts'))
+    if (one.type === 'question') {
+      const question = pictured(one.question, spot, media);
+      if (question)
+        return { ...form, [fieldOf('parts', one.id)]: { ...one, question } };
+    }
+  for (const one of listed(form, 'questions')) {
+    const question = pictured(one, spot, media);
+    if (question) return { ...form, [fieldOf('questions', one.id)]: question };
+  }
+  return null;
 }

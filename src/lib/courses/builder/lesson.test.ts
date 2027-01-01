@@ -18,12 +18,14 @@ import {
   mergeLesson,
   mergeOrder,
   moveBy,
+  pictureSpot,
   putIn,
   savableLesson,
   standsAfter,
   startPart,
   startQuestion,
   takeOut,
+  withFile,
 } from './lesson.ts';
 
 const text = (id: string, words = id): Block => ({
@@ -231,4 +233,44 @@ test('another kind of question keeps its words, and answers that fit', () => {
   assert.ok(!('right' in long) && !('options' in long));
   assert.equal(long.points, 3);
   assert.equal(long.hint, 'Smell it');
+});
+
+test('a file goes where it was chosen: a part, a question, an answer', () => {
+  const question: Question = {
+    id: 'q',
+    type: 'one_answer',
+    text: 'Which?',
+    points: 1,
+    options: [{ id: 'o', text: 'This' }],
+  };
+  const one = formOf(
+    {
+      ...lesson(startPart('pdf', 'p'), { id: 's', type: 'question', question }),
+      body: {
+        blocks: [
+          startPart('pdf', 'p'),
+          { id: 's', type: 'question', question: { ...question, id: 'qs' } },
+        ],
+        questions: [question],
+      },
+    },
+    'quiz'
+  );
+  const said = (spot: string, kind: 'pdf' | 'picture') =>
+    JSON.stringify(withFile(one, spot, kind, 'm') ?? null);
+  assert.match(said('p', 'pdf'), /"part.p":\{[^}]*"media":"m"/);
+  assert.match(
+    said(pictureSpot('q'), 'picture'),
+    /"question.q":\{.*"picture":"m"/
+  );
+  assert.match(
+    said(pictureSpot('qs', 'o'), 'picture'),
+    /"part.s":\{.*"id":"o","text":"This","picture":"m"/
+  );
+  for (const [spot, kind] of [
+    ['p', 'picture'],
+    ['gone', 'pdf'],
+    [pictureSpot('q', 'x'), 'picture'],
+  ] as const)
+    assert.equal(withFile(one, spot, kind, 'm'), null);
 });
