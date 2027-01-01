@@ -59,9 +59,6 @@ interface AppleVideo extends HTMLVideoElement {
   webkitPresentationMode?: string;
 }
 
-const root = document.querySelector<HTMLElement>('main[data-film]');
-if (root) play(root, JSON.parse(root.dataset.film!) as FilmData);
-
 /** The tab's own memory, gone with the tab. A browser may forbid it. */
 function tabMemory(): Memory {
   return {
@@ -961,3 +958,7 @@ function loadHls(address: string): Promise<HlsMaker | null> {
     document.head.append(script);
   });
 }
+
+// Last, when all of the above is there.
+const root = document.querySelector<HTMLElement>('main[data-film]');
+if (root) play(root, JSON.parse(root.dataset.film!) as FilmData);
