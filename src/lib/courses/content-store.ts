@@ -1760,7 +1760,9 @@ export function courseStore(
             was.timezone !== mine.timezone ||
             toStored(was.rules) !== toStored(mine.rules) ||
             toStored(release.facts) !== toStored(mine.facts)),
-        hints: hints.results as unknown as PublishHints[],
+        hints: (hints.results as unknown as PublishHints[]).filter(
+          (one) => one.undescribed || one.uncaptioned || one.unread
+        ),
         offers: names.results as unknown as { id: string; name: string }[],
       };
     },

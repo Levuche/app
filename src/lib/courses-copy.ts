@@ -633,6 +633,7 @@ export const COURSE_WORDS = {
       callout: 'Boxed remark',
       item_ref: 'Link to another lesson',
     } satisfies OfNow<typeof BLOCK_KINDS>,
+    deletedPart: 'a part that was deleted',
     partOf: (kind: string, n: number) => `${kind}, part ${n}`,
     hints: {
       text: 'Words, lists, a table, a quote',
@@ -880,7 +881,8 @@ export const COURSE_WORDS = {
     explanation: 'Why it’s right',
     explanationHint: 'Shown after they’ve sent it, if right answers are shown.',
     points: 'Points',
-    extras: 'Hint, explanation and points',
+    extras: 'Pictures, hint, explanation and points',
+    extrasCheck: 'Pictures, hint and explanation',
     trouble: {
       'no-right-answer': 'Say which answer is right.',
       'one-option': 'Add at least two answers to pick from.',
@@ -1036,7 +1038,6 @@ export const COURSE_WORDS = {
       'file-missing':
         'A file isn’t there any more. Take it out or choose it again.',
     } satisfies Record<PublishCode, string>,
-    fix: (title: string) => `Open ${title}`,
     fixHere: 'Go there',
     hints: 'Good to do, not a must',
     hint: {

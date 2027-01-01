@@ -16,9 +16,13 @@ import {
   type Lesson,
   lessonChanges,
   type LessonForm,
+  listed,
   mergeLesson,
   mergeOrder,
+  putIn,
   savableLesson,
+  startPart,
+  startQuestion,
   type StepKind,
 } from '@/lib/courses/builder/lesson';
 import { COURSE_WORDS } from '@/lib/courses-copy';
@@ -40,6 +44,8 @@ export function useLesson({
   kind,
   lesson,
   rev,
+  startId,
+  language,
   canEdit,
 }: {
   workspaceId: string;
@@ -48,10 +54,22 @@ export function useLesson({
   kind: StepKind;
   lesson: Lesson;
   rev: number;
+  /** For the one box an empty lesson starts with; made on the server. */
+  startId: string;
+  /** The course's. */
+  language: string;
   canEdit: boolean;
 }) {
   const toast = useToast();
-  const [typed, setTyped] = useState<LessonForm>(() => formOf(lesson, kind));
+  const [typed, setTyped] = useState<LessonForm>(() => {
+    const form = formOf(lesson, kind);
+    const list = kind === 'quiz' ? 'questions' : 'parts';
+    if (!canEdit || listed(form, list).length) return form;
+    // Nothing of it is kept until somebody writes in it.
+    return kind === 'quiz'
+      ? putIn(form, 'questions', startQuestion('one_answer', startId), null)
+      : putIn(form, 'parts', startPart('text', startId), null);
+  });
   const [view, setView] = useState<SaveView<LessonForm>>(() => ({
     value: formOf(lesson, kind),
     state: 'saved',
@@ -61,7 +79,7 @@ export function useLesson({
   /** What is on the screen now, for what answers later: uploads, Undo. */
   const now = useRef(typed);
   /** What was handed over or came back last: anything else came from others. */
-  const known = useRef(typed);
+  const known = useRef(view.value);
   const at = useRef(rev);
   const saver = useRef<Autosave<LessonForm> | null>(null);
 
@@ -219,8 +237,15 @@ export function useLesson({
   );
 
   const problems = useMemo(() => formProblems(typed, kind), [typed, kind]);
+  const where = useMemo(
+    () => ({ courseId, itemId, language }),
+    [courseId, itemId, language]
+  );
   return {
     typed,
+    canEdit,
+    /** Where a file dropped on the lesson goes. */
+    where,
     change,
     set,
     problems,
