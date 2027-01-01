@@ -55,6 +55,8 @@ export interface WatchLinks {
 export interface VideoHost {
   /** In course_media.store. */
   readonly name: string;
+  /** Where its films and its pictures load from, for the player's rules. */
+  readonly origins: { films: string; pictures: string };
   /** Where the browser sends a video, in parts that can go on. */
   startUpload(input: {
     mediaId: string;

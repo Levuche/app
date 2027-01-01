@@ -221,6 +221,15 @@ export function muxHost(keys: MuxKeys): VideoHost {
   return {
     name: 'mux',
 
+    // mux.com/docs/core/content-security-policy: a film's parts come from
+    // many hosts of theirs.
+    origins: keys.standIn
+      ? {
+          films: new URL(keys.standIn).origin,
+          pictures: new URL(keys.standIn).origin,
+        }
+      : { films: 'https://*.mux.com', pictures: 'https://image.mux.com' },
+
     async startUpload({ mediaId, origin, captions }) {
       const { data } = await ask('POST', '/uploads', {
         cors_origin: origin,

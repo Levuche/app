@@ -340,6 +340,9 @@ Films, quizzes, certificates and the rest:
 | `startPlaying`     | A film starts; the third at once stops the oldest                                   |
 | `keepPlaying`      | Every few seconds; false means stop                                                 |
 | `stopPlaying`      | It ended                                                                            |
+| `playing`          | One player's place, ended ones too                                                  |
+| `countedToNow`     | What an ended player watched is counted until now                                   |
+| `filmStartedSince` | Whether a film was started in a pass since a moment                                 |
 | `startAttempt`     | Starts a try, or answers the open one; `no-tries`                                   |
 | `saveAnswer`       | Keeps one answer while the try is open                                              |
 | `sendAttempt`      | Sends it with the marks our server gave                                             |
@@ -384,37 +387,38 @@ Over every seller, so never for a person's request.
 
 ### The rest
 
-| Function                                             | File               | What it does                                                                           |
-| ---------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| `standingOf`                                         | `standing.ts`      | Where one learner stands: may they come in, what is open, done and due. Writes nothing |
-| `recount`                                            | `standing.ts`      | The same, and keeps the count; `finishedNow` is true once                              |
-| `shutForAll`                                         | `standing.ts`      | Whether the course itself is shut, for a page that knows nobody                        |
-| `courseShut`, `wayShut`, `courseOpen`                | `access.ts`        | Why a course, a way in, or all of them don't count now                                 |
-| `endOfAccess`                                        | `access.ts`        | When a length of access ends                                                           |
-| `itemOpen`, `outlineOpen`, `waitsFor`                | `access.ts`        | One lesson, all of them, one rule                                                      |
-| `mayPreview`                                         | `access.ts`        | A free lesson, for somebody we don't know                                              |
-| `nextOpening`                                        | `access.ts`        | The next lesson that opens by itself, for its one email                                |
-| `openedByHand`, `triesLeft`, `todayIn`               | `access.ts`        | What a creator opened, tries left, the course's own day                                |
-| `placesOf`, `stepsOf`                                | `opens.ts`         | An outline to ask, and what in it can be done                                          |
-| `tierOpens`, `oldBuyerKeeps`, `holds`, `lostBy`      | `opens.ts`         | What a tier opens, what an old buyer keeps, both, and what a tier lost                 |
-| `completionOf`, `doneBy`, `markedByLearner`          | `progress.ts`      | How a lesson is done, whether it is, whether they say so themselves                    |
-| `isRequired`, `itemDone`, `itemPassed`               | `progress.ts`      | Must it be done, is it, was it passed                                                  |
-| `countOf`, `certificateDue`                          | `progress.ts`      | How far they are, whether a kind of certificate is due                                 |
-| `canComplete`, `canPass`, `needsPerson`              | `progress.ts`      | Whether that can ever happen, and whether a person must mark it                        |
-| `publishProblems`, `offerProblems`                   | `publish-rules.ts` | What stands in the way of a course, or of a tier                                       |
-| `bitsOf`, `joinBits`, `secondsIn`, `percentWatched`  | `watched.ts`       | A film's watched parts                                                                 |
-| `dayIn`, `momentOf`, `endOfDay`                      | `clocks.ts`        | Days and moments in a time zone                                                        |
-| `daysAfter`, `lengthAfter`, `isZone`                 | `clocks.ts`        | So many days or months on, and whether a zone is one                                   |
-| `courseKeys`, `emailKeys`                            | `keys.ts`          | The Worker's secrets, and an email's hash for one seller                               |
-| `sealName`, `openName`                               | `keys.ts`          | The name on a certificate                                                              |
-| `newId`, `isId`, `slugFrom`                          | `ids.ts`           | Our ids, and a course's short name                                                     |
-| `newCertificateCode`, `readCertificateCode`          | `ids.ts`           | A certificate's code, and one as people type it                                        |
-| `learningDb`, `orTryAgain`                           | `learning-db.ts`   | The one door to the learners' database, and "try again"                                |
-| `eraseCourseOrders`, `eraseLearners`                 | `erase.ts`         | Forgets buyers by their orders, or learners                                            |
-| `eraseSellers`, `sitesWithPeople`                    | `erase.ts`         | For a page removed for good                                                            |
-| `check…` and `read…`                                 | `words.ts`         | Each JSON column as sent (all slips named), and as stored (never throws)               |
-| `withoutAnswers`, `shownFacts`                       | `words.ts`         | A body and facts as others may see them                                                |
-| `mediaIn`, `toStored`, `isWord`, `isDay`, `isMoment` | `words.ts`         | Files in a body, a JSON column's text, and small checks                                |
+| Function                                             | File               | What it does                                                                                |
+| ---------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
+| `standingOf`                                         | `standing.ts`      | Where one learner stands: may they come in, what is open, done and due. Writes nothing      |
+| `recount`                                            | `standing.ts`      | The same, and keeps the count; `finishedNow` is true once                                   |
+| `shutForAll`                                         | `standing.ts`      | Whether the course itself is shut, for a page that knows nobody                             |
+| `courseShut`, `wayShut`, `courseOpen`                | `access.ts`        | Why a course, a way in, or all of them don't count now                                      |
+| `endOfAccess`                                        | `access.ts`        | When a length of access ends                                                                |
+| `itemOpen`, `outlineOpen`, `waitsFor`                | `access.ts`        | One lesson, all of them, one rule                                                           |
+| `mayPreview`                                         | `access.ts`        | A free lesson, for somebody we don't know                                                   |
+| `nextOpening`                                        | `access.ts`        | The next lesson that opens by itself, for its one email                                     |
+| `openedByHand`, `triesLeft`, `todayIn`               | `access.ts`        | What a creator opened, tries left, the course's own day                                     |
+| `placesOf`, `stepsOf`                                | `opens.ts`         | An outline to ask, and what in it can be done                                               |
+| `tierOpens`, `oldBuyerKeeps`, `holds`, `lostBy`      | `opens.ts`         | What a tier opens, what an old buyer keeps, both, and what a tier lost                      |
+| `completionOf`, `doneBy`, `markedByLearner`          | `progress.ts`      | How a lesson is done, whether it is, whether they say so themselves                         |
+| `isRequired`, `itemDone`, `itemPassed`               | `progress.ts`      | Must it be done, is it, was it passed                                                       |
+| `countOf`, `certificateDue`                          | `progress.ts`      | How far they are, whether a kind of certificate is due                                      |
+| `canComplete`, `canPass`, `needsPerson`              | `progress.ts`      | Whether that can ever happen, and whether a person must mark it                             |
+| `publishProblems`, `offerProblems`                   | `publish-rules.ts` | What stands in the way of a course, or of a tier                                            |
+| `bitsOf`, `joinBits`, `secondsIn`, `percentWatched`  | `watched.ts`       | A film's watched parts                                                                      |
+| `dayIn`, `momentOf`, `endOfDay`                      | `clocks.ts`        | Days and moments in a time zone                                                             |
+| `daysAfter`, `lengthAfter`, `isZone`                 | `clocks.ts`        | So many days or months on, and whether a zone is one                                        |
+| `courseKeys`, `emailKeys`                            | `keys.ts`          | The Worker's secrets, and an email's hash for one seller                                    |
+| `sealName`, `openName`                               | `keys.ts`          | The name on a certificate                                                                   |
+| `keyFor`                                             | `keys.ts`          | A key for one use, made from the Worker's secret; the stores and the player's passes use it |
+| `newId`, `isId`, `slugFrom`                          | `ids.ts`           | Our ids, and a course's short name                                                          |
+| `newCertificateCode`, `readCertificateCode`          | `ids.ts`           | A certificate's code, and one as people type it                                             |
+| `learningDb`, `orTryAgain`                           | `learning-db.ts`   | The one door to the learners' database, and "try again"                                     |
+| `eraseCourseOrders`, `eraseLearners`                 | `erase.ts`         | Forgets buyers by their orders, or learners                                                 |
+| `eraseSellers`, `sitesWithPeople`                    | `erase.ts`         | For a page removed for good                                                                 |
+| `check…` and `read…`                                 | `words.ts`         | Each JSON column as sent (all slips named), and as stored (never throws)                    |
+| `withoutAnswers`, `shownFacts`                       | `words.ts`         | A body and facts as others may see them                                                     |
+| `mediaIn`, `toStored`, `isWord`, `isDay`, `isMoment` | `words.ts`         | Files in a body, a JSON column's text, and small checks                                     |
 
 ## The builder
 

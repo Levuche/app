@@ -1,7 +1,8 @@
 /*
- * The Worker's secret for courses, and the two things done with it: an email
- * as a keyed hash, so whoever has the database can't look one up, and the
- * name on a certificate sealed, so they can't read it.
+ * The Worker's secret for courses, and what is done with it: an email as a
+ * keyed hash, so whoever has the database can't look one up, the name on a
+ * certificate sealed, so they can't read it, and the player's passes
+ * (player/pass.ts).
  *
  * `COURSE_SECRET_1` first; a new one is `COURSE_SECRET_2`, and so on. The
  * highest number is used from then on, and the others go on opening what
@@ -40,7 +41,10 @@ const fromHex = (text: string) =>
   Uint8Array.from(text.match(/../g) ?? [], (two) => parseInt(two, 16));
 
 /** A key for one use, made from the one secret. */
-async function keyFor({ secret }: CourseKey, use: 'email' | 'name') {
+export async function keyFor(
+  { secret }: CourseKey,
+  use: 'email' | 'name' | 'pass'
+) {
   const base = await crypto.subtle.importKey(
     'raw',
     bytes(secret),
@@ -56,11 +60,11 @@ async function keyFor({ secret }: CourseKey, use: 'email' | 'name') {
       info: bytes(`levuche-courses-${use}-v1`),
     },
     base,
-    use === 'name'
-      ? { name: 'AES-GCM', length: 256 }
-      : { name: 'HMAC', hash: 'SHA-256', length: 256 },
+    use === 'email'
+      ? { name: 'HMAC', hash: 'SHA-256', length: 256 }
+      : { name: 'AES-GCM', length: 256 },
     false,
-    use === 'name' ? ['encrypt', 'decrypt'] : ['sign']
+    use === 'email' ? ['sign'] : ['encrypt', 'decrypt']
   );
 }
 
