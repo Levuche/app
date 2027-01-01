@@ -1,0 +1,56 @@
+Main vscroll 850/784
+Main SMALL 134x24 Who sees my files?
+Main HSCROLL 668>354 Meena’s TiffinHome cooked, in 
+Tablet HSCROLL 694>332 Add my WhatsApp numberChange t
+Tablet vscroll 1320/989
+Computer HSCROLL 694>392 Add my WhatsApp numberChange t
+Computer vscroll 1321/689
+ComputerStart vscroll 777/740
+ComputerStart SMALL 134x24 Who sees my files?
+ComputerStart HSCROLL 916>720 Meena’s TiffinHome cooked, in 
+Step1 vscroll 1011/784
+Step1 HSCROLL 398>322 Photo for the top
+
+
+
+
+
+
+
+
+
+Pho
+Step1 SMALL 134x24 Who sees my files?
+Step1 HSCROLL 668>354 Meena’s TiffinHome cooked, in 
+Step2 vscroll 1325/690
+Step3 vscroll 1334/621
+Step3 HSCROLL 694>362 Add my WhatsApp numberChange t
+Step4 vscroll 1334/598
+Step4 HSCROLL 438>362 Veg thali is ₹100 nowAdd a swe
+Step5 vscroll 638/598
+Step5 HSCROLL 463>362 Change the coloursWrite it in 
+Step6 vscroll 1334/652
+Step6 HSCROLL 694>362 Add my WhatsApp numberChange t
+Wrong1 vscroll 1216/784
+Wrong1 SMALL 134x24 Who sees my files?
+Wrong1 HSCROLL 668>354 Meena’s TiffinHome cooked, in 
+Wrong2 vscroll 884/655
+Wrong3 vscroll 884/634
+Wrong4 vscroll 1334/522
+Wrong4 HSCROLL 694>362 Add my WhatsApp numberChange t
+Wrong5 vscroll 1334/613
+More1 vscroll 970/784
+More1 SMALL 134x24 Who sees my files?
+More1 HSCROLL 668>354 Meena’s TiffinHome cooked, in 
+More2 vscroll 1334/652
+More2 HSCROLL 463>362 Change the coloursWrite it in 
+More3 vscroll 1334/621
+More3 HSCROLL 694>362 Add my WhatsApp numberChange t
+More4 vscroll 638/598
+More4 HSCROLL 463>362 Change the coloursWrite it in 
+More5 vscroll 915/784
+More5 SMALL 134x24 Who sees my files?
+More5 HSCROLL 668>292 Meena’s TiffinHome cooked, in 
+More6 vscroll 1307/600
+More6 HSCROLL 694>292 Add my WhatsApp numberChange t
+END true true
