@@ -14,6 +14,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /** The file id at the end of an uploaded picture's address, if it is one. */
 const fileIdOf = (address: string) =>
@@ -26,8 +27,11 @@ export const CHECK_DESIGN_LEAVES =
 export const checkDesignTool = defineMcpTool<never, AgentContext>({
   name: 'check_design',
   title: 'Check a page’s design',
-  description:
-    'Checks the draft’s settings for design problems. Each finding has a severity (high, medium, low), where it is (path, section_id) and the tool and setting that fix it; ready is true when no high or medium finding is left. It looks for words that don’t read on their colour (the page’s, a section’s own or the name’s); the creator’s photo small or blurry, or the words round it too small or ending in a doubled separator; a badge pinned over a section’s words; link words that don’t say where they go; a picture described by its file name, or not at all where no words sit beside it; a custom style that hides the keyboard’s focus outline; a page written in another alphabet but set to a Latin language; no line saying who the creator is, no links to their own profiles or no title for sharing; too many fonts; and the page left in Levuche’s starting look. It reads the settings, not the drawn page, and changes nothing. check_custom_css checks CSS that isn’t saved yet, and publish_site whether the page is ready to publish.',
+  description: describeTool(
+    'Looks over a page’s design and lists what to fix, such as words that are hard to read or a photo that is too small.',
+    'reads',
+    'each finding has a severity (high, medium, low), where it is (path, section_id) and the tool and setting that fix it; ready is true when no high or medium finding is left. It looks for words that don’t read on their colour (the page’s, a section’s own or the name’s); the creator’s photo small or blurry, or the words round it too small or ending in a doubled separator; a badge pinned over a section’s words; link words that don’t say where they go; a picture described by its file name, or not at all where no words sit beside it; a custom style that hides the keyboard’s focus outline; a page written in another alphabet but set to a Latin language; no line saying who the creator is, no links to their own profiles or no title for sharing; too many fonts; and the page left in Levuche’s starting look. It reads the draft’s settings, not the drawn page. check_custom_css checks CSS that isn’t saved yet, and publish_site whether the page is ready to publish.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },

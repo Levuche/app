@@ -33,6 +33,7 @@ import { showcaseTools } from './showcase-tools.ts';
 import { leadTools } from './lead-tools.ts';
 import { siteTools } from './site-tools.ts';
 import { statsTools } from './stats-tools.ts';
+import { describeTool } from './tool-words.ts';
 import { readTools, SCOPES } from './tools.ts';
 
 /** Where the MCP server answers. */
@@ -124,8 +125,11 @@ export const BUILTIN_TOOLS = ['get_user_profile'] as const;
 /** What the app says of a built-in tool: the kit's words don't say how it
  * differs from the app's own tools. */
 const BUILTIN_WORDS: Record<(typeof BUILTIN_TOOLS)[number], string> = {
-  get_user_profile:
-    'Reads the profile of the person this agent is signed in as, such as their name and email. Their pages are in list_sites, and everyone who works on one page is in list_team.',
+  get_user_profile: describeTool(
+    'Shows which Levuche account the assistant is connected to, such as the person’s name and email.',
+    'reads',
+    'their pages are in list_sites, and everyone who works on one page is in list_team.'
+  ),
 };
 
 /**

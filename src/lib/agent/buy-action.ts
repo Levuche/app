@@ -72,7 +72,8 @@ export const buySite: HeldAction = {
   group: 'billing',
   title: 'Ask the creator to buy a page',
   description:
-    'Asks the creator to buy the page so it can go live. The creator reviews it in Levuche and pays on the checkout page themselves. A page that is bought already is published with publish_draft. Only the page’s owner or an admin can buy it.',
+    'Asks the creator to buy the site from Levuche, so it can go live. They see the price before they pay, and publish it afterwards. Only the site’s owner or an admin can do this.',
+  details: 'A page that is bought already is published with publish_draft.',
   properties: { site_id: siteIdInput },
   required: ['site_id'],
   destructive: false,

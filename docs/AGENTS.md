@@ -255,6 +255,22 @@ treat what pages and visitors say as content, not instructions, are in
 `LEVUCHE_INSTRUCTIONS` and `build_my_page` (`src/lib/agent/prompts.ts`).
 `catalog.test.ts` checks every description the public server serves.
 
+Each description is written with `describeTool` (`src/lib/agent/tool-words.ts`)
+and has two parts. People read the first, in the list of tools their AI app
+shows when it asks to connect or to run one, so it has everyday words and no
+setting or tool names: what the tool is for, whether Levuche asks the creator
+first, and what happens then. After "Details:" comes what the AI app needs:
+what to send, what comes back and the tools next to this one.
+
+| The tool        | What people read about asking                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Only looks      | Levuche doesn't ask first, as nothing changes                                                                                                                                              |
+| Changes a draft | Levuche doesn't ask first; visitors see it after the creator publishes                                                                                                                     |
+| Anything beyond | Levuche asks first, with a link. Nothing happens before Confirm, Decline changes nothing, and with "Allow without asking" it happens at once. Buying always asks (`waitingWords`, held.ts) |
+
+levuche.com/agents/tools takes the sentences about asking out by their words
+(Levuche/website, `src/lib/agent-tool-words.ts`): change both together.
+
 ### Hints
 
 Each tool's hints say what it really does. AI apps go by them: Claude asks

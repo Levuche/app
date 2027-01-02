@@ -31,6 +31,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /** How many of each list an agent gets: the Stats tab's first ten, and more. */
 const TOP = 20;
@@ -107,7 +108,11 @@ export function statsAnswer(report: StatsReport) {
 export const getPageStats = defineMcpTool<never, AgentContext>({
   name: 'get_page_stats',
   title: 'Get page stats',
-  description: `Reads a site's visits for the last 7, 30 or 90 days or 12 months, as its Stats tab shows them: views (pages opened), visits (views that didn't come from another page of the site), link clicks and click rate (clicks per visit) with the same length of time before, views by day, where visitors came from (channels such as instagram or search, referring sites, campaigns from utm tags), pages, countries, devices, the links pressed most and each short link's clicks by source. Own visits are counted apart. Only daily totals; nothing about any one visitor. ${STATS_WORDS.explainer} What visitors wrote in forms is in list_form_answers, and where each short link goes in list_short_links.`,
+  description: describeTool(
+    'Shows how many people visited a site, where they came from and what they clicked. It never says who a visitor is.',
+    'reads',
+    `for the last 7, 30 or 90 days or 12 months, as the Stats tab: views (pages opened), visits (views that didn’t come from another page of the site), link clicks and click rate (clicks per visit) with the same length of time before, views by day, where visitors came from (channels such as instagram or search, referring sites, campaigns from utm tags), pages, countries, devices, the links pressed most and each short link’s clicks by source. Own visits are counted apart. Only daily totals. ${STATS_WORDS.explainer} What visitors wrote in forms is in list_form_answers, and where each short link goes in list_short_links.`
+  ),
   inputSchema: {
     type: 'object',
     properties: {

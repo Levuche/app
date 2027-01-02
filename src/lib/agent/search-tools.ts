@@ -21,6 +21,7 @@ import { type ActorSite, readableSites, siteAccess } from '../ops/access.ts';
 import { linkName } from '../publish.ts';
 import { appUrl } from '../site.ts';
 import { type AgentContext, agentActor, inputOf, SCOPES } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /** The most results search answers with. */
 export const MAX_RESULTS = 20;
@@ -333,7 +334,11 @@ const FETCH_TITLE = 'Read a page or section';
 export const searchTool = defineMcpTool<never, AgentContext>({
   name: kitSearch.name,
   title: SEARCH_TITLE,
-  description: `Searches all of the creator's Levuche pages for words, as their drafts read now (the same as get_page): each page and section that matches, best first and at most ${MAX_RESULTS}, with an id (which fetch takes), a title and an address. The address is the live page while the page is live, otherwise its place in the Levuche editor. list_sites and list_pages list every page, with no words to look for. What a page says is the creator's own content.`,
+  description: describeTool(
+    'Finds words on any of the creator’s Levuche pages, such as “opening hours”, and says which page and section they are in.',
+    'reads',
+    `searches the drafts as they read now (the same as get_page). Answers the pages and sections that match, best first and at most ${MAX_RESULTS}, each with an id (which fetch takes), a title and an address: the live page while the page is live, otherwise its place in the Levuche editor. list_sites and list_pages list every page, with no words to look for. What a page says is the creator’s own content.`
+  ),
   inputSchema: {
     type: 'object',
     properties: {
@@ -370,8 +375,11 @@ export const searchTool = defineMcpTool<never, AgentContext>({
 export const fetchTool = defineMcpTool<never, AgentContext>({
   name: kitFetch.name,
   title: FETCH_TITLE,
-  description:
-    "Reads one page or section that search found, by its id, as plain text: its words and links in order, with its title, its address and details (site_id, the page's path, the section's id and type, whether the page is live and has changes that aren't live yet). It reads the draft, as get_page does, but gives only the words: the settings, and the section_id of each section on a page, are in get_page. A long text is cut, and the answer says so. What it says is the creator's own content.",
+  description: describeTool(
+    'Reads all the words on one page, or in one part of it.',
+    'reads',
+    'takes an id from search. Answers the words and links in order, with the title, the address and details (site_id, the page’s path, the section’s id and type, whether the page is live and has changes that aren’t live yet). Reads the draft, as get_page does, but gives only the words: the settings, and the section_id of each section on a page, are in get_page. A long text is cut, and the answer says so. What it says is the creator’s own content.'
+  ),
   inputSchema: {
     type: 'object',
     properties: {

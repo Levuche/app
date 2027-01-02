@@ -22,6 +22,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /** The most parts one discard names: more than a full page can change. */
 const MAX_KEYS = 200;
@@ -81,8 +82,11 @@ const NOT_COMPARABLE =
 export const listDraftChanges = defineMcpTool<never, AgentContext>({
   name: 'list_draft_changes',
   title: 'List what the draft changes',
-  description:
-    'Lists each part of the draft that differs from the live version, as the creator’s Publish screen shows it under What changed: sections added, changed or removed, the order of sections, the design and so on. Each has a change_key for discard_draft_changes, and seen says which draft you read. can_put_back says whether the last discard can still be undone with put_back_discarded_changes. A page that isn’t live yet has no changes to list. Written policies have drafts of their own, in list_policies, and publish_site says whether the draft is ready to publish.',
+  description: describeTool(
+    'Shows what has changed on a page but isn’t live yet, as the creator sees it before publishing.',
+    'reads',
+    'lists each part of the draft that differs from the live version, as the Publish screen does under What changed: sections added, changed or removed, the order of sections, the design and so on. Each has a change_key for discard_draft_changes, and seen says which draft was read. can_put_back says whether the last discard can still be undone with put_back_discarded_changes. A page that isn’t live yet has no changes to list. Written policies have drafts of their own, in list_policies, and publish_site says whether the draft is ready to publish.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -124,8 +128,11 @@ export const listDraftChanges = defineMcpTool<never, AgentContext>({
 export const discardDraftChanges = defineMcpTool<never, AgentContext>({
   name: 'discard_draft_changes',
   title: 'Discard changes in the draft',
-  description:
-    'Puts parts of the draft back to the live version, as Discard does on the creator’s Publish screen: an added section is taken off, a removed one comes back, a changed one reads as visitors see it. Takes the seen that list_draft_changes gives, and either change_keys for some parts or all: true for every change. The live page doesn’t change. The draft as it was is kept only until the draft changes again, whoever changes it: until then put_back_discarded_changes undoes the discard, and the creator can too in Levuche. A policy’s own draft is not part of this (discard_policy_draft).',
+  description: describeTool(
+    'Throws away changes that aren’t live yet, so those parts of the page are again as visitors see them.',
+    'Levuche doesn’t ask first, because visitors see no change. It can be undone, but only until someone changes the page again.',
+    'an added section is taken off, a removed one comes back, a changed one reads as it does on the live page. Takes the seen that list_draft_changes gives, and either change_keys for some parts or all: true for every change. put_back_discarded_changes undoes the discard until anyone changes the draft, and the creator can too in Levuche. A policy’s own draft is not part of this (discard_policy_draft).'
+  ),
   inputSchema: {
     type: 'object',
     properties: {
@@ -258,8 +265,11 @@ function nothing(): never {
 export const putBackDiscardedChanges = defineMcpTool<never, AgentContext>({
   name: 'put_back_discarded_changes',
   title: 'Put discarded changes back',
-  description:
-    'Undoes the last discard of the draft, yours or the creator’s: the draft is again as it was just before it. Only while nothing has changed the draft since and the same version is live; list_draft_changes says so in can_put_back. The live page doesn’t change.',
+  description: describeTool(
+    'Undoes the last time changes were thrown away, by the creator or an assistant.',
+    'draft',
+    'the draft is again as it was just before the discard (discard_draft_changes). Only while nothing has changed the draft since and the same version is live; list_draft_changes says so in can_put_back. put_back_page brings back a page instead.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },

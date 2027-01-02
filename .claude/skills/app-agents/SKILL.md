@@ -564,6 +564,14 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   Say it as a fact ("Requires an existing policy draft"), and put how to work
   in `LEVUCHE_INSTRUCTIONS` or `build_my_page`. `heldTool` adds what a held
   tool says about waiting (`waitingWords`), so don't repeat it.
+- **People read the first part of every description** (owner, 2 Jan 2027):
+  write it with `describeTool` (`tool-words.ts`). Before "Details:" it says in
+  everyday words what the tool is for, whether Levuche asks the creator first
+  and what happens then, with no tool or setting names; `catalog.test.ts`
+  checks it. A held action has `description` (for people) and `details` (for
+  the AI app), and `waitingWords` adds both halves of how it asks. Change
+  those sentences together with levuche.com's `agent-tool-words.ts`, which
+  finds them by their words.
 - **Every description names the tool next to it, and every argument has a
   description** (`catalog.test.ts` fails on one that doesn't): "list_products
   lists them all", "add_page makes a new page instead". Agents choose between

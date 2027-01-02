@@ -24,6 +24,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /**
  * What the fee is made of, by name only: the creator sees the numbers in
@@ -40,8 +41,11 @@ export const FEE_RULE_SHAPE = {
 export const getSellingStatus = defineMcpTool<never, AgentContext>({
   name: 'get_selling_status',
   title: 'Read where selling stands on a page',
-  description:
-    'Reads where selling stands on one page, without changing anything: whether the page sells at all, whether the creator is ready to sell, whether their Seller terms are current, which sections are on the live page for buyers, each selling section of the draft and what holds it back, and what the fee is made of. Only the creator takes the next steps, in Levuche. The products themselves are in list_products, and publish_site says whether the whole draft is ready to publish.',
+  description: describeTool(
+    'Shows whether a site is ready to take orders, and what is still left for the creator to do.',
+    'reads',
+    'whether the page sells at all, whether the creator is ready to sell, whether their Seller terms are current, which sections are on the live page for buyers, each selling section of the draft and what holds it back, and what the fee is made of. Only the creator takes the next steps, in Levuche. The products themselves are in list_products, and publish_site says whether the whole draft is ready to publish.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },

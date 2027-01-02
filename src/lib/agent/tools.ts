@@ -27,6 +27,7 @@ import type { SellerItemsApi } from '../selling/seller-items.ts';
 import type { TeamNotice } from '../team-notices.ts';
 import { type Actor, actorSites, siteAccess } from '../ops/access.ts';
 import { ACTIONS, type Action, WHO_CAN } from '../permissions.ts';
+import { describeTool } from './tool-words.ts';
 
 /** What every tool gets besides Buildbase: the database, the pictures. */
 export interface AgentContext {
@@ -237,8 +238,11 @@ const ownDomain = (row: DomainRow | undefined) =>
 export const listSites = defineMcpTool<never, AgentContext>({
   name: 'list_sites',
   title: 'List my pages',
-  description:
-    "Lists the creator's Levuche pages: each one's site_id, name, address on levuche.page, its own domain and where that stands (read only: only the creator changes it, in Levuche), whether it is live, and whether its draft has changes that aren't live yet. The site_id is the page's id in every other tool. The pages inside one site are in list_pages, and search finds a page by its words.",
+  description: describeTool(
+    'Shows all the creator’s Levuche sites: the name and address of each one, and whether visitors can see it yet.',
+    'reads',
+    'each has site_id (the page’s id in every other tool), name, address on levuche.page, its own domain and where that stands (only the creator changes it, in Levuche), whether it is live, and whether its draft has changes that aren’t live yet. The pages inside one site are in list_pages, and search finds a page by its words.'
+  ),
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   annotations: { readOnlyHint: true, openWorldHint: false },
   requiredScopes: [SCOPES.read],
@@ -266,8 +270,11 @@ export const listSites = defineMcpTool<never, AgentContext>({
 export const getPage = defineMcpTool<never, AgentContext>({
   name: 'get_page',
   title: 'Read a page draft',
-  description:
-    "Reads one page of a site's draft: its sections in order, each with its section_id (the one update_section, remove_section, reorder_sections and arrange_sections take), type and settings, the page's layout, and where the sections were placed on each screen that has its own arrangement (arrange_sections). Settings are the creator's own words and links. Without path, it reads the home page. It reads the draft, not the live page: list_draft_changes has what differs. The site's colours and fonts are in get_design.",
+  description: describeTool(
+    'Reads what is on one page: every section in order, with its words, links and pictures, and changes that aren’t live yet.',
+    'reads',
+    'reads the draft, not the live page (list_draft_changes has what differs); without path, the home page. Each section has its section_id (the one update_section, remove_section, reorder_sections and arrange_sections take), type and settings. Also the page’s layout, and where the sections were placed on each screen that has its own arrangement (arrange_sections). The site’s colours and fonts are in get_design. Settings are the creator’s own words and links.'
+  ),
   inputSchema: {
     type: 'object',
     properties: {

@@ -87,6 +87,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /** What a picture field takes from an agent. */
 export const PICTURE_NOTE =
@@ -731,8 +732,11 @@ export function sectionParts(type: string) {
 export const listSections = defineMcpTool<never, AgentContext>({
   name: 'list_sections',
   title: 'List the sections I can add',
-  description:
-    'Lists the sections a Levuche page can hold: each one’s type, name and what it shows. get_section_catalog is the same list with each one’s settings in a few words, and get_section_schema has one type’s settings in full. The sections already on a page are in get_page. With a site_id, also lists that site’s selling sections, if it has any.',
+  description: describeTool(
+    'Shows the kinds of section a Levuche page can hold, such as links, pictures, videos and forms, and what each is for.',
+    'reads',
+    'each has its type, name and what it shows. get_section_catalog is the same list with each one’s settings in a few words, and get_section_schema has one type’s settings in full. The sections already on a page are in get_page. With a site_id, also lists that site’s selling sections, if it has any.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: catalogSiteInput },
@@ -762,8 +766,11 @@ function sectionHelp(type: string): { help_url?: string } {
 export const getSectionSchema = defineMcpTool<never, AgentContext>({
   name: 'get_section_schema',
   title: 'Read what a section takes',
-  description:
-    "Gives the settings one section type takes, as JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. How it looks (colours, fonts, text styles, background, space, shadow) comes only with look true: look_settings names what that adds, most of it the same for every section. help_url is the section’s help page on levuche.com, with a sample and how to use it. A section with required settings left empty is saved in the draft but stays off the live page. Every type’s settings in brief are in get_section_catalog, and the settings a section on the page has now in get_page.",
+  description: describeTool(
+    'Shows what one kind of section, such as a price list, can hold and how it can look.',
+    'reads',
+    "answers JSON Schema: each setting’s name, what it holds and which are required, and the parts the section draws, by the stable names its customCss setting can reach as [data-part='name']. How it looks (colours, fonts, text styles, background, space, shadow) comes only with look true: look_settings names what that adds, most of it the same for every section. help_url is the section’s help page on levuche.com, with a sample and how to use it. A section with required settings left empty is saved in the draft but stays off the live page. Every type’s settings in brief are in get_section_catalog, and the settings a section on the page has now in get_page."
+  ),
   inputSchema: {
     type: 'object',
     properties: {
@@ -810,8 +817,11 @@ export const getSectionSchema = defineMcpTool<never, AgentContext>({
 export const getSectionCatalog = defineMcpTool<never, AgentContext>({
   name: 'get_section_catalog',
   title: 'Read every section and its settings',
-  description:
-    'Gives every section a Levuche page can hold in one call: each one’s type, name, what it shows and the settings it takes, each in a few words. get_section_schema has one type’s settings in full: each one’s limits, how the section can look and the parts it draws. list_sections is the shorter list, without settings. With a site_id, also lists that site’s selling sections, if it has any.',
+  description: describeTool(
+    'Shows every kind of section at once, with a few words on what each one can hold.',
+    'reads',
+    'each has its type, name, what it shows and the settings it takes. get_section_schema has one type’s settings in full: each one’s limits, how the section can look and the parts it draws. list_sections is the shorter list, without settings. With a site_id, also lists that site’s selling sections, if it has any.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: catalogSiteInput },
@@ -857,8 +867,11 @@ async function checkFontLimit(
 export const addSection = defineMcpTool<never, AgentContext>({
   name: 'add_section',
   title: 'Add a section to a page draft',
-  description:
-    'Adds a section to a page of the draft, at the end or at position (from 0). Settings left out start empty, except that a link card or player reads its link for a title, picture or cover it wasn’t sent, and a section that shows something from another site (a GitHub profile, repository or contributions, an npm package, a Twitch channel, newest videos, posts or episodes) is read from its link right away: the answer has read_now, or not_read with why. The section shows on the live page once its required settings are filled and the creator publishes. A selling section is added without a product: pick_product puts one in it, in the draft. Buyers get it only once the creator offers it to them, in Levuche. The answer gives its section_id. A section already on the page is changed with update_section and moved with reorder_sections.',
+  description: describeTool(
+    'Adds a new section to a page, such as links, a gallery, a video or a contact form.',
+    'draft',
+    'goes at the end of the page, or at position (from 0). The answer gives its section_id. Settings left out start empty, except that a link card or player reads its link for a title, picture or cover it wasn’t sent, and a section that shows something from another site (a GitHub profile, repository or contributions, an npm package, a Twitch channel, newest videos, posts or episodes) is read from its link right away: the answer has read_now, or not_read with why. The section stays off the live page while a required setting is empty. A selling section is added without a product: pick_product puts one in it, in the draft, and buyers get it only once the creator offers it to them, in Levuche. A section already on the page is changed with update_section and moved with reorder_sections.'
+  ),
   inputSchema: {
     type: 'object',
     properties: {
@@ -965,8 +978,11 @@ export const addSection = defineMcpTool<never, AgentContext>({
 export const updateSection = defineMcpTool<never, AgentContext>({
   name: 'update_section',
   title: 'Change a section in the draft',
-  description:
-    'Changes some settings of one section that is already in the draft: its words, links, pictures or look. Settings left out stay as they are; a setting sent as null is emptied. A section that shows something from another site (a GitHub profile, a channel’s newest videos) is read again when its link changes, or when it hasn’t been read yet. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same. Catch the eye (attention) plays on one section per page: giving a section a shine or a wiggle takes it off any other, and the answer lists those in attention_moved_from. add_section adds a new section, pick_product changes the product a selling section shows, and set_design changes the look of the whole site.',
+  description: describeTool(
+    'Changes a section that is already on a page: its words, links, pictures or look.',
+    'draft',
+    'settings left out stay as they are; a setting sent as null is emptied. A section that shows something from another site (a GitHub profile, a channel’s newest videos) is read again when its link changes, or when it hasn’t been read yet. When a style group’s colours wouldn’t read, such as button words too close to their fill, the answer has style_warnings; the change is saved all the same. Catch the eye (attention) plays on one section per page: giving a section a shine or a wiggle takes it off any other, and the answer lists those in attention_moved_from. add_section adds a new section, pick_product changes the product a selling section shows, and set_design changes the look of the whole site.'
+  ),
   inputSchema: {
     type: 'object',
     properties: {
@@ -1051,8 +1067,11 @@ export const updateSection = defineMcpTool<never, AgentContext>({
 export const removeSection = defineMcpTool<never, AgentContext>({
   name: 'remove_section',
   title: 'Remove a section from the draft',
-  description:
-    'Removes one section from a page’s draft, with its words and settings. The live page keeps it until the creator publishes, and until then discard_draft_changes can bring it back as it is live; no tool brings back a section that was never published. remove_page takes a whole page off.',
+  description: describeTool(
+    'Takes one section off a page, with the words and pictures in it. A section that was never published can’t be brought back.',
+    'Levuche doesn’t ask first, because visitors still see the section until the site is published.',
+    'until the creator publishes, discard_draft_changes can bring a section back as it is on the live page; no tool brings back one that was never published. remove_page takes a whole page off.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, section_id: sectionIdInput },
@@ -1084,8 +1103,11 @@ export const removeSection = defineMcpTool<never, AgentContext>({
 export const reorderSections = defineMcpTool<never, AgentContext>({
   name: 'reorder_sections',
   title: 'Put a page’s sections in order',
-  description:
-    'Sets the order of a page’s sections in the draft, top to bottom. Takes every section_id of the page exactly once, as get_page gives them, in the new order; a list with one missing is refused. The live page keeps its order until the creator publishes. arrange_sections places sections side by side on one screen’s grid instead.',
+  description: describeTool(
+    'Changes the order of the sections on a page, from top to bottom.',
+    'draft',
+    'takes every section_id of the page exactly once, as get_page gives them, in the new order; a list with one missing is refused. arrange_sections places sections side by side on one screen’s grid instead.'
+  ),
   inputSchema: {
     type: 'object',
     properties: {
@@ -1142,8 +1164,11 @@ export const reorderSections = defineMcpTool<never, AgentContext>({
 export const listStylePresets = defineMcpTool<never, AgentContext>({
   name: 'list_style_presets',
   title: 'List a page’s style presets',
-  description:
-    'Lists the style presets of a site: looks the creator saved from a section, each with its preset_id, name, the section type it fits, its settings and the section_ids that follow it. A section that follows a preset and sets a look setting its own way lists it under own_settings. Presets belong to one site, and only the creator makes them, in Levuche. apply_style_preset gives one to a section. The look of the whole site is in get_design.',
+  description: describeTool(
+    'Shows the looks the creator saved to use again on other sections.',
+    'reads',
+    'each style preset has its preset_id, name, the section type it fits, its settings and the section_ids that follow it. A section that follows a preset and sets a look setting its own way lists it under own_settings. Presets belong to one site, and only the creator makes them, in Levuche. apply_style_preset gives one to a section. The look of the whole site is in get_design.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -1186,8 +1211,11 @@ export const listStylePresets = defineMcpTool<never, AgentContext>({
 export const applyStylePreset = defineMcpTool<never, AgentContext>({
   name: 'apply_style_preset',
   title: 'Give a section a style preset',
-  description:
-    'Makes a section follow one of the site’s style presets (list_style_presets): its look settings become the preset’s, its words and links stay, and later changes to the preset reach it. Only a preset of the same section type. Send preset_id null to stop following; the section keeps the look it has. Changes the draft only.',
+  description: describeTool(
+    'Gives a section one of the creator’s saved looks. Its words and links stay as they are.',
+    'draft',
+    'the section follows the preset (list_style_presets): its look settings become the preset’s, and later changes to the preset reach it. Only a preset of the same section type. Send preset_id null to stop following; the section keeps the look it has. update_section changes a look by hand.'
+  ),
   inputSchema: {
     type: 'object',
     properties: {
