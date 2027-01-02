@@ -21,11 +21,18 @@ a link or a picture holds for it too.
 4. The AI whose turn it is gets the page and six tools: read a section's
    settings, add, change, remove and reorder sections, and change the look.
    The app fills in the site and the page itself. It can't publish, sell, set
-   a webhook, add custom code or reach another page.
+   a webhook, add custom code or reach another page. A Message button that
+   says "Call me" is turned down, since it opens a text: a link to `tel:`
+   calls.
 5. Each change goes back to the browser as a line, the moment it's saved.
    **Stop** is written down and stops before the next one. **Undo this** puts the whole page back,
    unless someone changed it since.
-6. A request ends after 14 answers, 150 seconds or 5 US cents, whichever
+6. When the AI stops, what it says is checked against the page. If a section
+   it touched still misses something, if nothing changed, or if it said
+   nothing, it's told so once and may put it right (`lookBack` in
+   `src/lib/ai/run.ts`). Whatever it then says, our own line under its answer
+   says when nothing changed, and which section visitors won't see and why.
+7. A request ends after 14 answers, 150 seconds or 5 US cents, whichever
    comes first (`src/lib/ai/run.ts`).
 
 Changes are drafts. The Publish screen lists them under "Changed by an AI

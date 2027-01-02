@@ -3,10 +3,11 @@
 // taking turns until it's done, and the numbers written down. Says what
 // happens as it happens, so the person always sees something move.
 import type { D1Database } from '@cloudflare/workers-types';
+import { missingInWords } from '../blocks.ts';
 import { type AiBinding, AiTrouble, startChat, troubleOf } from './chat.ts';
 import { askedFor, instructions, type PageNow } from './instructions.ts';
 import { linksIn, readLinks } from './links.ts';
-import { AI_TOOLS, pageTools } from './page-tools.ts';
+import { AI_TOOLS, type Did, pageTools } from './page-tools.ts';
 import {
   addUsed,
   costMicros,
@@ -37,6 +38,8 @@ export type AiEvent =
       state: RequestState;
       /** The AI's own words, or ours when it couldn't. */
       words: string;
+      /** What we know of the page whatever the AI said: our own words. */
+      notes?: string[];
       changed: boolean;
       requestId: string | null;
     };
@@ -60,10 +63,51 @@ const WORDS = {
   stopped: 'Stopped.',
   stoppedPartly:
     'Stopped. What the AI changed so far is on your page. You can keep it or undo it.',
-  done: 'Done. Look over your page.',
+  done: 'Your page changed. Look it over before you publish.',
   nothing:
     'The AI didn’t change anything. Try saying what you’d like in more detail.',
 } as const;
+
+/** Said under the AI's answer when no tool changed anything. */
+const NOTHING_CHANGED = 'Nothing on your page changed.';
+
+type Waiting = NonNullable<Did['section']>;
+
+/**
+ * What the AI is told when it stops, once, if its answer may not be true: a
+ * section it left misses something, so visitors don't see it, or nothing
+ * changed at all, or it said nothing. Null when there's nothing to look at
+ * again, which is most requests and costs no more.
+ */
+export function lookBack({
+  waiting,
+  changes,
+  text,
+}: {
+  waiting: readonly Waiting[];
+  changes: number;
+  text: string;
+}): string | null {
+  const found = [
+    ...waiting.map(
+      ({ id, name, needs }) =>
+        `Visitors can’t see ${name} (section_id ${id}) yet. It still needs: ${needs.join(', ')}. Fill it in if they told you; if they didn’t, remove it if you added it, and ask them for what’s missing.`
+    ),
+    ...(changes
+      ? []
+      : [
+          'Nothing on the page has changed in this request. If they asked for a change you can make, make it now. If they left something out, ask for it.',
+        ]),
+    ...(text.trim() ? [] : ['You haven’t answered them yet.']),
+  ];
+  return found.length
+    ? [
+        'A note from Levuche, not from the person. Don’t mention it.',
+        ...found,
+        'Then answer the person in one to three short sentences, in their language. Say only what is true of the page now.',
+      ].join('\n')
+    : null;
+}
 
 export interface AskAi {
   db: D1Database;
@@ -124,11 +168,19 @@ export async function askAi(request: AskAi): Promise<void> {
   let state: RequestState = 'failed';
   let problem: string | undefined;
   let words: string = WORDS.none;
+  /** The sections it touched that visitors can't see yet, by id. */
+  const waiting = new Map<string, Waiting>();
+  /** It was told once what wasn't true yet (lookBack). */
+  let looked = false;
 
   // Pressing Stop is written down, as a closed connection isn't always
   // noticed before the AI's next answer.
   let stopped = false;
   const isStopped = () => stopped || signal?.aborted === true;
+  const usedUp = () =>
+    rounds >= MAX_ROUNDS ||
+    cost >= MAX_COST_MICROS ||
+    Date.now() - began > MAX_MS;
 
   try {
     await store.keepPage({ siteId: site.id, pageId: page.id }, requestId);
@@ -163,11 +215,7 @@ export async function askAi(request: AskAi): Promise<void> {
             words = changes ? WORDS.stoppedPartly : WORDS.stopped;
             break;
           }
-          if (
-            rounds >= MAX_ROUNDS ||
-            cost >= MAX_COST_MICROS ||
-            Date.now() - began > MAX_MS
-          ) {
+          if (usedUp()) {
             state = 'partly';
             problem = 'too-long';
             words = changes ? WORDS.long : WORDS.nothing;
@@ -188,6 +236,19 @@ export async function askAi(request: AskAi): Promise<void> {
           stopped ||= await store.stopped(requestId);
           if (isStopped()) continue;
           if (!turn.calls.length) {
+            const note =
+              looked || usedUp()
+                ? null
+                : lookBack({
+                    waiting: [...waiting.values()],
+                    changes,
+                    text: turn.text,
+                  });
+            if (note) {
+              looked = true;
+              chat.tell(note);
+              continue;
+            }
             state = 'done';
             words = tidy(turn.text) || (changes ? WORDS.done : WORDS.nothing);
             break;
@@ -199,6 +260,10 @@ export async function askAi(request: AskAi): Promise<void> {
             const did = await act(call);
             if (did.failed) turnedDown += 1;
             if (did.added) sectionsAdded += 1;
+            if (did.removed) waiting.delete(did.removed);
+            if (did.section?.needs.length)
+              waiting.set(did.section.id, did.section);
+            else if (did.section) waiting.delete(did.section.id);
             if (did.line) {
               changes += 1;
               say({ type: 'step', line: did.line, change: true });
@@ -227,6 +292,13 @@ export async function askAi(request: AskAi): Promise<void> {
         }
         // An error of our own tools isn't the AI's: it isn't left alone.
         if (error instanceof AiTrouble || first) await store.rest(id, trouble);
+        // It had finished, and only its second look failed. What it said
+        // first may not be true, so these are our words.
+        if (looked) {
+          state = 'done';
+          words = changes ? WORDS.done : WORDS.nothing;
+          break;
+        }
         // Once the page changed, another AI would start over on top of it.
         if (changes) {
           state = 'partly';
@@ -266,6 +338,15 @@ export async function askAi(request: AskAi): Promise<void> {
     type: 'end',
     state,
     words,
+    notes: [
+      ...(state === 'done' && !changes && words !== WORDS.nothing
+        ? [NOTHING_CHANGED]
+        : []),
+      ...[...waiting.values()].map(
+        ({ name, needs }) =>
+          `Visitors won’t see ${name} yet. Add ${missingInWords(needs)} to show it.`
+      ),
+    ],
     changed: changes > 0,
     requestId,
   });

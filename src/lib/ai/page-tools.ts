@@ -241,12 +241,49 @@ export interface Did {
   /** One line for the person, when the page changed. */
   line?: string;
   added?: true;
+  /** The section it left on the page, and what that one still misses. */
+  section?: { id: string; name: string; needs: readonly string[] };
+  /** The id of the section it took off. */
+  removed?: string;
 }
 
 type Executes = { execute: (input: never, ctx: never) => unknown };
 
 const nameOf = (type: unknown) =>
   (typeof type === 'string' && blockPanel(type)?.label) || 'a section';
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The section a tool answers with, and what it still misses. */
+function sectionOf(made: Record<string, unknown>) {
+  const section = isRecord(made.section) ? made.section : {};
+  return {
+    id: String(section.section_id),
+    position: section.position,
+    needs: Array.isArray(section.still_needs)
+      ? section.still_needs.map(String)
+      : [],
+  };
+}
+
+/** "Call me" and the like, in the languages the page maker speaks. */
+const CALLS =
+  /^\s*(call|phone|ring)\s+(me|us|now|today|\+?\d)|^\s*call\s*$|कॉल कर|फ़ोन कर|फोन कर|કૉલ કર|કોલ કર|কল কর|அழை/i;
+
+/**
+ * A Message button opens a chat, a text or an email, whatever its words say,
+ * so one that says "Call me" would open a text. A link to tel: calls.
+ */
+function saysCall(type: unknown, settings: unknown): boolean {
+  if (type !== 'message-card' || !isRecord(settings)) return false;
+  return [settings.name, settings.buttonLabel].some(
+    (words) => typeof words === 'string' && CALLS.test(words)
+  );
+}
+
+const CALL_WITH_LINK =
+  'A message-card can’t start a phone call: it opens a chat, a text or an email. To let people call, use a link-list with a link whose href is tel: and the number. For a message-card, don’t say “call”.';
 
 /** The tools for one request, on one page. `ctx` is the agent tools' own. */
 export function pageTools({
@@ -309,26 +346,41 @@ export function pageTools({
         throw new McpToolError('Sections that sell are the person’s to add.', {
           code: 'invalid_arguments',
         });
+      if (saysCall(sent.type, sent.settings))
+        throw new McpToolError(CALL_WITH_LINK, { code: 'invalid_arguments' });
       const made = await run(addSection, { ...sent, ...onPage });
-      const id = String(made.section_id);
+      const { id, needs } = sectionOf(made);
+      const name = nameOf(sent.type);
       sections.set(id, String(sent.type));
       return {
         text: brief(made),
-        line: `Added ${nameOf(sent.type)}`,
+        line: `Added ${name}`,
         added: true,
+        section: { id, name, needs },
       };
     }
     if (name === 'update_section') {
       const id = here(sent.section_id);
+      if (saysCall(sections.get(id), sent.settings))
+        throw new McpToolError(CALL_WITH_LINK, { code: 'invalid_arguments' });
       const made = await run(updateSection, sent);
-      return { text: brief(made), line: `Changed ${nameOf(sections.get(id))}` };
+      const name = nameOf(sections.get(id));
+      return {
+        text: brief(made),
+        line: `Changed ${name}`,
+        section: { id, name, needs: sectionOf(made).needs },
+      };
     }
     if (name === 'remove_section') {
       const id = here(sent.section_id);
       await run(removeSection, sent);
       const type = sections.get(id);
       sections.delete(id);
-      return { text: '{"removed":true}', line: `Removed ${nameOf(type)}` };
+      return {
+        text: '{"removed":true}',
+        line: `Removed ${nameOf(type)}`,
+        removed: id,
+      };
     }
     if (name === 'reorder_sections') {
       await run(reorderSections, { ...sent, ...onPage });
@@ -373,13 +425,11 @@ export function pageTools({
 
 /** What the AI needs of a saved section: not its settings, which it sent. */
 function brief(made: Record<string, unknown>) {
-  const { section_id, position, still_needs, style_warnings } = made;
+  const { id, position, needs } = sectionOf(made);
   return JSON.stringify({
-    section_id,
+    section_id: id,
     position,
-    ...(Array.isArray(still_needs) && still_needs.length
-      ? { still_needs }
-      : {}),
-    ...(style_warnings ? { style_warnings } : {}),
+    ...(needs.length ? { still_needs: needs } : {}),
+    ...(made.style_warnings ? { style_warnings: made.style_warnings } : {}),
   });
 }

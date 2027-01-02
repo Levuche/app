@@ -328,6 +328,247 @@ test('Stop pressed while the AI thinks: its answer changes nothing', async () =>
   assert.equal((await mine().blocks(home.id)).length, count);
 });
 
+/** An AI that does and says what it's given, one answer after another. */
+function scripted(
+  answers: {
+    say?: string;
+    calls?: { name: string; input: Record<string, unknown> }[];
+    fail?: true;
+  }[]
+) {
+  const heard: string[] = [];
+  let at = 0;
+  const ai: AiBinding = {
+    async run(_model, input) {
+      heard.push(JSON.stringify((input.messages as unknown[]).at(-1)));
+      const { say = '', calls = [], fail } = answers[at] ?? {};
+      at += 1;
+      if (fail) throw new Error('3040: Capacity');
+      return {
+        choices: [
+          {
+            message: {
+              content: say,
+              tool_calls: calls.map((call, i) => ({
+                id: `c${at}-${i}`,
+                function: {
+                  name: call.name,
+                  arguments: JSON.stringify(call.input),
+                },
+              })),
+            },
+          },
+        ],
+        content: [
+          ...(say ? [{ type: 'text', text: say }] : []),
+          ...calls.map((call, i) => ({
+            type: 'tool_use',
+            id: `t${at}-${i}`,
+            ...call,
+          })),
+        ],
+        usage: {},
+      };
+    },
+  };
+  return { ai, heard };
+}
+
+const CALL_CARD = {
+  name: 'add_section',
+  input: {
+    type: 'message-card',
+    settings: { channel: 'sms', name: 'Text me' },
+  },
+};
+
+test('the AI hears a new section’s id and what it still needs', async () => {
+  await clear();
+  const act = pageTools({
+    siteId: MINE,
+    path: '',
+    sections: new Map(),
+    ctx: ctx(),
+  });
+  const added = await act({ id: '1', ...CALL_CARD });
+  assert.equal(added.failed, false);
+  const answer = JSON.parse(added.text) as Record<string, unknown>;
+  const saved = (await mine().blocks(home.id)).at(-1)!;
+  assert.equal(answer.section_id, saved.id);
+  assert.deepEqual(answer.still_needs, ['Number, username or email']);
+  // So it can fill the same section in, in the same request.
+  const filled = await act({
+    id: '2',
+    name: 'update_section',
+    input: { section_id: saved.id, settings: { to: '+12025550147' } },
+  });
+  assert.equal(filled.failed, false, filled.text);
+  assert.equal(JSON.parse(filled.text).still_needs, undefined);
+  assert.deepEqual(filled.section?.needs, []);
+  await mine().removeBlock(saved.id);
+});
+
+test('a Message button can’t say it calls, and a link that calls can', async () => {
+  await clear();
+  const act = pageTools({
+    siteId: MINE,
+    path: '',
+    sections: new Map(),
+    ctx: ctx(),
+  });
+  const before = (await mine().blocks(home.id)).length;
+  for (const words of ['Call me', 'call 202-555-0147', 'Call', 'मुझे कॉल करें'])
+    for (const setting of ['name', 'buttonLabel']) {
+      const did = await act({
+        id: '1',
+        name: 'add_section',
+        input: {
+          type: 'message-card',
+          settings: {
+            channel: 'sms',
+            to: '+12025550147',
+            name: 'Maya',
+            [setting]: words,
+          },
+        },
+      });
+      assert.equal(did.failed, true, `${setting}: ${words}`);
+      assert.match(did.text, /tel:/);
+    }
+  assert.equal((await mine().blocks(home.id)).length, before);
+  // A name that only starts like it is a name.
+  for (const name of ['Callum', 'Phone Repair Shop']) {
+    const did = await act({
+      id: '2',
+      name: 'add_section',
+      input: {
+        type: 'message-card',
+        settings: { channel: 'sms', to: '+12025550147', name },
+      },
+    });
+    assert.equal(did.failed, false, name);
+    await mine().removeBlock(did.section!.id);
+  }
+  const link = await act({
+    id: '3',
+    name: 'add_section',
+    input: {
+      type: 'link-list',
+      settings: { links: [{ label: 'Call me', href: 'tel:202 555 0147' }] },
+    },
+  });
+  assert.equal(link.failed, false, link.text);
+  assert.deepEqual(link.section?.needs, []);
+  await mine().removeBlock(link.section!.id);
+});
+
+test('a section visitors can’t see is said so, whatever the AI says', async () => {
+  await clear();
+  const { end, row } = await request('leave out the number');
+  assert.equal(end.state, 'done');
+  assert.equal(end.changed, true);
+  assert.deepEqual(end.notes, [
+    'Visitors won’t see Message button yet. Add number, username or email to show it.',
+  ]);
+  // It adds it, stops, is told once, and stops again.
+  assert.equal(row.rounds, 3);
+});
+
+test('told what’s missing, the AI fills it in and nothing is left to say', async () => {
+  await clear();
+  const real = scripted([
+    { calls: [CALL_CARD] },
+    { say: 'I added your number.' },
+  ]);
+  let id = '';
+  const { end, row } = await request('Let people text me, +1 202 555 0147', {
+    ai: {
+      async run(model, input, options) {
+        const last = JSON.stringify((input.messages as unknown[]).at(-1));
+        id ||= /section_id (\S+?)\)/.exec(last)?.[1] ?? '';
+        if (!id) return real.ai.run(model, input, options);
+        const done = last.includes('Visitors can’t see');
+        return scripted([
+          done
+            ? {
+                calls: [
+                  {
+                    name: 'update_section',
+                    input: {
+                      section_id: id,
+                      settings: { to: '+1 202 555 0147' },
+                    },
+                  },
+                ],
+              }
+            : { say: 'People can text you now.' },
+        ]).ai.run(model, input, options);
+      },
+    },
+  });
+  assert.equal(end.words, 'People can text you now.');
+  assert.deepEqual(end.notes, []);
+  assert.equal(row.changes, 2);
+  const saved = (await mine().blocks(home.id)).find((one) => one.id === id);
+  assert.equal(
+    (saved?.props as { to?: string } | undefined)?.to,
+    '+1 202 555 0147'
+  );
+});
+
+test('an answer that changed nothing says so, whichever AI gave it', async () => {
+  await clear();
+  const before = await mine().blocks(home.id);
+  const asked = new Set<unknown>();
+  for (let i = 0; i < 3; i += 1) {
+    const { end, row } = await request('only say so');
+    asked.add(row.provider);
+    assert.equal(end.changed, false);
+    assert.deepEqual(end.notes, ['Nothing on your page changed.']);
+    assert.equal(row.rounds, 2);
+  }
+  assert.equal(asked.size, 3);
+  assert.deepEqual(await mine().blocks(home.id), before);
+  // Asked to look again, it can still do it.
+  const { ai, heard } = scripted([
+    { say: 'I’ve updated your page.' },
+    {
+      calls: [
+        {
+          name: 'add_section',
+          input: { type: 'text-block', settings: { text: 'Hello' } },
+        },
+      ],
+    },
+    { say: 'I added a line.' },
+  ]);
+  const { end } = await request('Say hello', { ai });
+  assert.match(heard[1], /Nothing on the page has changed/);
+  assert.equal(end.changed, true);
+  assert.equal(end.words, 'I added a line.');
+  assert.deepEqual(end.notes, []);
+});
+
+test('when its second look fails, the words are ours and true', async () => {
+  await clear();
+  const nothing = await request('Use my menu', {
+    ai: scripted([{ say: 'I’ve updated your menu.' }, { fail: true }]).ai,
+  });
+  assert.equal(nothing.end.state, 'done');
+  assert.match(nothing.end.words, /didn’t change anything/);
+  await clear();
+  const half = await request('Put my number on it', {
+    ai: scripted([
+      { calls: [CALL_CARD] },
+      { say: 'I added your number.' },
+      { fail: true },
+    ]).ai,
+  });
+  assert.equal(half.end.changed, true);
+  assert.doesNotMatch(half.end.words, /number/);
+  assert.match(half.end.notes![0], /won’t see Message button/);
+});
+
 test('an AI that never finishes is stopped', async () => {
   await clear();
   const ai: AiBinding = {
