@@ -56,6 +56,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 type Ctx = McpToolContext<AgentContext>;
 type Site = Awaited<ReturnType<typeof openSite>>;
@@ -73,7 +74,12 @@ const TEXT_FORMAT =
   "Plain text: a line starting '## ' is a heading, a blank line starts a new paragraph. No HTML or Markdown links.";
 
 const fieldInputs = {
-  title: { type: 'string', minLength: 1, maxLength: MAX_POLICY_TITLE },
+  title: {
+    type: 'string',
+    minLength: 1,
+    maxLength: MAX_POLICY_TITLE,
+    description: `The policy's title, at most ${MAX_POLICY_TITLE} characters.`,
+  },
   description: {
     type: 'string',
     maxLength: MAX_POLICY_DESCRIPTION,
@@ -200,7 +206,11 @@ async function noteLinks(
 export const listPolicies = defineMcpTool<never, AgentContext>({
   name: 'list_policies',
   title: 'List policies',
-  description: `Lists a site's policies written in Levuche (each one's policy_id, kind, title, address, whether it has a draft, its newest published version and the version visitors see), the links to the creator's own policy pages elsewhere, the site's own footer (set_footer), and the kinds a new one can be. A page has at most ${MAX_POLICIES} policies and links together. Titles and text are the creator's own words.`,
+  description: describeTool(
+    'Shows a site’s policies, such as Privacy and Refunds, and which ones visitors can read.',
+    'reads',
+    `each policy written in Levuche has its policy_id, kind, title, address, whether it has a draft, its newest published version and the version visitors see. Also the links to the creator’s own policy pages elsewhere, the site’s own footer (set_footer), and the kinds a new one can be. A page has at most ${MAX_POLICIES} policies and links together. The text of a policy is in get_policy; create_policy starts a new one. Titles and text are the creator’s own words.`
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -239,8 +249,11 @@ export const listPolicies = defineMcpTool<never, AgentContext>({
 export const getPolicy = defineMcpTool<never, AgentContext>({
   name: 'get_policy',
   title: 'Read a policy',
-  description:
-    "Reads one written policy: its draft (title, description, address and text) or, with no draft, its newest published version, and its published versions' numbers and notes. The text is the creator's own.",
+  description: describeTool(
+    'Reads the full text of one policy, such as the Privacy policy.',
+    'reads',
+    'its draft (title, description, address and text) or, with no draft, its newest published version, and its published versions’ numbers and notes. Every policy and its policy_id are in list_policies, and update_policy changes the draft. Of a policy page on another site there is only the link, in list_policies. The text is the creator’s own.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, policy_id: policyIdInput },
@@ -284,12 +297,21 @@ export const getPolicy = defineMcpTool<never, AgentContext>({
 export const createPolicy = defineMcpTool<never, AgentContext>({
   name: 'create_policy',
   title: 'Write a new policy',
-  description: `Starts a policy written in Levuche, as a draft: privacy, terms, refund, notice or shipping (one of each, with its usual title and address) or other (any page, with a title). Send the fields to fill in; anything left out starts as Levuche's: the usual title and address, and headings with hints to replace. ${TEXT_FORMAT} Visitors see it once its version is published (publish_policy) and the page is published, or put on the live page now.`,
+  description: describeTool(
+    'Starts a new policy for the site, such as Privacy, Terms, Refunds or Shipping, with headings and hints to fill in.',
+    'Levuche doesn’t ask first, because visitors don’t see it until the policy is published.',
+    `privacy, terms, refund, notice or shipping (one of each, with its usual title and address) or other (any page, with a title). Anything left out starts as Levuche’s: the usual title and address, and headings with hints to replace. ${TEXT_FORMAT} publish_policy publishes it, with the page’s next publish or on the live page at once. The answer gives its policy_id. Each kind but other can be there once, and update_policy changes the one there is. A policy page on another site is linked with set_policy_link.`
+  ),
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
-      kind: { type: 'string', enum: [...POLICY_KINDS] },
+      kind: {
+        type: 'string',
+        enum: [...POLICY_KINDS],
+        description:
+          'What the policy is. other is any page the rest don’t name, and needs a title.',
+      },
       ...fieldInputs,
     },
     required: ['site_id', 'kind'],
@@ -354,7 +376,11 @@ export const createPolicy = defineMcpTool<never, AgentContext>({
 export const updatePolicy = defineMcpTool<never, AgentContext>({
   name: 'update_policy',
   title: 'Change a policy',
-  description: `Changes a written policy's draft: its title, description, address or text. Send only what to change; with no draft yet, one starts from the newest published version. ${TEXT_FORMAT} It stays a draft until publish_policy publishes it as a new version.`,
+  description: describeTool(
+    'Changes the words, title or address of a policy.',
+    'Levuche doesn’t ask first, because visitors see the old words until the policy is published again.',
+    `send only what to change; with no draft yet, one starts from the newest published version. ${TEXT_FORMAT} publish_policy publishes the draft as a new version. create_policy starts a policy the page doesn’t have, and discard_policy_draft drops the draft.`
+  ),
   inputSchema: {
     type: 'object',
     properties: {
@@ -415,8 +441,11 @@ export const updatePolicy = defineMcpTool<never, AgentContext>({
 export const discardPolicyDraft = defineMcpTool<never, AgentContext>({
   name: 'discard_policy_draft',
   title: "Throw away a policy's draft",
-  description:
-    "Throws away a written policy's draft, back to its newest published version. A policy that was never published has nothing to go back to, so it is refused; remove_policy removes one.",
+  description: describeTool(
+    'Throws away changes to a policy that aren’t published yet. The published policy stays as it is.',
+    'Levuche doesn’t ask first, and the changes can’t be brought back.',
+    'goes back to the newest published version. A policy that was never published has nothing to go back to, so it is refused; remove_policy removes one. discard_draft_changes does the same for the page’s own draft.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, policy_id: policyIdInput },
@@ -453,8 +482,11 @@ export const discardPolicyDraft = defineMcpTool<never, AgentContext>({
 export const removePolicy = defineMcpTool<never, AgentContext>({
   name: 'remove_policy',
   title: 'Remove a policy',
-  description:
-    'Removes a written policy that was never published. One that was published stays: only the creator can remove it, in Levuche.',
+  description: describeTool(
+    'Removes a policy that was never published.',
+    'Visitors never saw it, so Levuche doesn’t ask first. It can’t be brought back.',
+    'one that was published is refused: only the creator can remove it, in Levuche. discard_policy_draft drops only the changes to a published policy, set_policy_on_live_page takes one off the live page, and set_policy_link takes off a link to a policy page elsewhere.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, policy_id: policyIdInput },
@@ -489,15 +521,37 @@ export const removePolicy = defineMcpTool<never, AgentContext>({
 export const setPolicyLink = defineMcpTool<never, AgentContext>({
   name: 'set_policy_link',
   title: 'Link a policy page elsewhere',
-  description: `Links the page's footer to a policy page of the creator's own on another site, or takes a link off (href null). For one of ${LEGAL_KINDS.map((kind) => `${kind} (${LEGAL_LABELS[kind]})`).join(', ')} send kind; for any other page send title (up to ${MAX_CUSTOM_TITLE} characters) to add one, or link_id from list_policies to change or take one off. href is a full https link of up to ${MAX_LEGAL_HREF} characters. At most ${MAX_CUSTOM_LINKS} other pages. Saved in the draft; the creator publishes.`,
+  description: describeTool(
+    'Adds a link at the bottom of the page to a policy the creator keeps on another website, or takes the link off.',
+    'draft',
+    `for one of ${LEGAL_KINDS.map((kind) => `${kind} (${LEGAL_LABELS[kind]})`).join(', ')} send kind; for any other page send title (up to ${MAX_CUSTOM_TITLE} characters) to add one, or link_id from list_policies to change or take one off. href is a full https link of up to ${MAX_LEGAL_HREF} characters, or null to take the link off. At most ${MAX_CUSTOM_LINKS} other pages. A policy written in Levuche is started with create_policy.`
+  ),
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
-      kind: { type: 'string', enum: [...LEGAL_KINDS] },
-      link_id: { type: 'string', pattern: '^[a-z0-9]{1,24}$' },
-      title: { type: 'string', minLength: 1, maxLength: MAX_CUSTOM_TITLE },
-      href: { type: ['string', 'null'], maxLength: MAX_LEGAL_HREF },
+      kind: {
+        type: 'string',
+        enum: [...LEGAL_KINDS],
+        description: 'Which usual policy the link is for. Not with link_id.',
+      },
+      link_id: {
+        type: 'string',
+        pattern: '^[a-z0-9]{1,24}$',
+        description:
+          'The other page to change or take off, from list_policies.',
+      },
+      title: {
+        type: 'string',
+        minLength: 1,
+        maxLength: MAX_CUSTOM_TITLE,
+        description: 'The words of a link to any other page. Not with kind.',
+      },
+      href: {
+        type: ['string', 'null'],
+        maxLength: MAX_LEGAL_HREF,
+        description: 'The page’s full https address, or null to take it off.',
+      },
     },
     required: ['site_id', 'href'],
     additionalProperties: false,
@@ -613,13 +667,22 @@ const footerInputs = Object.fromEntries(
         properties: Record<string, Record<string, unknown>>;
       }
     ).properties
-  ).map(([name, schema]) => [name, { anyOf: [schema, { type: 'null' }] }])
+  ).map(([name, { description, ...schema }]) => [
+    name,
+    // The words sit on the argument itself: some AI apps don't look for
+    // them inside anyOf.
+    { description, anyOf: [schema, { type: 'null' }] },
+  ])
 );
 
 export const setFooter = defineMcpTool<never, AgentContext>({
   name: 'set_footer',
   title: 'Set the footer',
-  description: `Sets the site's own footer, shown at the foot of every page above its policy links and "Made with Levuche": menu, small links (other pages of the site such as /guides, a full https address, a handle's page, or mailto: with an email), copyright (write {year} for this year, such as "© {year} Ana Silva"), credits (such as "Photos by Ana") layout (spread, or center for most link-in-bio pages) and divider (the thin line above the footer, on unless false). Send only the fields to change; null clears one. Saved in the draft; the creator publishes. list_policies shows the footer as it is.`,
+  description: describeTool(
+    'Changes the bottom of every page: small links, the copyright line and thank-yous, such as “Photos by Ana”.',
+    'draft',
+    'shown above the policy links and “Made with Levuche”. menu is small links (other pages of the site such as /guides, a full https address, a handle’s page, or mailto: with an email), copyright is a line (write {year} for this year, such as "© {year} Ana Silva"), credits is a line (such as "Photos by Ana"), layout is spread, or center for most link-in-bio pages, and divider is the thin line above the footer, on unless false. Send only the fields to change; null clears one. list_policies shows the footer as it is. The policy links under it are set with set_policy_link.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, ...footerInputs },

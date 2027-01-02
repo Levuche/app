@@ -24,6 +24,7 @@ import { agentRevocations } from './revocations';
 import {
   agentTools,
   BUILTIN_TOOLS,
+  builtinTools,
   MCP_PATH,
   MCP_SERVER,
   TEAM_MCP_PATH,
@@ -128,7 +129,10 @@ async function stackAt(path: ServerPath): Promise<AgentStack | null> {
       },
       // catalog.ts lists them, so GET /api/agent/tools shows the same as
       // /mcp serves.
-      tools: (forTeam ? teamServerTools : agentTools).map(compactAnswers),
+      tools: [
+        ...(forTeam ? teamServerTools : agentTools).map(compactAnswers),
+        ...builtinTools,
+      ],
       builtinTools: { include: [...BUILTIN_TOOLS] },
       scopes: [...SIGN_IN_SCOPES],
       auth: {

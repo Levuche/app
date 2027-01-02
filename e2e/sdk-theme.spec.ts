@@ -170,6 +170,41 @@ test('no name in the Members screen is a raw message', async ({ page }) => {
   expect(await dialog.innerText()).not.toContain('{');
 });
 
+// Buildbase has a Webhooks screen of its own since SDK 1.26.0, on for the
+// stand-in server as it is for Levuche. A page sends its events from Settings
+// > Other apps, so an owner, who may open every screen, isn't offered it.
+test('the Account dialog has no second place to send events from', async ({
+  page,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: COOKIE, value: `e2e-${randomUUID()}`, url: APP }]);
+  await page.goto('/new');
+  await page.getByLabel('Page name').fill('Events page');
+  await page.getByLabel('Address').fill(`t-${randomUUID().slice(0, 8)}`);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await expect(page).toHaveURL(/\/edit\?tab=design&start=1$/);
+  const id = page.url().split('/sites/')[1].split('/')[0];
+  await page.goto(`/sites/${id}/settings?open=team`);
+  await page.locator('[data-site-setting="users"]').click();
+  const dialog = page.getByRole('dialog').filter({ visible: true });
+  await expect(
+    dialog.getByRole('heading', { name: 'Workspace Members' })
+  ).toBeVisible();
+
+  // On a phone the dialog opens on the screen; its menu is a step back.
+  const back = dialog.getByRole('button', { name: 'Back', exact: true });
+  if (await back.first().isVisible()) await back.first().click();
+  // The page's own screens are in the menu, so its settings have come.
+  for (const name of ['Members', 'Notifications'])
+    await expect(
+      dialog.getByRole('button', { name, exact: true })
+    ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Webhooks', exact: true })
+  ).toHaveCount(0);
+});
+
 // The SDK (Tailwind 3) and the app (Tailwind 4) both answer
 // -translate-y-1/2, which moved this icon up twice (globals.css, fix 1).
 test('the search icon in Switch workspace sits in the middle of its field', async ({

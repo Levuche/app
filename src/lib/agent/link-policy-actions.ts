@@ -132,7 +132,9 @@ export const createShortLink: HeldAction = {
   group: 'live',
   title: 'Make a short link',
   description:
-    'Makes a short link under the page’s address, such as maya.levuche.page/go/spring, that sends visitors on to another https address with optional tracking tags. It works at once while the page is live. Its name can’t change later. list_short_links lists the ones there are.',
+    'Makes a short link, such as maya.levuche.page/go/spring, that is easy to share and counts its clicks.',
+  details:
+    'Sends visitors on to another https address, with optional tracking tags. It works while the page is live. Its name can’t change later, but change_short_link changes where it goes. list_short_links lists the ones there are.',
   properties: {
     site_id: siteIdInput,
     name: nameInput,
@@ -231,7 +233,9 @@ export const changeShortLink: HeldAction = {
   group: 'live',
   title: 'Change where a short link goes',
   description:
-    'Changes where a short link sends visitors, or its tracking tags. Leave out what stays the same; null empties a tag. Its name and clicks stay. It works at once while the page is live.',
+    'Changes where a short link sends visitors. The short link and its number of clicks are kept.',
+  details:
+    'Also its tracking tags. Leave out what stays the same; null empties a tag. It works while the page is live. create_short_link makes a new one.',
   properties: {
     site_id: siteIdInput,
     name: {
@@ -380,7 +384,9 @@ export const publishPolicy: HeldAction = {
   group: 'live',
   title: 'Publish a policy',
   description:
-    'Publishes a written policy’s draft as its next version. Visitors see it with the page’s next publish, or at once with on_live_page_now: true, as a new page version with only this policy changed (unfinished page edits never go out). Requires an existing policy draft with none of the starting hints left in it.',
+    'Publishes a policy, such as the Privacy policy. Visitors see it right away or the next time the site is published; the creator sees which before saying yes.',
+  details:
+    'Publishes its draft as its next version. Visitors see it with the page’s next publish, or at once with on_live_page_now: true, as a new page version with only this policy changed (unfinished page edits never go out). Requires an existing policy draft with none of the starting hints left in it. A version already published goes on or off the live page with set_policy_on_live_page.',
   properties: {
     site_id: siteIdInput,
     policy_id: policyIdInput,
@@ -493,7 +499,9 @@ export const setPolicyOnLivePage: HeldAction = {
   group: 'live',
   title: 'Put a policy on the live page, or take it off',
   description:
-    'Puts a policy’s newest published version on the live page now, or takes the policy off it now, as a new page version with only this policy changed. Unfinished page edits never go out.',
+    'Puts a policy on the page visitors see now, or takes it off. Nothing else on the page changes.',
+  details:
+    'Puts the policy’s newest published version there, as a new page version with only this policy changed; unfinished page edits never go out. A policy’s unpublished draft is published with publish_policy, which can put it on the live page too.',
   properties: {
     site_id: siteIdInput,
     policy_id: policyIdInput,

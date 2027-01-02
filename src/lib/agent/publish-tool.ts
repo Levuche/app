@@ -35,6 +35,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /**
  * A problem as an agent can act on it: the Publish sheet says which of the
@@ -48,8 +49,11 @@ const forAgent = (problem: string, type: string | undefined) =>
 export const publishSite = defineMcpTool<never, AgentContext>({
   name: 'publish_site',
   title: 'Ask the creator to publish',
-  description:
-    'Checks whether a site is ready to publish and says what still needs fixing. Returns publish_url, where the creator can look over what changed and publish. It publishes nothing itself. privacy_reminder, when there is one, says the page sells products or asks visitors for their details and has no Privacy policy yet: a reminder, never a block. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.',
+  description: describeTool(
+    'Checks whether a site is ready to go live and lists what to fix. It doesn’t publish: the creator does that, with the link it gives.',
+    'reads',
+    'says what still needs fixing, and answers publish_url, where the creator can look over what changed and publish. publish_draft publishes it, and buy_site is for a page that isn’t bought yet. privacy_reminder, when there is one, says the page sells products or asks visitors for their details and has no Privacy policy yet: a reminder, never a block. For a page that sells, selling.gates lists by code what holds it back; only the creator can fix those, in Levuche, and publish_draft refuses such a page.'
+  ),
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },

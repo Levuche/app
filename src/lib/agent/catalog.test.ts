@@ -25,6 +25,7 @@ const {
   teamServerTools,
   TOOL_GROUPS,
 } = await import('./catalog.ts');
+const { DETAILS, WITHOUT_ASKING } = await import('./tool-words.ts');
 const { PRODUCTION_APP_URL } = await import('../site.ts');
 
 const catalog = agentToolCatalog('https://app.levuche-test.com/mcp');
@@ -254,6 +255,78 @@ test('no description tells the agent how to behave or to call another tool', () 
     );
 });
 
+/**
+ * An agent choosing between near tools reads only their descriptions, so
+ * each one names the tool that does the neighbouring job (docs/AGENTS.md,
+ * "Words in a tool's description").
+ */
+test('every tool says which tool does the job next to its own', () => {
+  // Every tool that waits names get_request, which says nothing about its own.
+  const names = catalog.tools
+    .map((tool) => tool.name)
+    .filter((name) => name !== 'get_request');
+  const alone = catalog.tools
+    .filter(
+      (tool) =>
+        !names.some(
+          (name) =>
+            name !== tool.name &&
+            name.includes('_') &&
+            new RegExp(`\\b${name}\\b`).test(tool.description)
+        )
+    )
+    .map((tool) => tool.name);
+  // Nothing else talks to the Levuche team.
+  assert.deepEqual(alone, ['ask_to_look_again']);
+});
+
+/** Words only people who build software would know (levuche-words). */
+const HARD =
+  /\b(slug|handle|metadata|json|html|api|url|utm|token|schema|preset|workspace|null|boolean|parameter|agent)s?\b/i;
+
+/**
+ * People read what comes before "Details:" when their AI app asks to connect
+ * or to run a tool (tool-words.ts): what it is for, whether Levuche asks
+ * first, and what happens then.
+ */
+test('the part of a description people read is in everyday words and says whether Levuche asks first', () => {
+  for (const tool of catalog.tools) {
+    const [people, details, more] = tool.description.split(DETAILS);
+    assert.ok(people && details, tool.name);
+    assert.equal(more, undefined, tool.name);
+    assert.doesNotMatch(people, /[a-z]_[a-z]/, tool.name);
+    assert.doesNotMatch(people, HARD, tool.name);
+    assert.ok(people.length <= 520, `${tool.name}: ${people.length}`);
+    const waits =
+      'request_key' in
+        (tool.input_schema as { properties: object }).properties &&
+      tool.name !== 'upload_picture';
+    assert.match(
+      people,
+      waits
+        ? /Levuche (first asks the creator|always asks the creator first) \(.*\)\. .*Confirm does it, Decline stops it, and with no answer nothing changes\./
+        : /Levuche doesn’t ask first/,
+      tool.name
+    );
+    if (tool.read_only)
+      assert.ok(people.endsWith(WITHOUT_ASKING.reads), tool.name);
+  }
+});
+
+test('every argument says what it is', () => {
+  const unsaid = catalog.tools.flatMap((tool) =>
+    Object.entries(
+      (tool.input_schema as { properties: Record<string, object> }).properties
+    )
+      .filter(
+        ([, schema]) =>
+          !('description' in schema && typeof schema.description === 'string')
+      )
+      .map(([name]) => `${tool.name}: ${name}`)
+  );
+  assert.deepEqual(unsaid, []);
+});
+
 test('a first sign-in asks for every permission a tool needs (#742)', async () => {
   const { SIGN_IN_SCOPES } = await import('./held.ts');
   const needed = new Set(agentTools.flatMap((tool) => tool.requiredScopes));
@@ -295,7 +368,7 @@ test('a tool that waits says so once, and only a group set to Allow may not wait
   for (const tool of held) {
     assert.match(tool.description, /waiting_for_creator/, tool.name);
     assert.equal(
-      /happens at once \(status done\)/.test(tool.description),
+      /it is done right away\..* status done\./s.test(tool.description),
       tool.name !== 'buy_site',
       tool.name
     );
@@ -303,7 +376,7 @@ test('a tool that waits says so once, and only a group set to Allow may not wait
   const buy = held.find((tool) => tool.name === 'buy_site');
   assert.match(
     buy?.description ?? '',
-    /A new request always returns status waiting_for_creator with a confirm_url/
+    /Levuche always asks the creator first .* nothing is charged until they pay there themselves\./
   );
 });
 

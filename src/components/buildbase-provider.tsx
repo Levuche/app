@@ -29,7 +29,10 @@ const json = { 'Content-Type': 'application/json' };
  * and no plan picker opens by itself (a page is bought on its own, #19).
  * Connected agents shows only where agents can connect (`agentsOn`).
  * Permissions is hidden too: every page has the same roles (docs/ROLES.md),
- * so a page never changes what a role may do on its own. The members
+ * so a page never changes what a role may do on its own. Webhooks (SDK 1.26)
+ * is hidden as well: a page sends its events from Settings > Other apps
+ * (src/lib/event-sends.ts), and a second list of addresses would hold none
+ * of them, since Levuche sends Buildbase no events of its own. The members
  * screen lists every invitation with its answer (Accepted, Declined…) and
  * the role it was sent with, so its heading says "Invitations" rather than
  * "Pending invitations" (#441); a member's role now is in the list above.
@@ -60,6 +63,7 @@ const ui = {
     sections: {
       danger: false,
       permissions: false,
+      webhooks: false,
       'connected-agents': agentsOn,
     },
   },
