@@ -5,6 +5,8 @@
 // - "haiku down", "luna down", "every ai down": that AI has no credit
 // - "be slow": each answer takes a second and a half; "take your time": five
 // - "do nothing": answers without a change
+// - "only say so": says it made a change, and made none
+// - "leave out the number": adds a Message button nobody can use yet
 // - "stop partway": changes one thing, then fails
 // - anything else: adds a Text section with what was asked, changes the look
 import type { AiBinding } from './chat.ts';
@@ -48,14 +50,19 @@ export function standInAi(): AiBinding {
       if (turn === 1 && has('stop partway')) throw new Error('3040: Capacity');
 
       const calls =
-        turn === 0 && !has('do nothing')
+        turn === 0 && !has('do nothing') && !has('only say so')
           ? [
               {
                 name: 'add_section',
-                input: {
-                  type: 'text-block',
-                  settings: { text: asked.slice(0, 200) },
-                },
+                input: has('leave out the number')
+                  ? {
+                      type: 'message-card',
+                      settings: { channel: 'sms', name: 'Text me' },
+                    }
+                  : {
+                      type: 'text-block',
+                      settings: { text: asked.slice(0, 200) },
+                    },
               },
               ...(has('stop partway')
                 ? []
@@ -66,7 +73,9 @@ export function standInAi(): AiBinding {
         ? ''
         : has('do nothing')
           ? 'I didn’t change anything. What would you like?'
-          : 'I added what you asked for. Look it over.';
+          : has('only say so')
+            ? 'I’ve updated your menu.'
+            : 'I added what you asked for. Look it over.';
       return model.startsWith('anthropic/')
         ? {
             content: [

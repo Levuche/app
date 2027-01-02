@@ -98,6 +98,27 @@ test('asking changes the page, and Undo puts it back', async ({
   expect(JSON.stringify(row)).not.toContain('ninety');
 });
 
+test('it says what’s true of the page, whatever the AI says', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await editor(page, request);
+  const notes = box(page).locator('[data-ask-ai-notes]');
+  await ask(page, 'only say so');
+  await expect(notes).toHaveText('Nothing on your page changed.');
+  await expect(
+    box(page).getByRole('button', { name: 'Undo this' })
+  ).toHaveCount(0);
+
+  await ask(page, 'leave out the number');
+  await expect(notes).toContainText('Visitors won’t see Message button yet.');
+  await expectNoA11yViolations(page, '[data-ask-ai]');
+  await box(page).getByRole('button', { name: 'Undo this' }).click();
+  await expect(box(page)).toContainText('Your page is back as it was.');
+  await expect(notes).toHaveCount(0);
+});
+
 test('Stop stops it, and a failing AI says what happened', async ({
   page,
   request,

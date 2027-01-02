@@ -15,6 +15,7 @@ import { askAi, type AiEvent, NOT_NOW } from '@/lib/ai/run';
 import { aiStore } from '@/lib/ai/store';
 import { listSections } from '@/lib/agent/draft-tools';
 import { type AgentContext, SCOPES } from '@/lib/agent/tools';
+import { readyProps } from '@/lib/blocks';
 import { bb, currentSessionId, requireUser } from '@/lib/buildbase';
 import { readDesign } from '@/lib/design';
 import { siteStore } from '@/lib/db';
@@ -105,11 +106,15 @@ const ask = siteAction(
     const now: PageNow = {
       name: site.name,
       title: page.isHome ? null : page.title,
-      sections: blocks.map((block) => ({
-        section_id: block.id,
-        type: block.type,
-        settings: block.props,
-      })),
+      sections: blocks.map((block) => {
+        const { missing } = readyProps(block.type, block.props);
+        return {
+          section_id: block.id,
+          type: block.type,
+          settings: block.props,
+          ...(missing.length ? { still_needs: missing } : {}),
+        };
+      }),
       types: (offered as { sections: PageNow['types'] }).sections,
       design: lookOf(theme),
     };

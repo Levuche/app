@@ -41,6 +41,8 @@ export interface Chat {
   next(): Promise<Turn>;
   /** Gives it what its tool calls answered, in the same order. */
   answer(results: { call: ToolCall; text: string; failed: boolean }[]): void;
+  /** Tells it something more, once it stopped calling tools. */
+  tell(words: string): void;
 }
 
 /** Why an AI couldn't answer (ai_providers.resting_for). */
@@ -241,6 +243,9 @@ function completionsChat(
       for (const { call, text } of results)
         messages.push({ role: 'tool', tool_call_id: call.id, content: text });
     },
+    tell(words) {
+      messages.push({ role: 'user', content: words });
+    },
   };
 }
 
@@ -288,8 +293,9 @@ function messagesChat(
       if (answer.stop_reason === 'refusal')
         throw new AiTrouble('refused', 'The AI declined');
       const content = answer.content.filter(isRecord);
-      // Sent back as it came, its thinking included, as the API asks.
-      messages.push({ role: 'assistant', content });
+      // Sent back as it came, its thinking included, as the API asks. An
+      // answer with nothing in it isn't: the API refuses an empty one.
+      if (content.length) messages.push({ role: 'assistant', content });
       const usage = isRecord(answer.usage) ? answer.usage : {};
       return {
         text: content
@@ -327,6 +333,9 @@ function messagesChat(
           ...(failed ? { is_error: true } : {}),
         })),
       });
+    },
+    tell(words) {
+      messages.push({ role: 'user', content: [{ type: 'text', text: words }] });
     },
   };
 }

@@ -374,6 +374,16 @@ export function AskAi({
             <p className="text-app-body m-0 [overflow-wrap:anywhere]">
               {undone ? 'Your page is back as it was.' : ended.words}
             </p>
+            {ended.notes?.length && !undone ? (
+              <ul
+                data-ask-ai-notes
+                className="text-app-body m-0 flex list-none flex-col gap-1 p-0 font-medium [overflow-wrap:anywhere]"
+              >
+                {ended.notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            ) : null}
             {didChange.length && !undone ? (
               <p className={quiet} data-ask-ai-did>
                 {listed(didChange.map((one) => one.line))}

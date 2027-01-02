@@ -635,7 +635,11 @@ Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset`
 - **The built-in AI calls these same tools** (`src/lib/ai/page-tools.ts`,
   `docs/BUILT-IN-AI.md`): `tool.execute` with its own ctx and client id
   `levuche-ai`. A change to the section, order or design tools reaches it
-  too, so run `src/lib/ai/run.test.ts`. The `AI` binding is declared under
+  too, so run `src/lib/ai/run.test.ts`. A section tool answers with its
+  section under `section` (`section_id`, `still_needs`), not at the top:
+  read at the top, the AI never heard what a section still missed and said
+  it was done. Never trust an AI's own "done": `lookBack` and the notes in
+  `run.ts` say what the page shows. The `AI` binding is declared under
   `unsafe` in `wrangler.jsonc`: as `ai` it makes `getPlatformProxy` ask for
   a Cloudflare sign-in and every D1 test fails.
 
