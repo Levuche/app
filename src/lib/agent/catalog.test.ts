@@ -261,7 +261,10 @@ test('no description tells the agent how to behave or to call another tool', () 
  * "Words in a tool's description").
  */
 test('every tool says which tool does the job next to its own', () => {
-  const names = catalog.tools.map((tool) => tool.name);
+  // Every tool that waits names get_request, which says nothing about its own.
+  const names = catalog.tools
+    .map((tool) => tool.name)
+    .filter((name) => name !== 'get_request');
   const alone = catalog.tools
     .filter(
       (tool) =>
