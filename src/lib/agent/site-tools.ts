@@ -25,7 +25,7 @@ import {
 export const listVersions = defineMcpTool<never, AgentContext>({
   name: 'list_versions',
   title: 'List published versions',
-  description: `Lists the versions a site was published as, newest first: each one’s number, when it was published, its note, the policy versions it shows, which one is live now, and whether it can go live again (can_go_back: only the last ${KEPT_VERSIONS} and the live one keep their pictures). rollback_version makes one the live version.`,
+  description: `Lists the versions a site was published as, newest first: each one’s number, when it was published, its note, the policy versions it shows, which one is live now, and whether it can go live again (can_go_back: only the last ${KEPT_VERSIONS} and the live one keep their pictures). rollback_version makes one the live version. What the draft changes since the live one is in list_draft_changes.`,
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -57,7 +57,7 @@ export const listShortLinks = defineMcpTool<never, AgentContext>({
   name: 'list_short_links',
   title: 'List short links and clicks',
   description:
-    'Lists a site’s short links, newest first: each one’s address under the page, where it sends visitors, its source, medium and campaign tags, and how many times it was clicked. Where its clicks came from (Instagram, a QR scan…) is in get_page_stats. Only the creator removes one, in Levuche.',
+    'Lists a site’s short links, newest first: each one’s address under the page, where it sends visitors, its source, medium and campaign tags, and how many times it was clicked. Where its clicks came from (Instagram, a QR scan…) is in get_page_stats. create_short_link makes one and change_short_link changes where it goes; only the creator removes one, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -92,12 +92,17 @@ export const listFormAnswersTool = defineMcpTool<never, AgentContext>({
   name: 'list_form_answers',
   title: 'List form answers',
   description:
-    'Lists the answers visitors sent through the forms on a site’s live page, newest first, up to `limit` (50 at first, at most 200): each one’s page, form section, the questions with what was answered, and when. Pass `before` (a sent_at) for older ones. Answers are given as visitors typed them.',
+    'Lists the answers visitors sent through the forms on a site’s live page, newest first, up to `limit` (50 at first, at most 200): each one’s page, form section, the questions with what was answered, and when. Pass `before` (a sent_at) for older ones. Only the page’s owner and admins can read them. How many people visited, and where from, is in get_page_stats. Answers are given as visitors typed them.',
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
-      limit: { type: 'integer', minimum: 1, maximum: 200 },
+      limit: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 200,
+        description: 'How many answers, 1 to 200. 50 if left out.',
+      },
       before: {
         type: 'string',
         description: 'Only answers sent before this time, as a sent_at.',
@@ -152,7 +157,7 @@ export const readLinkCard = defineMcpTool<never, AgentContext>({
   name: 'read_link_card',
   title: 'Read a link for a link card',
   description:
-    'Reads the public page a link points to and gives what a link card can show: its title, a short description, its preview picture and icon. The pictures are copied into the site’s own pictures, so their addresses go straight into a picture setting. What the page says is its owner’s own content.',
+    'Reads the public page a link points to and gives what a link card can show: its title, a short description, its preview picture and icon. The pictures are copied into the site’s own pictures, so their addresses go straight into a picture setting. No section changes: add_section and update_section save a card, and add_section reads the link itself for what a card wasn’t sent. A picture at its own address is kept with upload_picture. A page that can’t be read is refused. What the page says is its owner’s own content.',
   inputSchema: {
     type: 'object',
     properties: {

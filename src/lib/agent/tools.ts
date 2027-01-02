@@ -238,7 +238,7 @@ export const listSites = defineMcpTool<never, AgentContext>({
   name: 'list_sites',
   title: 'List my pages',
   description:
-    "Lists the creator's Levuche pages: each one's site_id, name, address on levuche.page, its own domain and where that stands (read only: only the creator changes it, in Levuche), whether it is live, and whether its draft has changes that aren't live yet. The site_id is the page's id in every other tool.",
+    "Lists the creator's Levuche pages: each one's site_id, name, address on levuche.page, its own domain and where that stands (read only: only the creator changes it, in Levuche), whether it is live, and whether its draft has changes that aren't live yet. The site_id is the page's id in every other tool. The pages inside one site are in list_pages, and search finds a page by its words.",
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   annotations: { readOnlyHint: true, openWorldHint: false },
   requiredScopes: [SCOPES.read],
@@ -267,7 +267,7 @@ export const getPage = defineMcpTool<never, AgentContext>({
   name: 'get_page',
   title: 'Read a page draft',
   description:
-    "Reads one page of a site's draft: its sections in order, each with its section_id (the one update_section, remove_section, reorder_sections and arrange_sections take), type and settings, the page's layout, and where the sections were placed on each screen that has its own arrangement (arrange_sections). Settings are the creator's own words and links. Without path, it reads the home page.",
+    "Reads one page of a site's draft: its sections in order, each with its section_id (the one update_section, remove_section, reorder_sections and arrange_sections take), type and settings, the page's layout, and where the sections were placed on each screen that has its own arrangement (arrange_sections). Settings are the creator's own words and links. Without path, it reads the home page. It reads the draft, not the live page: list_draft_changes has what differs. The site's colours and fonts are in get_design.",
   inputSchema: {
     type: 'object',
     properties: {

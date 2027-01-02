@@ -150,16 +150,32 @@ const priceInput = {
   description:
     'The price in the currency’s smallest unit (cents for usd: 1200 is 12.00). mode fixed takes amount; mode pwyw (the buyer chooses) takes minimum, and optionally suggested and maximum; mode free (given away in a Free download section, for a name and email) takes only currency. A new product with a free price is a free download, any other price a paid download, and a product’s kind can’t change later.',
   properties: {
-    mode: { type: 'string', enum: ['fixed', 'pwyw', 'free'] },
+    mode: {
+      type: 'string',
+      enum: ['fixed', 'pwyw', 'free'],
+      description: 'One price, a price the buyer chooses, or free.',
+    },
     currency: {
       type: 'string',
       description: 'Three lowercase letters, as usd or eur.',
       pattern: '^[a-z]{3}$',
     },
-    amount: { type: 'integer', minimum: 1 },
-    minimum: { type: 'integer', minimum: 1 },
-    suggested: { type: 'integer', minimum: 1 },
-    maximum: { type: 'integer', minimum: 1 },
+    amount: { type: 'integer', minimum: 1, description: 'fixed: the price.' },
+    minimum: {
+      type: 'integer',
+      minimum: 1,
+      description: 'pwyw: the least a buyer can give.',
+    },
+    suggested: {
+      type: 'integer',
+      minimum: 1,
+      description: 'pwyw: the amount shown at first.',
+    },
+    maximum: {
+      type: 'integer',
+      minimum: 1,
+      description: 'pwyw: the most a buyer can give.',
+    },
   },
   required: ['mode', 'currency'],
   additionalProperties: false,
@@ -411,7 +427,7 @@ export const listProducts = defineMcpTool<never, AgentContext>({
   name: 'list_products',
   title: 'List the page’s download products',
   description:
-    'Lists the download products of a page’s workspace, free downloads and drafts included: each one’s product_id, title, slug, status (draft, published or unlisted), kind (download, which is paid, or free_download), price in the currency’s smallest unit, and whether it has files yet. Only the page’s owner and admins can see products. Titles and words are the creator’s own content.',
+    'Lists the download products of a page’s workspace, newest first and at most 50, free downloads and drafts included: each one’s product_id, title, slug, status (draft, published or unlisted), kind (download, which is paid, or free_download), price in the currency’s smallest unit, and whether it has files yet. One product’s summary, description and releases are in get_product. Only the page’s owner and admins can see products. Titles and words are the creator’s own content.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -466,7 +482,7 @@ export const getProduct = defineMcpTool<never, AgentContext>({
   name: 'get_product',
   title: 'Read a download product',
   description:
-    'Reads one download product of the page: its title, slug, summary, description, status, price in the currency’s smallest unit, and its file releases (each one’s version, status and how many files). Only the page’s owner and admins can see products. Its words are the creator’s own content.',
+    'Reads one download product of the page in full: its title, slug, summary, description, status, price in the currency’s smallest unit, and its file releases (each one’s version, status and how many files). list_products lists them all, without the summary, description and releases; save_product changes one that is still a draft, and get_selling_status says what holds a page’s selling back. Only the page’s owner and admins can see products. Its words are the creator’s own content.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, product_id: productIdInput },
@@ -512,7 +528,7 @@ const releaseFiles = (release: Record<string, unknown>) =>
 export const saveProduct = defineMcpTool<never, AgentContext>({
   name: 'save_product',
   title: 'Draft a download product',
-  description: `Makes a new download product as a draft, or changes one that is still a draft: its title, slug, summary, description and price. Leave product_id out to make one (title and price needed; the slug comes from the title when left out), or send it to change only the fields you send. The price is in the currency’s smallest unit: fixed takes amount, pwyw (the buyer chooses) takes a minimum and optionally a suggested and a highest amount, free takes only currency. A free price makes a free download and any other a paid download, and a product’s kind can’t change later: a download stays fixed or pwyw, a free download stays free. A product that is already out is changed only by the creator, in Levuche. ${DRAFT_ONLY}`,
+  description: `Makes a new download product as a draft, or changes one that is still a draft: its title, slug, summary, description and price. Leave product_id out to make one (title and price needed; the slug comes from the title when left out), or send it to change only the fields you send. The price is in the currency’s smallest unit: fixed takes amount, pwyw (the buyer chooses) takes a minimum and optionally a suggested and a highest amount, free takes only currency. A free price makes a free download and any other a paid download, and a product’s kind can’t change later: a download stays fixed or pwyw, a free download stays free. A product that is already out is changed only by the creator, in Levuche. The answer gives its product_id, which prepare_release and pick_product take. ${DRAFT_ONLY}`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -521,14 +537,28 @@ export const saveProduct = defineMcpTool<never, AgentContext>({
         ...productIdInput,
         description: 'The draft product to change. Leave out to make one.',
       },
-      title: { type: 'string', maxLength: PRODUCT_LIMITS.title },
+      title: {
+        type: 'string',
+        maxLength: PRODUCT_LIMITS.title,
+        description: `The product’s name, as buyers see it. At most ${PRODUCT_LIMITS.title} characters.`,
+      },
       slug: {
         type: 'string',
         maxLength: PRODUCT_LIMITS.slug,
         pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+        description:
+          'Its short name, as spring-guide: small letters, numbers and single dashes. Made from the title when left out.',
       },
-      summary: { type: 'string', maxLength: PRODUCT_LIMITS.summary },
-      description: { type: 'string', maxLength: PRODUCT_LIMITS.description },
+      summary: {
+        type: 'string',
+        maxLength: PRODUCT_LIMITS.summary,
+        description: `What it is, in a line or two. A section with no detail of its own shows this. At most ${PRODUCT_LIMITS.summary} characters.`,
+      },
+      description: {
+        type: 'string',
+        maxLength: PRODUCT_LIMITS.description,
+        description: `What the buyer gets, in full. At most ${PRODUCT_LIMITS.description} characters.`,
+      },
       price: priceInput,
     },
     required: ['site_id'],
@@ -807,7 +837,7 @@ export const uploadProductFile = defineMcpTool<never, AgentContext>({
 export const prepareRelease = defineMcpTool<never, AgentContext>({
   name: 'prepare_release',
   title: 'Prepare a release of a product’s files',
-  description: `Puts uploaded files in a new draft release of a download product’s files, with a version and optional notes. A draft product that has no files yet gets them set up first. The release isn’t published: buyers get its files only after the creator publishes it, in Levuche. A product that is already out and has no files yet is set up by the creator, in Levuche.`,
+  description: `Puts uploaded files in a new draft release of a download product’s files, with a version and optional notes. A draft product that has no files yet gets them set up first. The release isn’t published: buyers get its files only after the creator publishes it, in Levuche. A product that is already out and has no files yet is set up by the creator, in Levuche. The releases a product has are in get_product, and its words and price are changed with save_product.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -917,7 +947,7 @@ export const pickProductTool = defineMcpTool<never, AgentContext>({
   name: 'pick_product',
   title: 'Show a product in a selling section',
   description:
-    'Sets the download product a Featured product, Product in a list or Free download section of the draft shows, or takes it off (product_id null). The product has to be one of the page’s own downloads with a price, or for a Free download one of its free downloads; a draft product is fine. The section shows the product’s own price, never a typed one, and a section with no title takes the product’s, and one with no detail its summary. This changes only the draft section: only the creator offers it to buyers and publishes, in Levuche.',
+    'Chooses the download product that one selling section of the draft shows: a Featured product, Product in a list or Free download section. product_id null takes it off. The product has to be one of the page’s own downloads with a price, or for a Free download one of its free downloads; a draft product is fine. The section shows the product’s own price, never a typed one, and a section with no title takes the product’s, and one with no detail its summary. This changes only the draft section: only the creator offers it to buyers and publishes, in Levuche. The section’s other settings are changed with update_section and the product itself with save_product. Any other kind of selling section gets its product from the creator, in Levuche.',
   inputSchema: {
     type: 'object',
     properties: {

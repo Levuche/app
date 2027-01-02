@@ -83,7 +83,7 @@ const answer = (
 export const uploadPicture = defineMcpTool<never, AgentContext>({
   name: 'upload_picture',
   title: 'Add a picture to the page',
-  description: `Keeps a picture in the site's own pictures and gives back its Levuche address for a picture setting. Send the picture's file as data (base64), or a public web address as url to copy it from: one of the two. JPEG, PNG or WebP, at most ${megabytes(MAX_PICTURE_BYTES)} and ${MAX_SIDE} pixels a side; camera and location data are taken out. For pictures the creator owns or may use. The same request_key sent again answers with the same picture, never a second one.`,
+  description: `Keeps a picture in the site's own pictures and gives back its Levuche address for a picture setting. Send the picture's file as data (base64), or a public web address as url to copy it from: one of the two. JPEG, PNG or WebP, at most ${megabytes(MAX_PICTURE_BYTES)} and ${MAX_SIDE} pixels a side; camera and location data are taken out. For pictures the creator owns or may use. The same request_key sent again answers with the same picture, never a second one. A font is added with upload_font, and a file buyers get with upload_product_file.`,
   inputSchema: {
     type: 'object',
     properties: {

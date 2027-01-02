@@ -567,7 +567,7 @@ export const getDesign = defineMcpTool<never, AgentContext>({
   name: 'get_design',
   title: 'Read a site’s design',
   description:
-    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, fonts, text size, colours, page background, how sections appear and what links do under the pointer, page width, space between sections and exact corners), each page’s layout, the site’s search and sharing words, sharing picture, browser bar colour and icon, and every choice set_design, set_page_layout and set_sharing take.',
+    'Reads the site’s design as the editor’s Design tab shows it (look, light or dark, fonts, text size, colours, page background, how sections appear and what links do under the pointer, page width, space between sections and exact corners), each page’s layout, the site’s search and sharing words, sharing picture, browser bar colour and icon, and every choice set_design, set_page_layout and set_sharing take. One section’s own look is in get_page, every font with its letters and weights in list_fonts, and what is wrong with the design in check_design.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -611,7 +611,7 @@ export const getDesign = defineMcpTool<never, AgentContext>({
 export const listFontsTool = defineMcpTool<never, AgentContext>({
   name: 'list_fonts',
   title: 'List the fonts a page can use',
-  description: `Lists every font a site's pages can use, for set_design's fonts and type_scale and a section's font, headingFont and textStyles: fonts every device has (from: device), free fonts Levuche loads (from: free, sent as "g:<id>", with their letters, weights and the ready-made pairs they sit in) and the site's own uploaded fonts (from: own, sent by name; in a text style's family and a rich text font mark as "u:" and the name, such as "u:Inter Tight"). Filter by script (letters: "devanagari" for Hindi or Marathi, "gujarati", "bengali", "tamil", "arabic" for Arabic or Urdu, "japanese"), category (sans, serif, display, handwriting, mono), from, or words in the name. A page loads at most ${FREE_FONT_LIMIT} free font families.`,
+  description: `Lists every font a site's pages can use, for set_design's fonts and type_scale and a section's font, headingFont and textStyles: fonts every device has (from: device), free fonts Levuche loads (from: free, sent as "g:<id>", with their letters, weights and the ready-made pairs they sit in) and the site's own uploaded fonts (from: own, sent by name; in a text style's family and a rich text font mark as "u:" and the name, such as "u:Inter Tight"). Filter by script (letters: "devanagari" for Hindi or Marathi, "gujarati", "bengali", "tamil", "arabic" for Arabic or Urdu, "japanese"), category (sans, serif, display, handwriting, mono), from, or words in the name. A page loads at most ${FREE_FONT_LIMIT} free font families. suggest_font_pairs picks pairs that suit the page instead, and the fonts it has now are in get_design.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -746,12 +746,16 @@ export const setDesign = defineMcpTool<never, AgentContext>({
   name: 'set_design',
   title: 'Change a site’s design',
   description:
-    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. type_scale sets the page’s own text styles for titles, subtitles, body, small print and buttons, which a section’s own textStyles still win over. Fonts can be device fonts (font_list), free fonts loaded from Levuche (catalogue_fonts, as "g:inter"; font_pair sets a ready-made pair) or the site’s own_fonts. Saved in the draft; the creator publishes. get_design lists the choices.',
+    'Changes the site’s design, as the editor’s Design tab does: send only what to change. A new look brings its own colours, fonts, shapes and hover; colours and fonts sent with it go over it, so send hover after look if you want both. entrance (how sections appear) and entrance_when (as the page opens, or as each scrolls into view) stay across looks; they and hover are always still for visitors who ask for less motion. page_width and section_gap stay across looks; card_corners, button_corners, highlight_font, highlight_colour, heading_colour and subheading_colour are cleared by a new look, so send them with or after it. Colours stay readable: words are moved just enough to read on them. custom_css is the site’s own CSS, checked and scoped to the page: one with anything to change is refused with each line to change. section_defaults gives every section one shadow, card style, button style and badge look, which a section’s own setting still wins over. type_scale sets the page’s own text styles for titles, subtitles, body, small print and buttons, which a section’s own textStyles still win over. Fonts can be device fonts (font_list), free fonts loaded from Levuche (catalogue_fonts, as "g:inter"; font_pair sets a ready-made pair) or the site’s own_fonts. Saved in the draft; the creator publishes. get_design lists the choices. One section’s own look is changed with update_section, a page’s columns with set_page_layout and its sharing words with set_sharing.',
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
-      look: { type: 'string', enum: [...SITE_LOOK_NAMES] },
+      look: {
+        type: 'string',
+        enum: [...SITE_LOOK_NAMES],
+        description: 'The ready-made look to start from.',
+      },
       scheme: {
         type: 'string',
         enum: ids(DESIGN_SCHEMES),
@@ -843,6 +847,8 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       background: {
         type: 'string',
         enum: [...ids(PAGE_BACKGROUNDS), 'picture', 'layers'],
+        description:
+          'What is behind the page: plain colour, a pattern, or picture or layers with the setting of that kind.',
       },
       background_layers: LAYERS_SCHEMA,
       picture: {
@@ -850,27 +856,50 @@ export const setDesign = defineMcpTool<never, AgentContext>({
         description:
           'With background picture: a picture this site has, from upload_picture.',
       },
-      picture_cover: { type: 'string', enum: ids(PICTURE_COVERS) },
-      picture_position: { type: 'string', enum: ids(PICTURE_POSITIONS) },
+      picture_cover: {
+        type: 'string',
+        enum: ids(PICTURE_COVERS),
+        description:
+          'How much page colour lies over the picture: light shows the most picture, strong the least.',
+      },
+      picture_position: {
+        type: 'string',
+        enum: ids(PICTURE_POSITIONS),
+        description: 'The part of the picture kept when it is cut to fit.',
+      },
       picture_fade: {
         type: 'string',
         enum: ids(PICTURE_FADES),
         description:
           'The side where the page colour over the picture is strongest, so the words go there; none keeps it even.',
       },
-      picture_blur: { type: 'string', enum: ids(PICTURE_BLURS) },
+      picture_blur: {
+        type: 'string',
+        enum: ids(PICTURE_BLURS),
+        description: 'How blurred the picture is; sharp is not at all.',
+      },
       gradient_angle: {
         type: 'number',
         enum: GRADIENT_ANGLES.map((one) => one.angle),
+        description:
+          'With background gradient: 180 runs down, 135 diagonally, 90 across.',
       },
-      glow_corner: { type: 'string', enum: ids(GLOW_CORNERS) },
+      glow_corner: {
+        type: 'string',
+        enum: ids(GLOW_CORNERS),
+        description: 'Where a glow comes from.',
+      },
       background_drift: {
         type: 'string',
         enum: ids(BACKGROUND_DRIFTS),
         description:
           'For glow, dots, grid or grain: a slow drift that keeps going, with a pause button; none keeps it still.',
       },
-      drift_speed: { type: 'string', enum: ids(DRIFT_SPEED_CHOICES) },
+      drift_speed: {
+        type: 'string',
+        enum: ids(DRIFT_SPEED_CHOICES),
+        description: 'How fast background_drift moves.',
+      },
       page_width: {
         type: ['integer', 'null'],
         minimum: MIN_PAGE_WIDTH,
@@ -1947,13 +1976,18 @@ export const setPageLayout = defineMcpTool<never, AgentContext>({
   name: 'set_page_layout',
   title: 'Change a page’s layout',
   description:
-    'Sets how a page is laid out on a tablet or computer: beside (the profile in a column on the left, the rest beside it) or column (one centred column). Phones always show one column. Leave path out for the home page.',
+    'Sets how a page is laid out on a tablet or computer: beside (the profile in a column on the left, the rest beside it) or column (one centred column). Phones always show one column. Leave path out for the home page. Saved in the draft; the creator publishes. arrange_sections places the sections on the grid a beside page has, reorder_sections sets their order, and set_design changes colours and fonts.',
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
       path: pathInput,
-      layout: { type: 'string', enum: [...PAGE_FRAMES] },
+      layout: {
+        type: 'string',
+        enum: [...PAGE_FRAMES],
+        description:
+          'beside: the profile on the left, the rest beside it. column: one centred column.',
+      },
     },
     required: ['site_id', 'layout'],
     additionalProperties: false,
@@ -2035,15 +2069,21 @@ export const arrangeSections = defineMcpTool<never, AgentContext>({
   name: 'arrange_sections',
   title: 'Arrange a page’s sections on one screen',
   description:
-    'Places a page’s sections on its grid for one screen (phone, tablet or desktop), as the creator does with Arrange in the editor. The grid has 10 columns; each place is a section_id from get_page with x (first column, 0 to 9), y (first row, from 0), w (columns wide, x + w at most 10) and h (rows tall). With the design’s rows on auto (the usual), rows grow to fit what is in them, so h is a share of height, not a fixed size. With rows even (set_design, for a page of tiles), every row is a fixed share of the page’s width and a row on a phone or tablet is two and a half times as tall as one on a computer: a square is 2 wide by 3 tall on a computer and 5 by 3 on a phone or tablet, a wide tile 4 by 3 and 10 by 3, a big square 4 by 6 and 10 by 6. So a computer’s sizes don’t carry over to a tablet or phone: a short section (a link chip, social icons, a button) takes 1 row there and a card 2 or 3, and with more it is drawn with empty room; the answer’s rows and tile_shapes say which applies. Each screen keeps its own arrangement. A section left out is put after the others; one that is too narrow or too wide for its kind is resized, sections that would overlap move down, and gaps close upwards: the answer gives the arrangement as saved and changed lists the sections that moved or were resized. Send places null to go back to the starting arrangement. A profile on top with a grid under it is the profile first, in the middle (on desktop x 3, w 4; on tablet x 1, w 8), and the rest below it: a profile placed away from the sides scrolls with the page. Only pages with the beside layout (set_page_layout) show an arrangement. Leave path out for the home page. Saved in the draft; the creator publishes.',
+    'Places a page’s sections on its grid for one screen (phone, tablet or desktop), as the creator does with Arrange in the editor. The grid has 10 columns; each place is a section_id from get_page with x (first column, 0 to 9), y (first row, from 0), w (columns wide, x + w at most 10) and h (rows tall). With the design’s rows on auto (the usual), rows grow to fit what is in them, so h is a share of height, not a fixed size. With rows even (set_design, for a page of tiles), every row is a fixed share of the page’s width and a row on a phone or tablet is two and a half times as tall as one on a computer: a square is 2 wide by 3 tall on a computer and 5 by 3 on a phone or tablet, a wide tile 4 by 3 and 10 by 3, a big square 4 by 6 and 10 by 6. So a computer’s sizes don’t carry over to a tablet or phone: a short section (a link chip, social icons, a button) takes 1 row there and a card 2 or 3, and with more it is drawn with empty room; the answer’s rows and tile_shapes say which applies. Each screen keeps its own arrangement. A section left out is put after the others; one that is too narrow or too wide for its kind is resized, sections that would overlap move down, and gaps close upwards: the answer gives the arrangement as saved and changed lists the sections that moved or were resized. Send places null to go back to the starting arrangement. A profile on top with a grid under it is the profile first, in the middle (on desktop x 3, w 4; on tablet x 1, w 8), and the rest below it: a profile placed away from the sides scrolls with the page. Only pages with the beside layout (set_page_layout) show an arrangement. Leave path out for the home page. Saved in the draft; the creator publishes. reorder_sections sets the plain order of a page’s sections.',
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
       path: pathInput,
-      screen: { type: 'string', enum: [...ARRANGE_SCREENS] },
+      screen: {
+        type: 'string',
+        enum: [...ARRANGE_SCREENS],
+        description: 'The screen this arrangement is for.',
+      },
       places: {
         type: ['array', 'null'],
+        description:
+          'Each section’s place on the 10-column grid, or null for the starting arrangement.',
         items: {
           type: 'object',
           properties: {
@@ -2166,17 +2206,26 @@ export const arrangeSections = defineMcpTool<never, AgentContext>({
 export const setSharing = defineMcpTool<never, AgentContext>({
   name: 'set_sharing',
   title: 'Change how the site looks when shared',
-  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), the picture shown with its link, the colour of the browser bar on phones, the site's icon, and whether links to other sites are tagged so they can see visitors came from this page (utm_source=levuche, utm_medium=referral, utm_campaign=<the page's handle>, utm_content=<the section's type>; on for new pages). Pictures are addresses from upload_picture. Send only what to change; null takes a picture or the colour away. Saved in the draft; the creator publishes.`,
+  description: `Sets the title and description search engines and apps show for the site (up to ${MAX_SHARE_TITLE} and ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's name and tagline), the picture shown with its link, the colour of the browser bar on phones, the site's icon, and whether links to other sites are tagged so they can see visitors came from this page (utm_source=levuche, utm_medium=referral, utm_campaign=<the page's handle>, utm_content=<the section's type>; on for new pages). Pictures are addresses from upload_picture. Send only what to change; null takes a picture or the colour away. Saved in the draft; the creator publishes. The title and description of a page other than Home are set with update_page.`,
   inputSchema: {
     type: 'object',
     properties: {
       site_id: siteIdInput,
-      title: { type: ['string', 'null'], maxLength: MAX_SHARE_TITLE },
+      title: {
+        type: ['string', 'null'],
+        maxLength: MAX_SHARE_TITLE,
+        description: `The title in search and on a shared link. At most ${MAX_SHARE_TITLE} characters; null goes back to the profile's name.`,
+      },
       description: {
         type: ['string', 'null'],
         maxLength: MAX_SHARE_DESCRIPTION,
+        description: `The line or two under it. At most ${MAX_SHARE_DESCRIPTION} characters; null goes back to the profile's tagline.`,
       },
-      tag_links: { type: 'boolean' },
+      tag_links: {
+        type: 'boolean',
+        description:
+          'Whether links to other sites carry utm tags naming this page.',
+      },
       picture: {
         type: ['string', 'null'],
         description:
@@ -2360,7 +2409,7 @@ export const checkCustomCss = defineMcpTool<never, AgentContext>({
   name: 'check_custom_css',
   title: 'Check custom CSS without saving it',
   description:
-    "Checks CSS for a page (set_design’s custom_css) or one section (its customCss setting) and gives back what Levuche would refuse, line by line, with the same words those tools use. Saves nothing. A section’s CSS can reach its parts by name, as [data-part='title']: get_section_schema lists each section’s parts.",
+    "Checks CSS for a page (set_design’s custom_css) or one section (its customCss setting) and gives back what Levuche would refuse, line by line, with the same words those tools use. Saves nothing: set_design and update_section save it. A section’s CSS can reach its parts by name, as [data-part='title']: get_section_schema lists each section’s parts.",
   inputSchema: {
     type: 'object',
     properties: {

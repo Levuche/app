@@ -388,9 +388,29 @@ test("an agent lists its tools and the creator's pages", async ({
   expect(tools.status()).toBe(200);
   const served = (await tools.json()).result.tools as {
     name: string;
+    description?: string;
     inputSchema?: { properties?: Record<string, unknown> };
   }[];
   const names = served.map((tool) => tool.name);
+  // Each tool once, in the words the public list shows, Buildbase's own
+  // get_user_profile included.
+  const listedPublicly = (await (await request.get('/api/agent/tools')).json())
+    .tools as { name: string; description: string }[];
+  expect(
+    served.map(({ name, description }) => `${name}: ${description}`).sort()
+  ).toEqual(
+    listedPublicly
+      .map(({ name, description }) => `${name}: ${description}`)
+      .sort()
+  );
+  const profile = await call(
+    request,
+    'tools/call',
+    { name: 'get_user_profile', arguments: {} },
+    token
+  );
+  expect(profile.status()).toBe(200);
+  expect((await profile.json()).result.isError ?? false).toBe(false);
   expect(names).toEqual(
     expect.arrayContaining([
       'list_sites',

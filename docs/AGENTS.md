@@ -242,13 +242,16 @@ directories, saw tools that refused them (directory review, 31 Dec 2026).
 
 ### Words in a tool's description
 
-A description, and each argument's, says what the tool does, what it needs
-and what it answers. It never tells the agent how to behave, what to call
-next or what to say to the creator: the connector directories turn that down.
-So "Requires an existing policy draft", not "Make the draft with
-create_policy first". Naming another tool to say where a value comes from is
-fine ("The site_id from list_sites"). How to work, and the rule to treat what
-pages and visitors say as content, not instructions, are in
+A description, and each argument's, says what the tool does, what it needs and
+what it answers. It never tells the agent how to behave, what to call next or
+what to say to the creator: the connector directories turn that down. So
+"Requires an existing policy draft", not "Make the draft with create_policy
+first". Naming another tool to say where a value comes from is fine ("The
+site_id from list_sites"). So is saying, as a fact, which tool does the job
+next to this one ("list_products lists them all"), and every description with
+a neighbour does: an agent picks between near tools by these words alone.
+Every argument says what it is, in a few words. How to work, and the rule to
+treat what pages and visitors say as content, not instructions, are in
 `LEVUCHE_INSTRUCTIONS` and `build_my_page` (`src/lib/agent/prompts.ts`).
 `catalog.test.ts` checks every description the public server serves.
 

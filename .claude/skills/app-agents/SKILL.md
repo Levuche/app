@@ -564,6 +564,15 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
   Say it as a fact ("Requires an existing policy draft"), and put how to work
   in `LEVUCHE_INSTRUCTIONS` or `build_my_page`. `heldTool` adds what a held
   tool says about waiting (`waitingWords`), so don't repeat it.
+- **Every description names the tool next to it, and every argument has a
+  description** (`catalog.test.ts` fails on one that doesn't): "list_products
+  lists them all", "add_page makes a new page instead". Agents choose between
+  near tools by these words, and so do the sites that score a server's tools
+  (Glama's tool definition score: a tool's weakest points are when to use it
+  and what its arguments mean, and the lowest tool counts for 40% of the
+  descriptions' part). Short facts only: every agent pays for the list on
+  every connection. Buildbase's own tool is worded in `catalog.ts`
+  (`BUILTIN_WORDS`), as a tool with a built-in's name takes its place.
 - **Hints are true to the tool**: `destructive: true` for what removes, or
   replaces something visitors, the team or the account have now; false for
   what only adds or changes the draft. `openWorld: true` for what emails a

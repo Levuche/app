@@ -167,7 +167,7 @@ export const listTeam = defineMcpTool<never, AgentContext>({
   name: 'list_team',
   title: 'See who works on a page',
   description:
-    'The page’s teammates (user_id, name, email, role, which one is the page’s owner and which one is the creator you act for) and the invitations still waiting. Only the owner and admins of the page can see the team.',
+    'Lists who works on a page: its teammates (user_id, name, email, role, which one is the page’s owner and which one is the creator you act for) and the invitations still waiting. change_team_role and remove_from_team take a user_id from here, and withdraw_invitation an invitation_id; invite_to_team adds someone. Only the owner and admins of the page can see the team.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -199,7 +199,7 @@ export const inviteToTeam: HeldAction = {
   group: 'team',
   title: 'Invite someone to work on a page',
   description:
-    'Emails someone an invitation to join the page’s team with a role. Only the owner or an admin of the page can.',
+    'Emails someone an invitation to join the page’s team with a role. Someone already on the team or invited is refused: change_team_role changes a teammate’s role, and withdraw_invitation takes back an invitation. Only the owner or an admin of the page can.',
   properties: {
     site_id: siteIdInput,
     email: {
@@ -308,7 +308,7 @@ export const changeTeamRole: HeldAction = {
   group: 'team',
   title: 'Change what a teammate can do',
   description:
-    'Gives a teammate another role on the page. Only the owner or an admin of the page can, and never for the creator themselves.',
+    'Gives a teammate another role on the page. remove_from_team takes them off it. Only the owner or an admin of the page can, and never for the creator themselves.',
   properties: { site_id: siteIdInput, user_id: USER_INPUT, role: ROLE_INPUT },
   required: ['site_id', 'user_id', 'role'],
   destructive: true,
@@ -353,7 +353,7 @@ export const removeFromTeam: HeldAction = {
   group: 'team',
   title: 'Remove a teammate',
   description:
-    'Takes someone off the page’s team, so they can no longer open it in Levuche. Only the owner or an admin of the page can, and never the creator themselves.',
+    'Takes someone off the page’s team, so they can no longer open it in Levuche. change_team_role lets them do less instead. Only the owner or an admin of the page can, and never the creator themselves.',
   properties: { site_id: siteIdInput, user_id: USER_INPUT },
   required: ['site_id', 'user_id'],
   destructive: true,
@@ -419,7 +419,7 @@ export const withdrawInvitation: HeldAction = {
   group: 'team',
   title: 'Withdraw an invitation',
   description:
-    'Withdraws an invitation that hasn’t been accepted, so its link stops working. Only the owner or an admin of the page can.',
+    'Withdraws an invitation that hasn’t been accepted, so its link stops working. Someone who has joined is taken off with remove_from_team. Only the owner or an admin of the page can.',
   properties: {
     site_id: siteIdInput,
     invitation_id: {

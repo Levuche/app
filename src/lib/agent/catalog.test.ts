@@ -254,6 +254,42 @@ test('no description tells the agent how to behave or to call another tool', () 
     );
 });
 
+/**
+ * An agent choosing between near tools reads only their descriptions, so
+ * each one names the tool that does the neighbouring job (docs/AGENTS.md,
+ * "Words in a tool's description").
+ */
+test('every tool says which tool does the job next to its own', () => {
+  const names = catalog.tools.map((tool) => tool.name);
+  const alone = catalog.tools
+    .filter(
+      (tool) =>
+        !names.some(
+          (name) =>
+            name !== tool.name &&
+            name.includes('_') &&
+            new RegExp(`\\b${name}\\b`).test(tool.description)
+        )
+    )
+    .map((tool) => tool.name);
+  // Nothing else talks to the Levuche team.
+  assert.deepEqual(alone, ['ask_to_look_again']);
+});
+
+test('every argument says what it is', () => {
+  const unsaid = catalog.tools.flatMap((tool) =>
+    Object.entries(
+      (tool.input_schema as { properties: Record<string, object> }).properties
+    )
+      .filter(
+        ([, schema]) =>
+          !('description' in schema && typeof schema.description === 'string')
+      )
+      .map(([name]) => `${tool.name}: ${name}`)
+  );
+  assert.deepEqual(unsaid, []);
+});
+
 test('a first sign-in asks for every permission a tool needs (#742)', async () => {
   const { SIGN_IN_SCOPES } = await import('./held.ts');
   const needed = new Set(agentTools.flatMap((tool) => tool.requiredScopes));

@@ -349,7 +349,7 @@ export const getRequest = defineMcpTool<never, AgentContext>({
   name: 'get_request',
   title: 'See what came of a request',
   description:
-    'What came of a request you made with a tool that may wait for the creator: waiting_for_creator (with confirm_url), done (with outcome), failed, declined, expired or cancelled. Only your own requests.',
+    'Reads what came of one request, by the request_id from a tool that may wait for the creator, such as publish_draft or create_site. status is waiting_for_creator, with the confirm_url where the creator answers it, until it is done (with outcome), failed, declined, expired or cancelled, which don’t change again. It doesn’t confirm, cancel or repeat a request: the same call with the same request_key only answers with the same one. Only your own requests.',
   inputSchema: {
     type: 'object',
     properties: {

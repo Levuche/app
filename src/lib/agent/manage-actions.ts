@@ -113,7 +113,7 @@ export const createSite: HeldAction = {
   group: 'manage',
   title: 'Make a new page',
   description:
-    'Makes a new, unpublished page with a name and an address, starting with Levuche’s first sections. It answers with its site_id.',
+    'Makes a new site for the creator: an unpublished page with a name and a levuche.page address of its own, starting with Levuche’s first sections. The answer gives its site_id. add_page adds a page, such as Shop, to a site the creator already has, and copy_page copies one.',
   properties: {
     name: {
       type: 'string',
@@ -173,7 +173,7 @@ export const changeAddress: HeldAction = {
   tool: 'change_address',
   group: 'manage',
   title: 'Change a page’s address',
-  description: `Gives the page a new address on levuche.page. The old one sends visitors on to the new one for ${HOLD_DAYS} days, then anyone can take it. Only the owner or an admin of the page can.`,
+  description: `Gives the page a new address on levuche.page. The old one sends visitors on to the new one for ${HOLD_DAYS} days, then anyone can take it. A page inside the site gets its address from update_page. Only the owner or an admin of the page can.`,
   properties: { site_id: siteIdInput, handle: HANDLE_INPUT },
   required: ['site_id', 'handle'],
   destructive: true,
@@ -236,7 +236,7 @@ export const setPreviewLink: HeldAction = {
   group: 'manage',
   title: 'Make or end the preview link',
   description:
-    'Makes a preview link to the draft that anyone with the link can open until it ends, a day or a week from now, marked as a preview, where forms don’t send; or ends it now. A new link ends the one before. The creator finds and shares the link in Settings; it isn’t given to agents.',
+    'Makes a preview link to the draft that anyone with the link can open until it ends, a day or a week from now, marked as a preview, where forms don’t send; or ends it now. A new link ends the one before. The creator finds and shares the link in Settings; it isn’t given to agents. A short address that lasts, for the live page, is made with create_short_link.',
   properties: {
     site_id: siteIdInput,
     on: {
@@ -458,7 +458,7 @@ export const restoreSite: HeldAction = {
   tool: 'restore_site',
   group: 'delete',
   title: 'Bring a deleted page back',
-  description: `Brings a deleted page back as it was, live again if it was live, within ${RESTORE_DAYS} days of deleting it. Only the page’s owner can.`,
+  description: `Brings a deleted page back as it was, live again if it was live, within ${RESTORE_DAYS} days of deleting it. A page taken off a site’s draft comes back with put_back_page, and one taken offline with set_offline. Only the page’s owner can.`,
   properties: { site_id: siteIdInput },
   required: ['site_id'],
   destructive: false,

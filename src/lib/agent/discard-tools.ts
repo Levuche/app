@@ -82,7 +82,7 @@ export const listDraftChanges = defineMcpTool<never, AgentContext>({
   name: 'list_draft_changes',
   title: 'List what the draft changes',
   description:
-    'Lists each part of the draft that differs from the live version, as the creator’s Publish screen shows it under What changed: sections added, changed or removed, the order of sections, the design and so on. Each has a change_key for discard_draft_changes, and seen says which draft you read. can_put_back says whether the last discard can still be undone with put_back_discarded_changes. A page that isn’t live yet has no changes to list.',
+    'Lists each part of the draft that differs from the live version, as the creator’s Publish screen shows it under What changed: sections added, changed or removed, the order of sections, the design and so on. Each has a change_key for discard_draft_changes, and seen says which draft you read. can_put_back says whether the last discard can still be undone with put_back_discarded_changes. A page that isn’t live yet has no changes to list. Written policies have drafts of their own, in list_policies, and publish_site says whether the draft is ready to publish.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },

@@ -199,7 +199,7 @@ const CHANGES = {
 export const listPages = defineMcpTool<never, AgentContext>({
   name: 'list_pages',
   title: 'List a site’s pages',
-  description: `Lists the pages of a site’s draft in the menu’s order, Home first: each one’s page_id, name, path (what get_page, add_section and the other tools take), address, place, whether it is in the menu and whether visitors can open it now. Also the removed ones, which put_back_page brings back until the next publish. A site holds up to ${MAX_PAGES} pages. can_add says whether add_page and copy_page can make another.`,
+  description: `Lists the pages of a site’s draft in the menu’s order, Home first: each one’s page_id, name, path (what get_page, add_section and the other tools take), address, place, whether it is in the menu and whether visitors can open it now. Also the removed ones, which put_back_page brings back until the next publish. A site holds up to ${MAX_PAGES} pages. can_add says whether add_page and copy_page can make another. What is on a page is in get_page, and the sites themselves are in list_sites.`,
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput },
@@ -223,7 +223,7 @@ export const listPages = defineMcpTool<never, AgentContext>({
 export const addPage = defineMcpTool<never, AgentContext>({
   name: 'add_page',
   title: 'Add a page to a site',
-  description: `Adds a page to the draft of a site the creator already has, after its other pages, such as Shop or About. It opens with a heading of its name (an About page with a contact form too); the answer gives its path, which add_section takes. It is out of the menu unless in_menu is true. A site holds up to ${MAX_PAGES} pages, and the design and footer are the site’s, the same on each. Going live with several pages costs more than one. create_site makes a site of its own instead.`,
+  description: `Adds a page to the draft of a site the creator already has, after its other pages, such as Shop or About. It opens with a heading of its name (an About page with a contact form too); the answer gives its path, which add_section takes. It is out of the menu unless in_menu is true. A site holds up to ${MAX_PAGES} pages, and the design and footer are the site’s, the same on each. Going live with several pages costs more than one. create_site makes a site of its own instead, and copy_page starts from a page the site has.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -300,7 +300,7 @@ export const copyPage = defineMcpTool<never, AgentContext>({
   name: 'copy_page',
   title: 'Copy a page of a site',
   description:
-    'Copies a page of the draft with its sections and where they are placed, right after the page it copies, under a free name and address, out of the menu. A section that sells comes without its product. update_page changes its name and address and puts it in the menu. Going live with several pages costs more than one.',
+    'Copies a page of the draft with its sections and where they are placed, right after the page it copies, under a free name and address (the answer gives them), out of the menu. A section that sells comes without its product. update_page changes its name and address and puts it in the menu; add_page makes a new page instead. Going live with several pages costs more than one.',
   inputSchema: {
     type: 'object',
     properties: { site_id: siteIdInput, path: pathInput },
@@ -333,7 +333,7 @@ export const updatePage = defineMcpTool<never, AgentContext>({
   name: 'update_page',
   title: 'Name, show or move a page',
   description:
-    'Changes a page of the draft: its name, its address, whether it is in the menu, its place among the pages, and the title and description its link shows when shared and in search. Send only what to change. Home can be renamed, but keeps its address and stays first and in the menu. Once published, an old address sends visitors on to the new one. Home’s title and description are set with set_sharing. Its layout and sections aren’t changed here.',
+    'Changes a page of the draft: its name, its address, whether it is in the menu, its place among the pages, and the title and description its link shows when shared and in search. Send only what to change. Home can be renamed, but keeps its address and stays first and in the menu. Once published, an old address sends visitors on to the new one. Home’s title and description are set with set_sharing. Its layout is changed with set_page_layout, and its sections with update_section.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -568,7 +568,7 @@ export const putBackPage = defineMcpTool<never, AgentContext>({
   name: 'put_back_page',
   title: 'Put a removed page back',
   description:
-    'Brings back a page that was removed from the draft and not published since, with everything on it. If another page took its address meanwhile, it gets a free one.',
+    'Brings back a page that was taken off a site’s draft (remove_page), with everything on it, as long as the creator hasn’t published since. If another page took its address meanwhile, it gets a free one; the answer gives it. restore_site brings back a whole deleted site, and put_back_discarded_changes undoes a discard.',
   inputSchema: {
     type: 'object',
     properties: {

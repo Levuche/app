@@ -153,7 +153,7 @@ export const publishDraft: HeldAction = {
   group: 'live',
   title: 'Publish the page',
   description:
-    'Publishes the draft as the live page’s next version. Fails with a list of problems if the draft does not pass the Publish checks. The page has to be bought already, and a page that sells is published only by the creator, in Levuche.',
+    'Publishes the draft as the live page’s next version. Fails with a list of problems if the draft does not pass the Publish checks. The page has to be bought already, and a page that sells is published only by the creator, in Levuche. publish_site checks the draft and publishes nothing; publish_policy publishes one policy alone.',
   properties: {
     site_id: siteIdInput,
     note: {
@@ -354,7 +354,7 @@ export const setOffline: HeldAction = {
   group: 'live',
   title: 'Take the page offline, or back online',
   description:
-    'Takes the live page offline (visitors see that it’s offline) or puts it back online with the version it had. Only the owner or an admin of the page can.',
+    'Takes the live page offline (visitors see that it’s offline) or puts it back online with the version it had. set_hidden_from_search leaves it open and only keeps it out of search, and delete_site removes it. Only the owner or an admin of the page can.',
   properties: {
     site_id: siteIdInput,
     offline: {
@@ -391,7 +391,7 @@ export const setHiddenFromSearch: HeldAction = {
   group: 'live',
   title: 'Hide the page from search engines',
   description:
-    'Asks search engines not to list the page, or lets them list it again. It applies to the live page at once, with no publish.',
+    'Asks search engines not to list the page, or lets them list it again. It applies to the live page at once, with no publish. Anyone with the address can still open the page: set_offline closes it to visitors, and set_sharing changes the words search shows.',
   properties: {
     site_id: siteIdInput,
     hidden: {
