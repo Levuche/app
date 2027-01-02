@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
 } from 'react';
+import Link from 'next/link';
 import { cn } from '@levuche/kit';
 import {
   CheckIcon,
@@ -14,7 +15,6 @@ import {
   DotsIcon,
   FolderIcon,
   GripIcon,
-  PencilIcon,
   PlayIcon,
   PlusIcon,
   QuestionIcon,
@@ -24,6 +24,7 @@ import { Tip } from '@/components/app-ui/tooltip';
 import { IconButton } from '@/components/icon-button';
 import type { Drop } from '@/lib/courses/builder/outline';
 import type { OutlineItem } from '@/lib/courses/builder/outline-queue';
+import { buttonClasses } from '@/lib/button';
 import { COURSE_WORDS } from '@/lib/courses-copy';
 
 const WORDS = COURSE_WORDS.outline;
@@ -63,6 +64,7 @@ export const OutlineRow = memo(function OutlineRow({
   drop,
   carried,
   timed,
+  href,
   asks,
 }: {
   /** What stays the same while a new line gets its id. */
@@ -77,6 +79,8 @@ export const OutlineRow = memo(function OutlineRow({
   carried: boolean;
   /** It opens later than the course does. */
   timed: boolean;
+  /** Its own screen; none for a section, or a line that isn't saved yet. */
+  href: string | null;
   asks: RowAsks;
 }) {
   const { id, title, kind, rules } = item;
@@ -168,7 +172,17 @@ export const OutlineRow = memo(function OutlineRow({
                   {COURSE_WORDS.itemKinds[kind]}:{' '}
                 </span>
               )}
-              {title}
+              {href ? (
+                <Link
+                  href={href}
+                  data-open-lesson
+                  className="text-lv-text inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+                >
+                  {title}
+                </Link>
+              ) : (
+                title
+              )}
             </span>
           )}
           {rules.label ? <StatusChip>{rules.label}</StatusChip> : null}
@@ -197,16 +211,16 @@ export const OutlineRow = memo(function OutlineRow({
               onClick={() => asks.addIn(id)}
               data-add-in
             />
-          ) : (
-            <span className="max-sm:hidden">
-              <IconButton
-                label={`${WORDS.rename}: ${title}`}
-                tip={WORDS.rename}
-                icon={<PencilIcon size={16} />}
-                onClick={() => asks.rename(id)}
-              />
-            </span>
-          )}
+          ) : href ? (
+            <Link
+              href={href}
+              data-open-lesson
+              aria-label={WORDS.openOne(title)}
+              className={buttonClasses('quiet', undefined, 'sm')}
+            >
+              {WORDS.openTip}
+            </Link>
+          ) : null}
           <IconButton
             label={WORDS.more(title)}
             aria-haspopup="menu"

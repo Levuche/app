@@ -87,3 +87,11 @@ export function waitWords(
       return WORDS.unknown;
   }
 }
+
+/** How long something plays: "12 minutes", "1 h 5 min". */
+export function lengthWords(seconds: number): string {
+  const { minutes, hours, under } = COURSE_WORDS.lesson;
+  const all = Math.round(seconds / 60);
+  if (all < 1) return under;
+  return all < 60 ? minutes(all) : hours(Math.floor(all / 60), all % 60);
+}

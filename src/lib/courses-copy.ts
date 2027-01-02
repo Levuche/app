@@ -4,8 +4,12 @@
  * a baker who teaches baking reads them. No price, no fee, and nothing that
  * says how long access lasts: tiers do (courses-copy.test.ts).
  */
+import type { PublishCode } from './courses/publish-rules.ts';
+import type { ChangeKind } from './courses/release-changes.ts';
+import type { QuestionTrouble } from './courses/marking.ts';
 import type {
   AVAILABILITY_KINDS,
+  BLOCK_KINDS,
   CLOCKS,
   COMPLETION_KINDS,
   COURSE_STATES,
@@ -13,6 +17,8 @@ import type {
   LEVELS,
   ProblemKind,
   PURPOSES,
+  QUESTION_KINDS,
+  SHOW_ANSWERS,
   SUBJECTS,
   TEACHER_CONTACTS,
   TEACHING_KINDS,
@@ -78,6 +84,8 @@ export const COURSE_WORDS = {
     'has-people':
       'People have this course, so it can’t be deleted. You can close it to new buyers.',
     taken: 'Another course has that already.',
+    'taken-down':
+      'Levuche took this course down, so it can’t be published. Write to us about it.',
   },
   /** One thing wrong with one box. */
   problems: {
@@ -195,6 +203,7 @@ export const COURSE_WORDS = {
     details: 'Details',
     schedule: 'When lessons open',
     finish: 'Finishing',
+    publish: 'Publish',
   },
 
   itemKinds: {
@@ -241,6 +250,8 @@ export const COURSE_WORDS = {
     handle: (title: string) => `Move ${title}`,
     handleHint: 'Drag, or hold Alt and press an arrow key',
     more: (title: string) => `More for ${title}`,
+    openOne: (title: string) => `Open ${title}`,
+    openTip: 'Open',
     rename: 'Rename',
     renameLabel: (title: string) => `New name for ${title}`,
     settings: 'Settings',
@@ -583,6 +594,501 @@ export const COURSE_WORDS = {
     sent: 'When they send it',
     approved: 'When you say it’s good',
   } satisfies OfNow<typeof COMPLETION_KINDS>,
+
+  /** A lesson, quiz or assignment while it's written. */
+  lesson: {
+    back: 'All lessons',
+    title: {
+      lesson: 'Lesson',
+      quiz: 'Quiz',
+      assignment: 'Assignment',
+    },
+    name: 'Name',
+    empty: 'Nothing in it yet.',
+    newer:
+      'Part of this was made with a newer Levuche, so it can’t be changed here. Nothing in it is lost.',
+    readOnly: 'this lesson',
+    textStart: 'Write here',
+    addVideo: 'Add a video',
+    addMore: 'Add something else',
+    add: 'Add',
+    addHere: 'Add something here',
+    addTo: 'What do you want to add?',
+    length: (words: string) => `${words} of video and sound`,
+    minutes: (n: number) => (n === 1 ? '1 minute' : `${n} minutes`),
+    hours: (h: number, m: number) => (m ? `${h} h ${m} min` : `${h} h`),
+    under: 'Less than a minute',
+    parts: {
+      text: 'Text',
+      video: 'Video',
+      audio: 'Sound',
+      pdf: 'PDF',
+      file: 'File',
+      picture: 'Picture',
+      checklist: 'Checklist',
+      question: 'Question to check yourself',
+      link: 'Link',
+      embed: 'Video or player from another place',
+      code_text: 'Code',
+      callout: 'Boxed remark',
+      item_ref: 'Link to another lesson',
+    } satisfies OfNow<typeof BLOCK_KINDS>,
+    deletedPart: 'a part that was deleted',
+    partOf: (kind: string, n: number) => `${kind}, part ${n}`,
+    hints: {
+      text: 'Words, lists, a table, a quote',
+      video: 'From your device. Captions come by themselves',
+      audio: 'A podcast, music, a spoken lesson',
+      pdf: 'People read it in the lesson',
+      file: 'Anything people download',
+      picture: 'A photo or a drawing',
+      checklist: 'Things to tick off',
+      question: 'Answered at once, never counted',
+      link: 'To another page',
+      embed: 'Such as Vimeo or Spotify',
+    },
+    handle: (name: string) => `Move ${name}`,
+    handleHint: 'Drag, or hold Alt and press the up or down arrow',
+    more: (name: string) => `More for ${name}`,
+    up: 'Move up',
+    down: 'Move down',
+    copy: 'Duplicate',
+    copied: 'Duplicated',
+    remove: 'Delete',
+    removed: (name: string) => `Deleted ${name}`,
+    removedDetail: 'You can put it back.',
+    putBack: 'Put back',
+    isBack: (name: string) => `${name} is back`,
+    undo: 'Undo delete',
+    movedTo: (name: string, n: number, of: number) =>
+      `${name} is now ${n} of ${of}.`,
+    cantMove: 'It can’t go further that way.',
+    added: (name: string) => `Added ${name}.`,
+    notSaved: 'Not saved yet.',
+    bothIn: 'Someone else changed this lesson too. Now it shows both changes.',
+    gone: 'Someone deleted this lesson. Copy what you need from here, or put it back under Deleted lessons.',
+    tooLong: 'This lesson is very long. Split it into two.',
+  },
+
+  textBox: {
+    label: 'Text',
+    bar: 'How the words look',
+    style: 'Kind of line',
+    styles: {
+      paragraph: 'Words',
+      heading2: 'Heading',
+      heading3: 'Small heading',
+    },
+    bold: 'Bold',
+    italic: 'Italic',
+    underline: 'Underline',
+    strike: 'Struck through',
+    highlight: 'Highlight',
+    code: 'Code in a line',
+    bullets: 'Bullet list',
+    numbers: 'Numbered list',
+    link: 'Link',
+    linkTo: 'Link to',
+    linkAdd: 'Add link',
+    cancel: 'Cancel',
+    insert: 'More for this text',
+    quote: 'Quote',
+    callouts: {
+      note: 'Boxed note',
+      tip: 'Boxed tip',
+      warning: 'Boxed warning',
+    },
+    codeBlock: 'Code',
+    table: 'Table',
+    tableBar: 'This table',
+    row: 'Add a row',
+    column: 'Add a column',
+    rowGone: 'Delete the row',
+    columnGone: 'Delete the column',
+    tableGone: 'Delete the table',
+    noHtml: 'The text box is loading…',
+  },
+
+  part: {
+    choose: {
+      video: 'Choose a video',
+      audio: 'Choose a sound file',
+      pdf: 'Choose a PDF',
+      file: 'Choose a file',
+      picture: 'Choose a picture',
+    },
+    other: 'Use another file',
+    states: {
+      uploading: 'On its way',
+      processing: 'Getting ready',
+      checking: 'Being checked',
+      ready: 'Ready',
+      failed: 'Didn’t work',
+      blocked: 'Not safe',
+    },
+    drop: 'Or drop it here.',
+    wrongKind: 'That’s another kind of file. Pick one that fits here.',
+    sending: (name: string, percent: number) => `${name}: ${percent}% sent`,
+    waiting: (name: string) => `${name} waits for its turn`,
+    stop: 'Stop sending',
+    again: 'Try again',
+    askAgain: 'Look again',
+    missing: 'This file isn’t here any more. Choose it again.',
+    title: 'Title',
+    titleHint: 'Left empty, nothing is shown above it.',
+    download: 'People may keep the file',
+    skip: 'People may skip ahead',
+    skipHint: 'Off: they can go back, but not past what they’ve watched.',
+    fileName: 'Name people see',
+    alt: 'What does it show?',
+    altHint:
+      'For people who can’t see it. Leave it empty only if it’s there for looks.',
+    caption: 'Words under it',
+    watch: 'Look at the video',
+    watchClose: 'Close the video',
+    watchElse:
+      'This browser can’t play it here. Learners see it in the lesson.',
+    open: 'Open the file',
+    line: (n: number) => `Line ${n}`,
+    addLine: 'Add a line',
+    removeLine: (n: number) => `Remove line ${n}`,
+    url: 'Address',
+    urlExample: 'https://',
+    linkText: 'Words people press',
+    embedUrl: 'Address of the video or player',
+    embedHint: 'Copy it from the page where you see it.',
+    embedUnknown:
+      'We can’t show things from there inside a lesson. Add it as a link instead.',
+    embedFrom: (name: string) => `From ${name}`,
+    embedTitle: 'What is it?',
+    youtube: {
+      title: 'YouTube fits only a free lesson',
+      body: 'YouTube doesn’t allow its videos where people have to pay first. Upload your own video instead, or make this lesson free for anyone.',
+      free: 'YouTube is fine here, since anyone can see this lesson for free.',
+    },
+    code: 'Code',
+    codeLanguage: 'Written in',
+    callout: 'Words in the box',
+    lesson: 'Which lesson?',
+    pick: 'Pick one',
+    unknown:
+      'Made with a newer Levuche. It stays as it is, and you can move it.',
+  },
+
+  captions: {
+    open: 'Captions and text',
+    title: (name: string) => `Captions of “${name}”`,
+    intro:
+      'Captions help people who can’t hear it, and those who read along. Learners can also read them as one text.',
+    none: 'No captions yet.',
+    coming:
+      'They come by themselves soon after the video is ready. You can go on working.',
+    notAuto:
+      'We can’t write captions in this language by ourselves. Add a file you have.',
+    by: {
+      automatic: 'Written by a computer',
+      uploaded: 'From your file',
+      edited: 'Changed by you',
+    },
+    checked: 'Checked',
+    toCheck: 'Check your captions',
+    check: 'I’ve read them, and they’re right',
+    checkHint:
+      'A computer mishears names and special words. Read them once before you publish.',
+    read: 'Read and change',
+    text: 'The text',
+    close: 'Close',
+    at: (time: string) => `At ${time}`,
+    save: 'Save captions',
+    saved: 'Captions saved',
+    more: (n: number) => `Show ${n} more`,
+    unsaved: 'Your changes aren’t saved yet.',
+    add: 'Add captions',
+    language: 'Language',
+    file: 'Choose a VTT or SRT file',
+    another: 'Another file',
+    remove: 'Delete these captions',
+    removed: 'Captions deleted',
+    lost: 'Every line was emptied, so there is nothing to keep. Delete the captions instead.',
+  },
+
+  done: {
+    title: 'When it counts as done',
+    course: (way: string) => `As for the whole course: ${way}`,
+    ways: {
+      opened: 'As soon as they open it',
+      marked: 'When they press “Mark as done”',
+      watched: 'When they’ve watched most of it',
+      passed: 'When they pass it',
+      sent: 'When they send it',
+      approved: 'When you say it’s good',
+    } satisfies OfNow<typeof COMPLETION_KINDS>,
+    percent: 'How much of it, in percent?',
+    noFilm:
+      'There’s no video or sound in this lesson, so nobody could be done.',
+    noMark: 'Set a pass mark first, or nobody can pass it.',
+    settings: 'Settings',
+    more: 'When it opens, its label and its teacher are in the settings of the lesson list.',
+    notes: 'Notes for yourself',
+    notesHint: 'Only your team reads them. They’re never published.',
+    unknown: 'Set with a newer Levuche, so it can’t be changed here.',
+  },
+
+  quiz: {
+    intro: 'Something to read first',
+    introAdd: 'Add words, a video or a file before the questions',
+    questions: 'Questions',
+    count: (n: number, points: number) =>
+      `${n === 1 ? '1 question' : `${n} questions`}, ${points === 1 ? '1 point' : `${points} points`} in all`,
+    empty: 'Add your first question.',
+    add: 'Add question',
+    question: (n: number) => `Question ${n}`,
+    kind: 'How is it answered?',
+    kinds: {
+      one_answer: 'Pick one',
+      several_answers: 'Pick several',
+      true_false: 'True or false',
+      short_text: 'Type a short answer',
+      number: 'Type a number',
+      long_text: 'Write a long answer',
+    } satisfies OfNow<typeof QUESTION_KINDS>,
+    text: 'The question',
+    options: 'Answers to pick from',
+    option: (n: number) => `Answer ${n}`,
+    right: (n: number) => `Answer ${n} is right`,
+    rightOne: 'Tick the right one.',
+    rightSeveral: 'Tick all that are right.',
+    addOption: 'Add an answer',
+    removeOption: (n: number) => `Remove answer ${n}`,
+    picture: 'Add a picture',
+    pictureOf: (n: number) => `Picture for answer ${n}`,
+    pictureGone: 'Take the picture out',
+    isTrue: 'True',
+    isFalse: 'False',
+    whichRight: 'Which is right?',
+    accepted: 'Answers we take',
+    acceptedHint:
+      'Big or small letters and a full stop at the end don’t matter. Add other ways to say it.',
+    acceptedOne: (n: number) => `Answer we take, ${n}`,
+    addAccepted: 'Add another way to say it',
+    removeAccepted: (n: number) => `Remove way ${n}`,
+    number: 'The right number',
+    within: 'How far off may it be?',
+    withinHint: '0: it must be just that number.',
+    long: 'You read these yourself. Nobody passes or fails by it until you have.',
+    hint: 'Hint',
+    hintHint: 'People can open it while they answer.',
+    explanation: 'Why it’s right',
+    explanationHint: 'Shown after they’ve sent it, if right answers are shown.',
+    points: 'Points',
+    extras: 'Pictures, hint, explanation and points',
+    extrasCheck: 'Pictures, hint and explanation',
+    trouble: {
+      'no-right-answer': 'Say which answer is right.',
+      'one-option': 'Add at least two answers to pick from.',
+      'same-options': 'Two answers read the same. Change one.',
+      'cannot-be-typed':
+        'Nobody could type this answer. Write at least one letter or number.',
+    } satisfies Record<QuestionTrouble, string>,
+    checkup: {
+      good: 'Every question can be answered right.',
+      some: (n: number) =>
+        n === 1
+          ? '1 question can’t be answered right yet.'
+          : `${n} questions can’t be answered right yet.`,
+      go: (n: number) => `Go to question ${n}`,
+      hand: (n: number) =>
+        n === 1
+          ? 'You read 1 answer of each try yourself.'
+          : `You read ${n} answers of each try yourself.`,
+    },
+    rules: 'How it goes',
+    pass: 'Pass mark, in percent',
+    passHint: 'Leave it empty and it’s only for practice: nobody fails.',
+    tries: 'How many tries?',
+    triesHint: 'Leave it empty for as many as they like.',
+    show: 'When do people see the right answers?',
+    shows: {
+      after_sending: 'After each try',
+      after_passing: 'Once they pass',
+      never: 'Never',
+    } satisfies Record<(typeof SHOW_ANSWERS)[number], string>,
+    showHint:
+      'After each try, the next one is easy. With a certificate, “Once they pass” is safer.',
+    shuffle: 'Mix the order of the questions and answers',
+    preview: {
+      open: 'Try it yourself',
+      title: 'Try it yourself',
+      intro: 'As people see it. Nothing is kept.',
+      empty: 'Write a question first.',
+      send: 'Send answers',
+      again: 'Start again',
+      back: 'Back to writing',
+      right: 'Right',
+      wrong: 'Not right',
+      hand: 'You read this one yourself',
+      answer: (words: string) => `Right answer: ${words}`,
+      score: (percent: number) => `${percent}%`,
+      passed: (percent: number) => `${percent}%: passed`,
+      failed: (percent: number, mark: number) =>
+        `${percent}%: not passed. ${mark}% is needed.`,
+      waits: 'The mark comes when you’ve read the long answers.',
+      hint: 'Show the hint',
+      yours: 'Your answer',
+      hidden: 'People don’t see what was right here, as you’ve set it.',
+      leftOut: (n: number) =>
+        n === 1
+          ? '1 question isn’t finished, so it isn’t shown.'
+          : `${n} questions aren’t finished, so they aren’t shown.`,
+    },
+  },
+
+  task: {
+    what: 'What should they do?',
+    whatHint:
+      'Say what to make and how you’ll look at it. Add a file as an example if it helps.',
+    example: 'Add an example file',
+    answers: 'What can they send?',
+    takes: { text: 'Words', link: 'A link to their work' },
+    takesNone: 'Tick at least one.',
+    look: 'Do you look at each one?',
+    looks: {
+      approved: 'Yes. It’s done when I say it’s good',
+      sent: 'No. It’s done when they send it',
+    },
+    looksHint:
+      'If you look at each one, your answers take time. Say in Details how soon you reply.',
+  },
+
+  versions: {
+    open: 'Older versions',
+    title: 'What learners had before',
+    intro:
+      'Each time you publish, the lesson is kept as it was. Put one back and change it as you like: learners see it after you publish.',
+    none: 'You haven’t published this lesson yet.',
+    line: (n: number, title: string) => `Version ${n}: ${title}`,
+    live: 'Learners see this one',
+    you: 'by you',
+    look: 'Look',
+    hide: 'Hide',
+    putBack: 'Put this one back',
+    done: (n: number) => `Version ${n} is back in the lesson`,
+    unreadable: 'Made with a newer Levuche, so it can’t be shown here.',
+    questions: (n: number) => (n === 1 ? '1 question' : `${n} questions`),
+  },
+
+  publish: {
+    title: 'Publish',
+    intro: 'Read what changes for learners, then put it live.',
+    never: 'Not published yet. Nobody but your team sees this course.',
+    live: 'Learners see what you published',
+    nothing: 'Nothing to publish: learners see it all.',
+    onlyNotes:
+      'Only things learners don’t see have changed, such as your notes.',
+    changes: 'What changes',
+    first: (n: number) => `${lessons(n)} will be there for learners.`,
+    what: {
+      new: 'New',
+      removed: 'Taken out',
+      inside: 'Changed',
+      title: 'New name',
+      moved: 'Moved',
+      opens: 'Opens at another time',
+      settings: 'Other settings',
+    } satisfies Record<ChangeKind, string>,
+    was: (name: string) => `It was called “${name}”`,
+    details: 'The course’s details or its rules for finishing',
+    all: (n: number) => `Show all ${n}`,
+    stops: (n: number) =>
+      n === 1 ? 'Fix this one first' : `Fix these ${n} first`,
+    stop: {
+      'no-lessons': 'Add at least one lesson.',
+      'no-content': 'There is nothing in it yet.',
+      'no-questions': 'It has no questions yet.',
+      'no-right-answer': 'A question has no right answer.',
+      'too-deep': 'It stands too deep: three levels at most.',
+      'bad-parent': 'Its section isn’t there any more. Move it.',
+      'cannot-read': 'It was made with a newer Levuche.',
+      'waits-for-missing': 'It waits for a lesson that isn’t there any more.',
+      'waits-in-a-circle':
+        'It waits, in the end, for itself. Nobody could open it.',
+      'waits-outside-tier':
+        'It waits for a lesson that some buyers don’t have.',
+      'nothing-to-pass': 'It waits until something is passed that has no mark.',
+      'no-group-date':
+        'It counts from the group’s first day, and there is none.',
+      'never-done':
+        'Nobody could be done with it. Change when it counts as done.',
+      'required-after-finish':
+        'It must be done to finish, but opens only after the course is finished.',
+      'finish-names-missing':
+        'The course is finished by a lesson that isn’t there any more.',
+      'finish-never':
+        'No lesson must be done, so nobody would finish. Change Finishing.',
+      'certificate-names-missing':
+        'A certificate asks for a lesson that isn’t there any more.',
+      'tier-opens-nothing': 'One of the ways to buy it opens no lesson.',
+      'youtube-not-free':
+        'It has a YouTube video, and YouTube fits only a free lesson.',
+      'claim-no-proof':
+        'You promise money, health or results with no proof. Add the proof in Details, or take the promise out.',
+      'file-not-ready': 'A file isn’t ready yet.',
+      'file-not-checked': 'A file is still being checked for anything harmful.',
+      'file-blocked': 'Something harmful was found in a file. Take it out.',
+      'file-missing':
+        'A file isn’t there any more. Take it out or choose it again.',
+    } satisfies Record<PublishCode, string>,
+    fixHere: 'Go there',
+    hints: 'Good to do, not a must',
+    hint: {
+      undescribed: (n: number) =>
+        n === 1
+          ? '1 picture has no words for people who can’t see it.'
+          : `${n} pictures have no words for people who can’t see them.`,
+      uncaptioned: (n: number) =>
+        n === 1
+          ? '1 video or sound has no captions.'
+          : `${n} videos or sounds have no captions.`,
+      unread: (n: number) =>
+        n === 1
+          ? 'Nobody has read the captions a computer wrote.'
+          : `Nobody has read ${n} captions a computer wrote.`,
+      noPreview:
+        'No lesson is free to see. People like to look at one before they buy.',
+    },
+    losses: 'Some people bought lessons they would lose',
+    lossesIntro:
+      'Because you moved them, these lessons aren’t part of what they bought any more. What about people who have it already?',
+    loss: (offer: string, names: string) => `${offer}: ${names}`,
+    keep: 'They keep these lessons',
+    keepHint: 'Fair, and what we suggest. New buyers don’t get them.',
+    take: 'They lose them too',
+    takeHint:
+      'Some may ask for their money back, and the law may be on their side.',
+    pickOne: 'Pick one before you publish.',
+    note: 'What’s new',
+    noteHint: 'A line or two for learners. It shows on the course.',
+    notify: 'Tell learners about it by email',
+    notifyHint: 'Only people who have the course. Off for small fixes.',
+    go: 'Publish',
+    goFirst: 'Publish the course',
+    going: 'Publishing…',
+    done: 'It’s live',
+    doneFirst: 'Your course is published',
+    doneFirstBody:
+      'Nobody can buy it yet. Next, decide what it costs and put it on sale.',
+    mayNot: 'The owner, an admin or an editor can publish.',
+    refused: {
+      changed:
+        'Someone changed the course while you were reading. Here is what would go live now. Look again, then publish.',
+      'published-first':
+        'Someone else published a moment before you. Here is what is left.',
+      'nothing-new': 'It’s all live already.',
+      'not-ready': 'Something is in the way. Fix it first.',
+      'tier-loses': 'Say what happens to people who would lose lessons.',
+    },
+    lookAgain: 'Look again',
+  },
 
   clash: {
     title: 'Someone else changed this too',

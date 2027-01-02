@@ -39,6 +39,7 @@ import {
   sectionsFor,
 } from '@/lib/courses/builder/outline';
 import type { Details } from '@/lib/courses/builder/actions';
+import { lessonPath } from '@/lib/courses/builder/paths';
 import type { Draft } from '@/lib/courses/builder/outline-queue';
 import { placesOf } from '@/lib/courses/opens';
 import type { CourseRules, ItemKind } from '@/lib/courses/words';
@@ -544,6 +545,12 @@ export function OutlineEditor({
               naming={naming === item.id}
               carried={dragged?.id === item.id}
               drop={dragged?.over === item.id ? dragged.where : null}
+              href={
+                // A line that's still being added has no address yet.
+                item.kind === 'section' || item.id.startsWith('new-')
+                  ? null
+                  : lessonPath(workspaceId, courseId, item.id)
+              }
               timed={item.rules.availability.some((one) => one.t !== 'now')}
               asks={asks}
             />

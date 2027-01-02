@@ -5,6 +5,7 @@ export const COURSE_SCREENS = [
   'details',
   'schedule',
   'finish',
+  'publish',
 ] as const;
 export type CourseScreen = (typeof COURSE_SCREENS)[number];
 
@@ -20,7 +21,13 @@ export function courseScreenPath(
   return screen === 'outline' ? base : `${base}/${screen}`;
 }
 
-/** Which of a course's screens an address is; the outline for the rest. */
+export const lessonPath = (
+  workspaceId: string,
+  courseId: string,
+  itemId: string
+) => `${courseScreenPath(workspaceId, courseId)}/${itemId}`;
+
+/** Which of a course's screens an address is; the outline for a lesson's. */
 export function courseScreenAt(pathname: string): CourseScreen {
   const name = /\/selling\/courses\/[^/]+\/([^/]+)/.exec(pathname)?.[1];
   return (COURSE_SCREENS as readonly string[]).includes(name ?? '')
