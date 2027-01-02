@@ -949,3 +949,44 @@ test('a file’s kind comes from its name and the type its server gave', () => {
   );
   assert.equal(fileTypeOf('deck.pptx', 'text/html'), null);
 });
+
+test('a refusal says what it is, and only a passing fault says to try again', async () => {
+  const refused = async (error: Error) => {
+    seller = fakeSeller();
+    seller.api.create = async () => {
+      throw error;
+    };
+    try {
+      await call(saveProduct, { site_id: MINE, title: 'Guide', price: FIXED });
+    } catch (thrown) {
+      assert.ok(thrown instanceof McpToolError);
+      return thrown;
+    }
+    return assert.fail('It was taken');
+  };
+  // Buildbase has no seller for the page until Start selling (the
+  // directory test of 1 Jan 2027 got "Try again" here, every time).
+  const notSelling = await refused(
+    new SellerApiError('a new item', 404, 'SELLER_NOT_FOUND')
+  );
+  assert.equal(notSelling.code, 'not_available');
+  assert.match(notSelling.message, /isn’t set up to sell yet/);
+  assert.match(notSelling.message, /Start selling/);
+
+  const unknown = await refused(
+    new SellerApiError('a new item', 422, 'SOMETHING_NEW')
+  );
+  assert.match(unknown.message, /422 SOMETHING_NEW/);
+  assert.doesNotMatch(unknown.message, /Try again\.$/);
+
+  const busy = await refused(new SellerApiError('a new item', 429));
+  assert.equal(busy.code, 'rate_limited');
+  for (const fault of [
+    new SellerApiError('a new item', 500),
+    new TypeError('fetch failed'),
+  ]) {
+    const thrown = await refused(fault);
+    assert.equal(thrown.code, 'upstream_error');
+    assert.match(thrown.message, /Try again\.$/);
+  }
+});

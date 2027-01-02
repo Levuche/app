@@ -229,6 +229,11 @@ const MOTION_FIELDS = DESIGN_MOTION_CHOICES.map((choice) => ({
   field: choice.name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),
 }));
 
+/** ui's help with the line on less motion, which some of it says already. */
+const STILL = 'Always still for visitors who ask for less motion.';
+const withStillness = (help: string) =>
+  help.includes(STILL) ? help : `${help} ${STILL}`;
+
 const CHOICES = {
   looks: SITE_LOOK_NAMES.map((name) => ({
     look: name,
@@ -330,7 +335,7 @@ const CHOICES = {
   custom_css: {
     max_length: MAX_SITE_CSS,
     shows:
-      'The site’s own CSS (custom style), for what no setting covers, as h2 { letter-spacing: -0.02em }. It is scoped to the page: body, :root or & mean the page itself, and it never reaches the editor. Plain properties, @media, @supports, @container and @keyframes are allowed. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and anything outside the page are refused, so no picture, font or script loads from another site. A section’s own customCss (in set_section) wins over this.',
+      'The site’s own CSS (custom style), for what no setting covers, as h2 { letter-spacing: -0.02em }. It is scoped to the page: body, :root or & mean the page itself, and it never reaches the editor. Plain properties, @media, @supports, @container and @keyframes are allowed. url(), image-set(), attr(), @import, @font-face, nested rules, escapes, position: fixed and anything outside the page are refused, so no picture, font or script loads from another site. A section’s own customCss (in update_section) wins over this.',
   },
   // The page's own text styles (ui#465, app#1142), and each look's
   // starting set, which none of them draws until it's sent.
@@ -782,7 +787,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
       highlight_colour: {
         type: ['string', 'null'],
         description:
-          'The colour of words set apart, as #rrggbb, for the whole page. It must read on the page as a title does (3 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. Titles show it as sent, and small words the nearest shade that reads as text does (4.5 to 1). Cards keep their words’ colour; a section can have its own (highlightColor in set_section’s look). null puts them back on the words’ own colour.',
+          'The colour of words set apart, as #rrggbb, for the whole page. It must read on the page as a title does (3 to 1), in light and dark for a page that follows the device; one that doesn’t is refused. Titles show it as sent, and small words the nearest shade that reads as text does (4.5 to 1). Cards keep their words’ colour; a section can have its own (highlightColor in update_section’s look). null puts them back on the words’ own colour.',
       },
       heading_colour: {
         type: ['string', 'null'],
@@ -912,7 +917,7 @@ export const setDesign = defineMcpTool<never, AgentContext>({
           {
             type: 'string',
             enum: options.map((one) => one.id),
-            description: `${help} Always still for visitors who ask for less motion. Stays across looks.`,
+            description: `${withStillness(help)} Stays across looks.`,
           },
         ])
       ),
