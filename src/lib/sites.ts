@@ -14,6 +14,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { refresh } from 'next/cache';
 import { agentRequests } from '@/lib/agent/requests';
+import { aiStore } from '@/lib/ai/store';
 import { addOnOffer, hasPages, isPaid } from '@/lib/billing';
 import { bb, bbWrites, currentSessionId, requireUser } from '@/lib/buildbase';
 import { buildbase } from '@/lib/buildbase-config';
@@ -222,6 +223,7 @@ export async function purgeOldSites() {
     const env = await databases();
     await purgeDeletedSites(env, await fileBucket());
     await agentRequests(env.DB).purge();
+    await aiStore(env.DB).purge();
   } catch (error) {
     console.error(
       JSON.stringify({
@@ -380,7 +382,14 @@ export type SiteAccess = Awaited<ReturnType<typeof getSite>>;
  * a role lowered while the page was open redraws it read-only (#437).
  */
 export const siteAction = guardWith(getSite, {
-  onRefused: refresh,
+  onRefused: () => {
+    try {
+      refresh();
+    } catch {
+      // In a route there is no screen to refresh, and Next.js throws: the
+      // refusal itself is the answer.
+    }
+  },
   // Saves a minute per person (SAVE_LIMITER): a stuck script is refused.
   tooFast: (access) => savesUsedUp(access.userId),
   // What a guest gives an email for first (#1275, #1276): GUEST_RULES.

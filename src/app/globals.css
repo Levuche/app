@@ -428,6 +428,7 @@ body:has(> [data-form-sheet='open']) > #saas-os-portal {
   /* What sits above the sections keeps clear of the panel too. */
   main:has([data-editor-docked])
     :is(
+      [data-ask-ai],
       [data-page-strip],
       [data-privacy-reminder],
       [data-selling-banner],

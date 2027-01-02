@@ -159,6 +159,25 @@ async function deletedSite(workspaceId: string, handle: string, days: number) {
     )
     .bind(site.id)
     .run();
+  // A request to the built-in AI, and the page it kept for Undo.
+  const request = `${site.id}-`.padEnd(36, '0').slice(0, 36);
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO ai_requests (id, site_id, page_id, user_id, turn_of,
+         provider, made_at)
+         SELECT ?2, site_id, id, 'user-1', 'luna', 'luna', '2026-12-01'
+         FROM pages WHERE site_id = ?1 LIMIT 1`
+      )
+      .bind(site.id, request),
+    db
+      .prepare(
+        `INSERT INTO ai_undo (page_id, site_id, request_id, page, made_at)
+         SELECT id, site_id, ?2, '{}', '2026-12-01'
+         FROM pages WHERE site_id = ?1 LIMIT 1`
+      )
+      .bind(site.id, request),
+  ]);
   const answerId = await storeFormAnswer(db, {
     siteId: site.id,
     pagePath: '',
@@ -320,6 +339,8 @@ test('a site past RESTORE_DAYS is removed for good and its address freed', async
     'summary_runs',
     'service_orders',
     'order_answers',
+    'ai_requests',
+    'ai_undo',
   ])
     assert.equal(await count(table, old.site.id), 0, table);
   assert.equal(await old.store.current(), undefined);

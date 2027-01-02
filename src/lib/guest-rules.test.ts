@@ -138,6 +138,8 @@ const ROUTES: Record<string, How> = {
   'api/showcase/not-now/route.ts': 'public',
   'api/showcase/remove/route.ts': 'public',
   'api/showcase/undo/route.ts': 'team',
+  // Its own draft, within the limits in src/lib/ai/store.ts.
+  'api/sites/[workspaceId]/ask-ai/route.ts': 'may',
   'api/sites/[workspaceId]/fonts/route.ts': 'may',
   'api/sites/[workspaceId]/fonts/uploads/[uploadId]/route.ts': 'may',
   'api/sites/[workspaceId]/fonts/uploads/route.ts': 'may',

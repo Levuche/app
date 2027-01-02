@@ -74,6 +74,13 @@
       "simple": { "limit": 120, "period": 60 },
     },
   ],
+  // The AI built into the editor (docs/BUILT-IN-AI.md): Cloudflare's own AI
+  // and, through AI Gateway's credit, Claude and GPT. Off the Worker
+  // (`next start`, tests) there is no binding and a stand-in answers. Written
+  // as an "unsafe" binding on purpose: with "ai", Wrangler signs in to
+  // Cloudflare for every local run, so tests and CI without a key would fail.
+  // The Worker gets the same binding either way.
+  "unsafe": { "bindings": [{ "name": "AI", "type": "ai" }] },
   // The app's own database: sites, pages, blocks, layouts and published
   // versions (docs/DATABASE.md). Migrations in migrations/ run on deploy.
   // Bindings aren't inherited, so env.dev names its own database.
@@ -141,6 +148,8 @@
       // production's, which has none of dev's sites, and Stats says "No
       // visits yet" for every one. Production's is the reader's default.
       "vars": { "PAGE_STATS_DATASET": "levuche_page_stats_dev" },
+      // The built-in AI, as above.
+      "unsafe": { "bindings": [{ "name": "AI", "type": "ai" }] },
       "ratelimits": [
         {
           "name": "AUTH_LIMITER",

@@ -32,6 +32,7 @@ const TEAM_ICONS: Record<(typeof TEAM_PLACES)[number]['key'], React.ReactNode> =
     reports: <FlagIcon />,
     growth: <TrendIcon />,
     tools: <ChatIcon />,
+    ai: <BotIcon />,
     cost: <CardIcon />,
   };
 
