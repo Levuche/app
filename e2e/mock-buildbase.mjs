@@ -164,6 +164,9 @@ function creator(session) {
 // ROLE_GRANTS; the app:* permissions are the app's own).
 const SETTINGS = {
   billing: { onboarding: { mode: 'none' } },
+  // Buildbase's own webhooks for a workspace are on (its Workspaces >
+  // Settings), so its settings window offers them unless the app says no.
+  workspaceWebhooks: { enabled: true },
   workspace: {
     mode: 'platform',
     roles: ['admin', 'editor', 'viewer'],

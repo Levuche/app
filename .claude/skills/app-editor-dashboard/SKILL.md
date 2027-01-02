@@ -395,6 +395,20 @@ text-small font-bold`; live `bg-lv-success-soft text-lv-success`, draft
   light and dark, and drop a rule Buildbase has fixed. The stand-in
   Buildbase answers few of those tabs ("Not in the test server"), so
   look on the dev app signed in, where the data is real.
+- **Buildbase's Webhooks screen is hidden** (SDK 1.26.0, 2 Jan 2027):
+  `webhooks: false` in `ui.settings.sections`, `buildbase-provider.tsx`. It is
+  switched on for Levuche in Buildbase's console, so without that line owners
+  and admins get it in the Account dialog, beside our own Settings > Other
+  apps. It knows none of a page's events: the app would have to send each
+  one with `workspaceEvents.send`. Before showing it, decide which of the
+  two places stays, and plan its roles in `docs/ROLES.md`
+  (`workspace:webhooks:view` and `:manage`). `e2e/sdk-theme.spec.ts` checks
+  it isn't offered.
+- **"At once" or "Daily summary" under Account > Notifications is
+  Buildbase's too** (SDK 1.26.0): it shows for a notice whose event offers
+  a daily summary in the console. `deliveryChoice: false` in
+  `ui.settings.notifications` hides it. It is not one of our own summary
+  emails, which are chosen in the page's Settings.
 - **"Powered by BuildBase" is Buildbase's, not ours** (SDK 1.24.0, 25 Dec
   2026): a small link at the foot of the Account dialog's menu (the menu
   page on a phone) and under the plans in the plan picker. Buildbase shows
