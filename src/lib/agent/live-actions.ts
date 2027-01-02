@@ -153,7 +153,9 @@ export const publishDraft: HeldAction = {
   group: 'live',
   title: 'Publish the page',
   description:
-    'Publishes the draft as the live page’s next version. Fails with a list of problems if the draft does not pass the Publish checks. The page has to be bought already, and a page that sells is published only by the creator, in Levuche.',
+    'Publishes the site, so visitors see the newest changes. A site that sells can only be published by the creator, in Levuche.',
+  details:
+    'Makes the draft the live page’s next version. Fails with a list of problems if the draft does not pass the Publish checks. The page has to be bought already, and a page that sells is published only by the creator, in Levuche. publish_site checks the draft and publishes nothing; publish_policy publishes one policy alone.',
   properties: {
     site_id: siteIdInput,
     note: {
@@ -289,7 +291,9 @@ export const rollbackVersion: HeldAction = {
   tool: 'rollback_version',
   group: 'live',
   title: 'Make another version the live one',
-  description: `Makes an earlier (or later) published version the one visitors see. The draft stays as it is. Only the last ${KEPT_VERSIONS} versions and the live one can go live again, the ones list_versions marks can_go_back.`,
+  description:
+    'Shows visitors an earlier version of the site again, for example after a mistake. Unfinished changes are kept, and stay hidden.',
+  details: `Makes an earlier (or later) published version the live one; the draft stays as it is. Only the last ${KEPT_VERSIONS} versions and the live one can go live again, the ones list_versions marks can_go_back.`,
   properties: {
     site_id: siteIdInput,
     number: {
@@ -354,7 +358,9 @@ export const setOffline: HeldAction = {
   group: 'live',
   title: 'Take the page offline, or back online',
   description:
-    'Takes the live page offline (visitors see that it’s offline) or puts it back online with the version it had. Only the owner or an admin of the page can.',
+    'Closes the whole site to visitors, or opens it again. It stays closed until someone opens it. Only the site’s owner or an admin can do this.',
+  details:
+    'Offline, visitors see that it’s offline; back online, it has the version it had. set_hidden_from_search leaves it open and only keeps it out of search, and delete_site removes it.',
   properties: {
     site_id: siteIdInput,
     offline: {
@@ -391,7 +397,9 @@ export const setHiddenFromSearch: HeldAction = {
   group: 'live',
   title: 'Hide the page from search engines',
   description:
-    'Asks search engines not to list the page, or lets them list it again. It applies to the live page at once, with no publish.',
+    'Asks Google and other search engines not to show the page, or to show it again. Anyone with the link can still open it.',
+  details:
+    'Applies to the live page, with no publish. set_offline closes the page to visitors, and set_sharing changes the words search shows.',
   properties: {
     site_id: siteIdInput,
     hidden: {

@@ -31,6 +31,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /** The longest base64 a picture of MAX_PICTURE_BYTES takes, with room. */
 const MAX_DATA = Math.ceil(MAX_PICTURE_BYTES / 3) * 4 + 100;
@@ -83,7 +84,11 @@ const answer = (
 export const uploadPicture = defineMcpTool<never, AgentContext>({
   name: 'upload_picture',
   title: 'Add a picture to the page',
-  description: `Keeps a picture in the site's own pictures and gives back its Levuche address for a picture setting. Send the picture's file as data (base64), or a public web address as url to copy it from: one of the two. JPEG, PNG or WebP, at most ${megabytes(MAX_PICTURE_BYTES)} and ${MAX_SIDE} pixels a side; camera and location data are taken out. For pictures the creator owns or may use. The same request_key sent again answers with the same picture, never a second one.`,
+  description: describeTool(
+    'Adds a picture to the site’s own pictures, ready to go in a section. Only for pictures the creator owns or has the right to use.',
+    'Levuche doesn’t ask first, because visitors don’t see it until it is in a section and the site is published.',
+    `answers its Levuche address for a picture setting. Send the picture’s file as data (base64), or a public web address as url to copy it from: one of the two. JPEG, PNG or WebP, at most ${megabytes(MAX_PICTURE_BYTES)} and ${MAX_SIDE} pixels a side; camera and location data are taken out. The same request_key sent again answers with the same picture, never a second one. A font is added with upload_font, and a file buyers get with upload_product_file.`
+  ),
   inputSchema: {
     type: 'object',
     properties: {

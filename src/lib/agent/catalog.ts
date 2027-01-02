@@ -33,6 +33,7 @@ import { showcaseTools } from './showcase-tools.ts';
 import { leadTools } from './lead-tools.ts';
 import { siteTools } from './site-tools.ts';
 import { statsTools } from './stats-tools.ts';
+import { describeTool } from './tool-words.ts';
 import { readTools, SCOPES } from './tools.ts';
 
 /** Where the MCP server answers. */
@@ -120,6 +121,29 @@ export const teamServerTools = [...agentTools, ...internalTools];
  * off; catalog.test.ts fails if one of those is ever served.
  */
 export const BUILTIN_TOOLS = ['get_user_profile'] as const;
+
+/** What the app says of a built-in tool: the kit's words don't say how it
+ * differs from the app's own tools. */
+const BUILTIN_WORDS: Record<(typeof BUILTIN_TOOLS)[number], string> = {
+  get_user_profile: describeTool(
+    'Shows which Levuche account the assistant is connected to, such as the person’s name and email.',
+    'reads',
+    'their pages are in list_sites, and everyone who works on one page is in list_team.'
+  ),
+};
+
+/**
+ * The built-in tools as the app serves them: the kit's own, in the app's
+ * words. stack.ts serves these, and a tool with a built-in's name takes its
+ * place.
+ */
+export const builtinTools = selectBuiltinTools({
+  include: [...BUILTIN_TOOLS],
+}).map((tool) => ({
+  ...tool,
+  description:
+    BUILTIN_WORDS[tool.name as keyof typeof BUILTIN_WORDS] ?? tool.description,
+}));
 
 /** The groups the tool page shows, in order. */
 export const TOOL_GROUPS = {
@@ -242,10 +266,7 @@ function jsonSchemaOf(schema: unknown) {
  * prompts. Holds nothing about any creator.
  */
 export function agentToolCatalog(mcpUrl: string) {
-  const tools: ToolWithSchema[] = [
-    ...agentTools,
-    ...selectBuiltinTools({ include: [...BUILTIN_TOOLS] }),
-  ];
+  const tools: ToolWithSchema[] = [...agentTools, ...builtinTools];
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const entries = buildMcpToolCatalog(tools, {
     categorize: (tool) => toolGroup(tool.name),

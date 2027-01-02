@@ -32,6 +32,7 @@ import {
   waitingOnFor,
 } from './routing.ts';
 import { type AgentContext, agentActor, inputOf } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /** What an action may use besides Buildbase. */
 export interface ActionEnv {
@@ -57,7 +58,10 @@ export interface HeldAction {
   tool: string;
   group: AgentGroup;
   title: string;
+  /** What it is for, in everyday words: people read it (tool-words.ts). */
   description: string;
+  /** What to send, what comes back and the tools next to it, for the AI app. */
+  details: string;
   /** The tool's own arguments; request_key is added by heldTool. */
   properties: Record<string, unknown>;
   required: string[];
@@ -221,27 +225,53 @@ const REQUEST_KEY = {
   pattern: '^[A-Za-z0-9_-]{1,100}$',
 } as const;
 
+/** What the creator sees when a tool asks them, and what each answer does. */
+const ASKED =
+  'They get a link from the AI app that shows what will change: Confirm does it, Decline stops it, and with no answer nothing changes.';
+
+/** The same for the AI app: what the answer holds while it waits. */
+const WAITS =
+  'while it waits, the answer has status waiting_for_creator and confirm_url, the page to confirm on. get_request says what came of it.';
+
 /**
- * What a held tool says about waiting, after its own description: facts
- * about the answer, never what the agent should do. Only a group the creator
- * can set to Allow (requests.ts) says that it may happen at once.
+ * What a held tool says about asking: `people` in everyday words, between
+ * what the tool is for and its details, and `app` at the start of its
+ * details. Facts about the answer, never what the agent should do. Only a
+ * group the creator can set to Allow (requests.ts) says that it may happen
+ * at once. levuche.com/agents/tools says this once for all of them and takes
+ * these sentences out by their words (Levuche/website, agent-tool-words.ts):
+ * change both together.
  */
-function waitingWords(action: HeldAction) {
+function waitingWords(action: HeldAction): { people: string; app: string } {
   if (action.approver)
-    return 'It always waits for someone who may decide to confirm it in Levuche (status waiting_for_creator, or waiting_for_owner or waiting_for_owner_or_admin when that is someone else, with confirm_url and waiting_on).';
+    return {
+      people: `Levuche always asks someone who may decide first. ${ASKED}`,
+      app: 'while it waits, the answer has status waiting_for_creator, or waiting_for_owner or waiting_for_owner_or_admin when that is someone else, with confirm_url and waiting_on. get_request says what came of it.',
+    };
   if (!isSettableGroup(action.group))
-    return 'A new request always returns status waiting_for_creator with a confirm_url, and nothing happens until the creator confirms it in Levuche.';
-  return 'By default it returns status waiting_for_creator with a confirm_url, and nothing happens until the creator confirms it in Levuche. Where the creator has chosen in Levuche to allow it without asking, it happens at once (status done).';
+    return {
+      people: `Levuche always asks the creator first (the person the AI app works for). ${ASKED} After Confirm they see the checkout page, and nothing is charged until they pay there themselves.`,
+      app: WAITS,
+    };
+  return {
+    people: `Levuche first asks the creator (the person the AI app works for). ${ASKED} If they chose “Allow without asking” in Levuche, it is done right away.`,
+    app: `${WAITS} Allowed without asking, the answer has status done.`,
+  };
 }
 
 /** The agent's tool for an action: run at once or ask the creator. */
 export function heldTool(
   action: HeldAction
 ): McpToolDefinition<never, AgentContext> {
+  const waiting = waitingWords(action);
   return defineMcpTool<never, AgentContext>({
     name: action.tool,
     title: action.title,
-    description: `${action.description} ${waitingWords(action)}`,
+    description: describeTool(
+      action.description,
+      waiting.people,
+      `${waiting.app} ${action.details}`
+    ),
     inputSchema: {
       type: 'object',
       properties: { ...action.properties, request_key: REQUEST_KEY },
@@ -348,8 +378,11 @@ export function heldTool(
 export const getRequest = defineMcpTool<never, AgentContext>({
   name: 'get_request',
   title: 'See what came of a request',
-  description:
-    'What came of a request you made with a tool that may wait for the creator: waiting_for_creator (with confirm_url), done (with outcome), failed, declined, expired or cancelled. Only your own requests.',
+  description: describeTool(
+    'Checks whether the creator pressed Confirm or Decline on something this AI app asked for, and whether it worked.',
+    'reads',
+    'takes the request_id from a tool that may wait for the creator, such as publish_draft or create_site. status is waiting_for_creator, with the confirm_url where the creator answers it, until it is done (with outcome), failed, declined, expired or cancelled, which don’t change again. It doesn’t confirm, cancel or repeat a request: the same call with the same request_key only answers with the same one. Only your own requests.'
+  ),
   inputSchema: {
     type: 'object',
     properties: {

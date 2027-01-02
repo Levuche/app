@@ -113,7 +113,9 @@ export const createSite: HeldAction = {
   group: 'manage',
   title: 'Make a new page',
   description:
-    'Makes a new, unpublished page with a name and an address, starting with Levuche’s first sections. It answers with its site_id.',
+    'Makes a whole new site with a name and a levuche.page address of its own. Visitors can’t see it until it is published.',
+  details:
+    'Starts with Levuche’s first sections. When it is done, the answer gives its site_id. add_page adds a page, such as Shop, to a site the creator already has, and copy_page copies one.',
   properties: {
     name: {
       type: 'string',
@@ -173,7 +175,8 @@ export const changeAddress: HeldAction = {
   tool: 'change_address',
   group: 'manage',
   title: 'Change a page’s address',
-  description: `Gives the page a new address on levuche.page. The old one sends visitors on to the new one for ${HOLD_DAYS} days, then anyone can take it. Only the owner or an admin of the page can.`,
+  description: `Changes the site’s levuche.page address. The old address brings visitors to the new one for ${HOLD_DAYS} days. After that, another person can take the old address. Only the site’s owner or an admin can do this.`,
+  details: 'A page inside the site gets its address from update_page.',
   properties: { site_id: siteIdInput, handle: HANDLE_INPUT },
   required: ['site_id', 'handle'],
   destructive: true,
@@ -236,7 +239,9 @@ export const setPreviewLink: HeldAction = {
   group: 'manage',
   title: 'Make or end the preview link',
   description:
-    'Makes a preview link to the draft that anyone with the link can open until it ends, a day or a week from now, marked as a preview, where forms don’t send; or ends it now. A new link ends the one before. The creator finds and shares the link in Settings; it isn’t given to agents.',
+    'Makes a link that shows the unfinished site for a day or a week, or ends that link. Anyone who has the link can open it. The creator finds it in Settings, and the AI app never sees it.',
+  details:
+    'Anyone with the link can open the draft until it ends, marked as a preview, where forms don’t send. A new link ends the one before. The creator finds and shares the link in Settings; it isn’t given to agents. A short address that lasts, for the live page, is made with create_short_link.',
   properties: {
     site_id: siteIdInput,
     on: {
@@ -335,7 +340,8 @@ export const askToLookAgain: HeldAction = {
   group: 'manage',
   title: 'Ask the Levuche team to look again at a paused page',
   description:
-    'Sends the Levuche team a note asking them to look again at a page they paused after a report. Once for each pause.',
+    'Asks the Levuche team to check a page again, after they closed it because someone reported it.',
+  details: 'Once for each pause.',
   properties: {
     site_id: siteIdInput,
     note: {
@@ -407,7 +413,9 @@ export const deleteSite: HeldAction = {
   tool: 'delete_site',
   group: 'delete',
   title: 'Delete a page',
-  description: `Deletes the page: visitors see that it was removed. It can be brought back as it was for ${RESTORE_DAYS} days with restore_site, then it’s removed for good. Only the page’s owner can. confirm_address must be the page’s address, as a check that it’s the right page.`,
+  description: `Deletes a whole site, with every page on it. The creator can bring it back for ${RESTORE_DAYS} days. After that it is gone for good. Only the site’s owner can do this.`,
+  details:
+    'Visitors see that it was removed. restore_site brings it back as it was. confirm_address must be the page’s address, as a check that it’s the right page. remove_page takes one page off a site instead.',
   properties: {
     site_id: siteIdInput,
     confirm_address: {
@@ -458,7 +466,9 @@ export const restoreSite: HeldAction = {
   tool: 'restore_site',
   group: 'delete',
   title: 'Bring a deleted page back',
-  description: `Brings a deleted page back as it was, live again if it was live, within ${RESTORE_DAYS} days of deleting it. Only the page’s owner can.`,
+  description: `Brings back a whole site that was deleted in the last ${RESTORE_DAYS} days, as it was. If visitors could see it before, they can again. Only the site’s owner can do this.`,
+  details:
+    'A page taken off a site’s draft comes back with put_back_page, and one taken offline with set_offline.',
   properties: { site_id: siteIdInput },
   required: ['site_id'],
   destructive: false,

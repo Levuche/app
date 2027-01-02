@@ -13,6 +13,7 @@ import {
   SCOPES,
   siteIdInput,
 } from './tools.ts';
+import { describeTool } from './tool-words.ts';
 
 /** The most pairs an answer offers. */
 const MAX_PAIRS = 5;
@@ -20,8 +21,11 @@ const MAX_PAIRS = 5;
 export const suggestFontPairsTool = defineMcpTool<never, AgentContext>({
   name: 'suggest_font_pairs',
   title: 'Suggest font pairs for a page',
-  description:
-    'Suggests pairs of free fonts (one for headings, one for words) for a site, best first: pairs with the letters the page needs (its language, or the script most of its words are in, as Hindi, Arabic or Japanese), suited to the mood the creator asks for (as "calm", "playful", "elegant", "bold") and to the page’s look. Each pair has why it fits, words in the page’s script to show in each font, and apply: what set_design takes to use it. Reads only.',
+  description: describeTool(
+    'Suggests fonts that go well together and suit the page’s language and mood, such as calm, playful or elegant.',
+    'reads',
+    'each pair is a free font for headings and one for words, best first: pairs with the letters the page needs (its language, or the script most of its words are in, as Hindi, Arabic or Japanese), suited to the mood and to the page’s look. Each has why it fits, words in the page’s script to show in each font, and apply: what set_design takes to use it. Every font, one by one, is in list_fonts.'
+  ),
   inputSchema: {
     type: 'object',
     properties: {
