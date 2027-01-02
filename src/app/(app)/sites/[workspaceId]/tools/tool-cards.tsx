@@ -118,6 +118,8 @@ function IdForm({
       <TextField
         label={idName}
         name="value"
+        // It opens because they pressed Set up or Change ID: this is next.
+        autoFocus
         defaultValue={state.value ?? saved?.value ?? ''}
         placeholder={example}
         hint={`${where} You can paste the ID, or all the code they give you: Levuche keeps only the ID.`}
@@ -270,7 +272,11 @@ function ToolCard({
   useEffect(() => {
     if (state.said) document.getElementById(heading)?.focus();
   }, [state, heading]);
-  const toggle = () => setOpenAt(open ? null : state);
+  const toggle = () => {
+    setOpenAt(open ? null : state);
+    // Cancel goes away with the form, so the keyboard stays on this tool.
+    if (open) document.getElementById(heading)?.focus();
+  };
   return (
     <li
       data-tool={tool}
