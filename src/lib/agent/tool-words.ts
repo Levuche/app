@@ -25,8 +25,8 @@ export function describeTool(
   what: string,
   asking: keyof typeof WITHOUT_ASKING | (string & {}),
   details: string
-) {
-  const says =
-    asking === 'reads' || asking === 'draft' ? WITHOUT_ASKING[asking] : asking;
+): string {
+  const usual: Record<string, string> = WITHOUT_ASKING;
+  const says = usual[asking] ?? asking;
   return `${what} ${says}${DETAILS}${details}`;
 }
