@@ -253,14 +253,12 @@ userId, seen, keys, clientId)`; `put_back_discarded_changes` calls
   was not granted..."). Declared
   `requiredScopes` are checked by the kit before `execute`, so that text
   doesn't pass through `formatToolError`.
-  claude.ai's connector doesn't follow the step-up: reconnecting asks for
-  the first sign-in's scopes again, so the group scopes it leaves out are
-  never granted there (9 Dec 2026, app#742). So the first sign-in
-  (`challengeScope` in `stack.ts`) asks for `sites:read`, `sites:edit`,
-  `sites:live` (owner, 10 Dec 2026) and `sites:manage` (owner, 12 Dec
-  2026, so `create_site` works from claude.ai): those groups' steps still
-  wait for the creator's Confirm unless they chose Allow. Delete, team and
-  billing stay step-up only. A connection keeps its old scopes until the
+  claude.ai's connector doesn't follow the step-up (9 Dec 2026, app#742),
+  so the first sign-in (`challengeScope` in `stack.ts`) asks for every
+  scope a `/mcp` tool needs: `SIGN_IN_SCOPES` in `held.ts`, built from
+  `GROUP_SCOPES`, and `catalog.test.ts` checks none is missing (delete,
+  team and billing since 1 Jan 2027). Those groups' steps still
+  wait for the creator's Confirm unless they chose Allow. A connection keeps its old scopes until the
   creator reconnects it, and a scope added here must also be on the
   Buildbase console's Agent readiness tab.
   `siteAccess` gives `paid`, and `{ allowDeleted: true }` for restore.
@@ -616,6 +614,13 @@ block.updatedAt)`, and answer `conflict` when it's `changed`. Plain
 Catch the eye (#785): a section's `attention` look (`{ effect, plays }`) plays on one section per page. `keepAttentionOn` in `draft-tools.ts` runs after `add_section` and `update_section` save: when the change gave the section an effect it didn't have (`attentionPicked`), every other section of the page with one loses it through `src/lib/attention.ts` (ui's `attentionKeeper`), and the answer gives `attention_moved_from` (their ids) and `attention_note`.
 
 Style presets (#730): `list_style_presets` (sites:read) and `apply_style_preset` (sites:edit, `openDraft`) in `draft-tools.ts`. Apply goes through `checked()` like update_section (set = the preset's look, cleared = look keys the preset leaves unset) and `updateBlockIf`, then links the section. Only a preset of the same section type on the same site; `preset_id: null` unlinks and keeps the look. Agents can't save, change or delete presets: that stays in the editor.
+
+- **The built-in AI calls these same tools** (`src/lib/ai/page-tools.ts`,
+  `docs/BUILT-IN-AI.md`): `tool.execute` with its own ctx and client id
+  `levuche-ai`. A change to the section, order or design tools reaches it
+  too, so run `src/lib/ai/run.test.ts`. The `AI` binding is declared under
+  `unsafe` in `wrangler.jsonc`: as `ai` it makes `getPlatformProxy` ask for
+  a Cloudflare sign-in and every D1 test fails.
 
 ## Tokens
 

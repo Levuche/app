@@ -101,6 +101,9 @@ export async function purgeDeletedSites(
     await db.batch([
       db.prepare('DELETE FROM link_card_reads WHERE site_id = ?1').bind(id),
       db.prepare('DELETE FROM live_reads WHERE site_id = ?1').bind(id),
+      // What the built-in AI did on it, and the page it kept for Undo.
+      db.prepare('DELETE FROM ai_undo WHERE site_id = ?1').bind(id),
+      db.prepare('DELETE FROM ai_requests WHERE site_id = ?1').bind(id),
       db.prepare(`DELETE FROM layouts WHERE page_id IN (${pages})`).bind(id),
       db.prepare(`DELETE FROM blocks WHERE page_id IN (${pages})`).bind(id),
       db.prepare('DELETE FROM pages WHERE site_id = ?1').bind(id),

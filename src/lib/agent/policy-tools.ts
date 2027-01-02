@@ -284,7 +284,7 @@ export const getPolicy = defineMcpTool<never, AgentContext>({
 export const createPolicy = defineMcpTool<never, AgentContext>({
   name: 'create_policy',
   title: 'Write a new policy',
-  description: `Starts a policy written in Levuche, as a draft: privacy, terms, refund or notice (one of each, with its usual title and address) or other (any page, such as Shipping, with a title). Send the fields to fill in; anything left out starts as Levuche's: the usual title and address, and headings with hints to replace. ${TEXT_FORMAT} Visitors see it once its version is published (publish_policy) and the page is published, or put on the live page now.`,
+  description: `Starts a policy written in Levuche, as a draft: privacy, terms, refund, notice or shipping (one of each, with its usual title and address) or other (any page, with a title). Send the fields to fill in; anything left out starts as Levuche's: the usual title and address, and headings with hints to replace. ${TEXT_FORMAT} Visitors see it once its version is published (publish_policy) and the page is published, or put on the live page now.`,
   inputSchema: {
     type: 'object',
     properties: {

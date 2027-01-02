@@ -214,6 +214,20 @@ function sellerError(error: unknown): never {
     );
   const { status, code } = error;
   const words: Record<string, [string, string]> = {
+    // A page's products belong to its seller, which the creator makes in
+    // Start selling: until then there's nothing to add one to.
+    SELLER_NOT_FOUND: [
+      'This page isn’t set up to sell yet, so it can’t have products. The creator sets it up in Levuche, under Selling, Start selling. Trying again before that won’t help.',
+      'not_available',
+    ],
+    SELLER_DETAILS_NEEDED: [
+      'The creator’s seller details aren’t complete, so this can’t be saved yet. They fill them in in Levuche, under Selling, Start selling.',
+      'not_available',
+    ],
+    SELLER_CANNOT_SELL: [
+      'This page can’t sell right now. The creator can see why in Levuche, under Selling.',
+      'not_available',
+    ],
     ITEM_SLUG_TAKEN: [
       'Another product already has that slug. Send another slug.',
       'conflict',
@@ -256,6 +270,18 @@ function sellerError(error: unknown): never {
       'Files can’t be uploaded right now. Try again later.',
       'not_available',
     ],
+    UPLOADS_DISABLED: [
+      'Files can’t be uploaded in Levuche right now, and trying again won’t help.',
+      'not_available',
+    ],
+    FILES_NOT_SET_UP: [
+      'Files can’t be uploaded in Levuche right now, and trying again won’t help.',
+      'not_available',
+    ],
+    UPLOAD_TOO_LARGE: [
+      'The file is bigger than this page’s files take. Send a smaller one.',
+      'too_big',
+    ],
   };
   const known = code ? words[code] : undefined;
   // A 5xx is Buildbase's fault, not the agent's, so it's logged as one
@@ -270,11 +296,21 @@ function sellerError(error: unknown): never {
       code: 'not_available',
       ...fault,
     });
+  // Too many at once: this one does pass.
+  if (status === 429)
+    throw new McpToolError('Too many at once. Wait a minute and try again.', {
+      code: 'rate_limited',
+    });
+  // Any other refusal says which it is, here and in the log (call-log.ts):
+  // trying again gets the same answer.
+  if (typeof status === 'number' && status >= 400 && status < 500)
+    throw new McpToolError(
+      `The creator’s products couldn’t be changed, and trying again won’t help (${status}${code ? ` ${code}` : ''}).`,
+      { code: 'upstream_error' }
+    );
   throw new McpToolError(
     'Can’t reach the creator’s products right now. Try again.',
-    {
-      code: 'upstream_error',
-    }
+    { code: 'upstream_error', ...fault }
   );
 }
 

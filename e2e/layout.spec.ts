@@ -336,6 +336,7 @@ test.describe('layout', () => {
       `${APP}/staff`,
       `${APP}/staff/stats`,
       `${APP}/staff/cost`,
+      `${APP}/staff/ai`,
       `${APP}/staff/showcases`,
     ]);
   });

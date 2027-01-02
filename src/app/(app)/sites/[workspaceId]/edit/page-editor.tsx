@@ -192,6 +192,7 @@ import { ReadAgain, readWords, type Rereading } from './read-again';
 import { FirstLook } from './first-look';
 import { SetupStrip } from './setup-strip';
 import { AskAgent, type AskAgentPage } from './ask-agent';
+import { useAfterAi } from './editor-with-ai';
 import {
   HOVER_PREVIEW_MS,
   hoverPreviewOf,
@@ -617,7 +618,8 @@ export function PageEditor({
   const added = useRef(new Map<string, AddedSection>());
   const [save, setSave] = useState<SaveState>({ kind: 'saved' });
   /** On a phone, which half shows: the sections or the preview. */
-  const [view, setView] = useState(initialView);
+  const afterAi = useAfterAi();
+  const [view, setView] = useState(afterAi ? 'preview' : initialView);
   /**
    * Which page state the preview shows the page in (C14): every section, as
    * the editor always has, or the page as a visitor with some states on
@@ -2925,8 +2927,8 @@ export function PageEditor({
             ) : publishing.byAgents ? (
               <div className="flex flex-col gap-3" data-agent-changes>
                 <p className="m-0">
-                  An AI assistant you connected changed this draft. Look over
-                  what it changed, and where its links go, before you publish.
+                  An AI assistant changed this draft. Look over what it changed,
+                  and where its links go, before you publish.
                 </p>
                 <Link
                   href={`/sites/${workspaceId}/publish`}

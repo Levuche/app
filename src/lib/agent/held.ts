@@ -113,6 +113,17 @@ export const GROUP_SCOPES: Record<AgentGroup, string> = {
 };
 
 /**
+ * What a first sign-in asks for (stack.ts): every permission a tool on /mcp
+ * needs, since claude.ai's connector never asks for one later (#742). A
+ * permission only lets a tool ask: each change beyond the draft still waits
+ * for the creator's Confirm unless they chose Allow for its group, and
+ * buying always waits.
+ */
+export const SIGN_IN_SCOPES = [
+  ...new Set(['sites:read', 'sites:edit', ...Object.values(GROUP_SCOPES)]),
+];
+
+/**
  * Who a new request waits on: the agent's creator, unless the action names
  * an approver they aren't (routing.ts). Asks Buildbase for their role as
  * the creator's own session, like every tool.
@@ -165,21 +176,21 @@ const OUTSIDE_NEXT = {
 } as const;
 
 /**
- * A request as the agent sees it, with `waiting_on`: who may confirm it
- * ('you' is the creator the agent works for, else 'owner' or
- * 'owner_or_admin').
+ * A request as the agent sees it. While it waits, `waiting_on` says who may
+ * confirm it ('you' is the creator the agent works for, else 'owner' or
+ * 'owner_or_admin'); once it's decided it waits on none of them.
  */
 export function requestAnswer(request: AgentRequest) {
   const base = {
     request_id: request.id,
     status: request.status,
     summary: request.summary,
-    waiting_on: request.waitingOn,
   };
   if (request.status === 'pending') {
     const routed = request.waitingOn !== 'you';
     return {
       ...base,
+      waiting_on: request.waitingOn,
       status: routed
         ? `waiting_for_${request.waitingOn}`
         : 'waiting_for_creator',

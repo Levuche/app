@@ -542,8 +542,8 @@ export default async function PublishPage({ params, searchParams }: Props) {
                   {site.liveVersion === null
                     ? 'you started'
                     : `version ${site.liveVersion}`}
-                  , an AI assistant you connected changed these. Look them over
-                  before you publish: each link shows where it really goes.
+                  , an AI assistant changed these. Look them over before you
+                  publish: each link shows where it really goes.
                 </p>
                 <AgentChangeList workspaceId={workspaceId} lines={byAgents} />
               </section>

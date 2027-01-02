@@ -285,6 +285,8 @@ export const getPage = defineMcpTool<never, AgentContext>({
     const page = await findPage(access, path);
     const blocks = await access.store.blocks(page.id);
     const layouts = await access.store.layouts(page.id);
+    // A removed section's place can stay saved; pages don't draw it.
+    const here = new Set(blocks.map((block) => block.id));
     return {
       site_id,
       page: {
@@ -300,21 +302,23 @@ export const getPage = defineMcpTool<never, AgentContext>({
       arrangements: Object.fromEntries(
         Object.entries(layouts).map(([screen, items]) => [
           screen,
-          (Array.isArray(items) ? items : []).map(
-            (item: {
+          (
+            (Array.isArray(items) ? items : []) as {
               i: string;
               x: number;
               y: number;
               w: number;
               h: number;
-            }) => ({
+            }[]
+          )
+            .filter((item) => here.has(item.i))
+            .map((item) => ({
               section_id: item.i,
               x: item.x,
               y: item.y,
               w: item.w,
               h: item.h,
-            })
-          ),
+            })),
         ])
       ),
       sections: blocks.map((block) => ({

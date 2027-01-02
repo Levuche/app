@@ -30,9 +30,9 @@ import {
   teamServerTools,
 } from './catalog';
 import { compactAnswers } from './compact-answers';
-import { GROUP_SCOPES } from './held';
+import { SIGN_IN_SCOPES } from './held';
 import { agentPrompts, LEVUCHE_INSTRUCTIONS } from './prompts';
-import { type AgentContext, SCOPES } from './tools';
+import type { AgentContext } from './tools';
 
 export { MCP_PATH, TEAM_MCP_PATH };
 
@@ -130,33 +130,17 @@ async function stackAt(path: ServerPath): Promise<AgentStack | null> {
       // /mcp serves.
       tools: (forTeam ? teamServerTools : agentTools).map(compactAnswers),
       builtinTools: { include: [...BUILTIN_TOOLS] },
-      scopes: [
-        SCOPES.read,
-        SCOPES.edit,
-        GROUP_SCOPES.live,
-        GROUP_SCOPES.manage,
-        GROUP_SCOPES.delete,
-        GROUP_SCOPES.team,
-        GROUP_SCOPES.billing,
-      ],
+      scopes: [...SIGN_IN_SCOPES],
       auth: {
         resourceMetadataUrl: verifier.resourceMetadataUrl,
         // A tool needing a permission the agent wasn't given stays listed,
         // and calling it asks the creator for that permission.
         stepUp: true,
-        // A first sign-in asks to read and change drafts, for the live
-        // group (short links, publishing, policies) and for the manage group
-        // (new pages, addresses, preview links), whose every step still
-        // waits for the creator's Confirm unless they chose Allow (owner,
-        // 10 and 12 Dec 2026, app#742: claude.ai's connector never follows
-        // the step-up, so those tools were out of reach there). Delete,
-        // team and billing are asked for the first time a call needs them.
-        challengeScope: [
-          SCOPES.read,
-          SCOPES.edit,
-          GROUP_SCOPES.live,
-          GROUP_SCOPES.manage,
-        ],
+        // Everything at the first sign-in: claude.ai's connector never
+        // follows the step-up, so a permission left out here puts its
+        // tools out of reach there (app#742; delete, team and billing were
+        // until 1 Jan 2027).
+        challengeScope: [...SIGN_IN_SCOPES],
         async verify(token, request) {
           const auth = await verifier.verify(token, request);
           if (!auth?.userId || !auth.sessionId) return null;
