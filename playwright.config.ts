@@ -139,7 +139,7 @@ export default defineConfig({
           // the file they share (e2e/patient-d1.mjs), and the made-up sites
           // live sections are read from are answered in it
           // (e2e/app-stand-in-web.mjs).
-          command: `export CI=1 && npx wrangler d1 migrations apply DB --local && npx wrangler d1 migrations apply LEARNING_DB --local && set -a && . ./e2e/e2e.env && set +a && node --import ./e2e/app-patient-d1.mjs --import ./e2e/app-stand-in-web.mjs node_modules/next/dist/bin/next start -p ${port}`,
+          command: `export CI=1 && npx wrangler d1 migrations apply DB --local && npx wrangler d1 migrations apply LEARNING_DB --local && set -a && . ./e2e/e2e.env && MUX_SIGNING_KEY="$(node e2e/made-up-key.mjs)" && set +a && node --import ./e2e/app-patient-d1.mjs --import ./e2e/app-stand-in-web.mjs node_modules/next/dist/bin/next start -p ${port}`,
           url: `http://localhost:${port}/api/health`,
           reuseExistingServer: !process.env.CI,
           timeout: 120_000,

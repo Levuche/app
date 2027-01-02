@@ -954,9 +954,7 @@ test('our own jobs: access ending, asking again, counting again, film use', asyn
   assert.deepEqual(await jobs.videoUse('a-site', month), {
     storedSeconds: 0,
     playedSeconds: 0,
-    warnedAt: null,
   });
-  assert.equal(await jobs.claimWarning('a-site', month), false);
   await jobs.addPlayed('a-site', month, 60);
   await jobs.addPlayed('a-site', month, 30.7);
   await jobs.setStored('a-site', month, 500);
@@ -964,16 +962,27 @@ test('our own jobs: access ending, asking again, counting again, film use', asyn
   await jobs.addPlayed('b-site', month, 10);
   assert.deepEqual(
     [
-      await jobs.claimWarning('a-site', month),
-      await jobs.claimWarning('a-site', month),
+      await jobs.claimWarning('a-site', month, 'stored-80'),
+      await jobs.claimWarning('a-site', month, 'stored-80'),
+      await jobs.claimWarning('a-site', month, 'stored-100'),
+      await jobs.claimWarning('a-site', '2027-02', 'stored-80'),
+      await jobs.claimWarning('b-site', month, 'stored-80'),
     ],
-    [true, false]
+    [true, false, true, true, true]
   );
+  await jobs.giveBackWarning('a-site', month, 'stored-80');
+  assert.equal(await jobs.claimWarning('a-site', month, 'stored-80'), true);
   assert.deepEqual(await jobs.videoUse('a-site', month), {
     storedSeconds: 500,
     playedSeconds: 90,
-    warnedAt: day(0),
   });
+  await jobs.addPlayed('a-site', '2026-02', 5);
+  assert.equal(await jobs.playedSince('a-site', '2026-02'), 95);
+  assert.equal(await jobs.playedSince('a-site', '2026-03'), 90);
+  assert.deepEqual([...(await jobs.playedSinceBySite('2026-03'))].sort(), [
+    ['a-site', 90],
+    ['b-site', 10],
+  ]);
   assert.deepEqual(await jobs.videoUseOfAll(month), {
     storedSeconds: 500,
     playedSeconds: 100,

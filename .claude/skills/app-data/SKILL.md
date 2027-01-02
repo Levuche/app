@@ -1,6 +1,6 @@
 ---
 name: app-data
-description: The app's data layer - D1 tables and migrations 0001-0106, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, the terms archive (R2 TERMS_ARCHIVE), reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, recording a text someone agrees to, or changing reports and moderation.
+description: The app's data layer - D1 tables and migrations 0001-0118, siteStore and the workspace-scoping rule, publish/rollback/offline/delete as data, handles and reserved names, picture uploads into R2 and the sweep, the terms archive (R2 TERMS_ARCHIVE), reports and pauses (moderation), staff, D1 tests, and how to change a table or restore data. Use before writing a query, adding a column or migration, touching uploads, recording a text someone agrees to, or changing reports and moderation.
 ---
 
 # App data: D1, R2, moderation
@@ -99,6 +99,7 @@ payment details.
 | `0115_email_tools`            | #1936. `email_tools` (one of each tool a page: the key sealed by `email-tool-keys.ts` with the row's and page's id, `key_end`, the list, `stopped_for` key, access or list) and `email_tool_sends` (a sign-up by its `form_answers` id, never the email; `email_key`, the hash of `news_signups`, while it may go; `leased_until` apart from `next_at`). Store `src/lib/email-tools.ts`. `deleteSite` deletes both at once, before the purge, and `finishClaim` when a showcase changes hands, as a key opens someone's account elsewhere: do the same for any new kept key.                                                                                                                                                                                                                                                                                                                                                                                        |
 | `0116_courses`                | Courses. `courses`, `course_items`, `course_item_versions` and `course_releases` (frozen by triggers), `course_runs`, `course_offers`, `course_prices`, `course_certificates`, `course_media`, `course_media_tracks`, `course_media_uses`. Stores in `src/lib/courses/` only; details in `docs/COURSES.md`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `0117_course_selling`         | `sale_confirmations.course` (JSON text or NULL, not written yet). `ops_flags` and `selling_switches` made again so a new switch needs no migration: `ops_flags.courses`, off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `0118_course_files`           | `course_media.unused_since` (`noteUnused`, nightly) and `course_limits` (a page's own video and file limits; NULL is everybody's, `PAGE_LIMITS`). Learners' `0002_video_use_warnings`: each warning sent, once a month.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Conventions: TEXT ids, ISO timestamps
 (`strftime('%Y-%m-%dT%H:%M:%fZ','now')`), JSON columns with
@@ -737,7 +738,12 @@ Load `docs/COURSES.md` first: rules, tables, every function. In short:
   `published_release_id`): keep both when changing either, or a tier's old
   buyers are lost.
 - Files in lessons are `course_media`, never `files`: a new place that shows
-  one writes `course_media_uses`, or `removeUnused` deletes it.
+  one writes `course_media_uses`, or `removeUnused` deletes it after 30 days.
+- Their bytes wait at `course-files/incoming/<id>` and are copied to
+  `course-files/<id>` by `checkFile` once ClamAV (`courses-checker/`) found them
+  clean. Link only through `fileLink`; never write the second key yourself.
+- A video's row changes through `syncVideo` alone, which reads its host again.
+  `mediaJobs.update` with `from` keeps an old message from undoing a new one.
 
 ## Changing a table
 

@@ -22,7 +22,8 @@ import {
   setSeller,
 } from '../selling/switches.ts';
 import { newId } from './ids.ts';
-import { courseFileKey } from './media-store.ts';
+import { courseFileKey, courseUploadKey } from './media-store.ts';
+import { setLimits } from './video-use.ts';
 
 let world: CourseWorld;
 before(async () => {
@@ -147,6 +148,14 @@ test('a page emptied for good: courses, lesson files and people, nobody else’s
   );
   const file = await media(shop, 'r2', pdf);
   await media(other, 'r2', 'someone else’s');
+  // One that still waits to be checked, and limits of its own.
+  objects.add(courseUploadKey(file));
+  await setLimits(
+    world.env.DB,
+    shop.siteId,
+    { storedMinutes: 1, watchedMinutes: null, fileBytes: null },
+    'staff-1'
+  );
   for (const one of [shop, other]) {
     const course = await one.course(['a', 'b']);
     one.good(await one.sales.addPrice(course.all, { kind: 'free' }));
@@ -205,6 +214,7 @@ test('a page emptied for good: courses, lesson files and people, nobody else’s
     'course_runs',
     'course_media_uses',
     'course_media_tracks',
+    'course_limits',
   ])
     assert.ok(
       (await world.all('DB', `SELECT 1 FROM ${table}`)).length <= 2,

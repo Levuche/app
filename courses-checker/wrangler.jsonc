@@ -1,0 +1,88 @@
+// The checker of files in lessons (docs/COURSES.md, "Files"): takes them off
+// a queue and has ClamAV, in a container, look at each (src/worker.ts).
+// Deployed by hand with the "Course file checker" workflow, and before the
+// app binds the queue (docs/DEPLOY.md, "Checking files in courses").
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "levuche-course-checker",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  // Errors reach the team through Cloudflare Issues (docs/DEPLOY.md).
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+    "issues": { "enabled": true },
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "levuche-app",
+      "database_id": "1b7f401f-6ef9-4dda-83e7-a7f45f7aaa75",
+    },
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "levuche-files" }],
+  // One file at a time in each run; the hourly look takes what's left over.
+  "queues": {
+    "consumers": [
+      {
+        "queue": "levuche-course-files",
+        "max_batch_size": 1,
+        "max_retries": 5,
+        "max_concurrency": 2,
+      },
+    ],
+  },
+  "triggers": { "crons": ["20 * * * *"] },
+  // ClamAV keeps its lists in memory, over a gigabyte of them.
+  "containers": [
+    {
+      "class_name": "FileChecker",
+      "image": "./container/Dockerfile",
+      "max_instances": 2,
+      "instance_type": "standard-1",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "FILE_CHECKER", "class_name": "FileChecker" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FileChecker"] }],
+  "env": {
+    "dev": {
+      "name": "levuche-course-checker-dev",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "levuche-app-dev",
+          "database_id": "4ee5a7b5-da54-41f2-920f-fff0a7f0bbea",
+        },
+      ],
+      "r2_buckets": [
+        { "binding": "FILES", "bucket_name": "levuche-files-dev" },
+      ],
+      "queues": {
+        "consumers": [
+          {
+            "queue": "levuche-course-files-dev",
+            "max_batch_size": 1,
+            "max_retries": 5,
+            "max_concurrency": 1,
+          },
+        ],
+      },
+      "triggers": { "crons": ["20 * * * *"] },
+      "containers": [
+        {
+          "class_name": "FileChecker",
+          "image": "./container/Dockerfile",
+          "max_instances": 2,
+          "instance_type": "standard-1",
+        },
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "FILE_CHECKER", "class_name": "FileChecker" }],
+      },
+    },
+  },
+}

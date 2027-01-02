@@ -28,6 +28,7 @@ import {
   sitesWithPeople,
 } from './courses/erase.ts';
 import { orTryAgain } from './courses/learning-db.ts';
+import { COURSE_UPLOADS } from './courses/media-store.ts';
 import { sellingDb } from './selling/db.ts';
 import { serviceFileKey } from './selling/service-progress.ts';
 
@@ -88,6 +89,8 @@ export async function purgeDeletedSites(
     const { results: lessons } = await db
       .prepare(
         `SELECT m.store_key AS "key" FROM course_media m
+         WHERE m.site_id = ?1 AND m.store = 'r2'
+         UNION ALL SELECT '${COURSE_UPLOADS}' || m.id FROM course_media m
          WHERE m.site_id = ?1 AND m.store = 'r2'
          UNION ALL SELECT t.store_key FROM course_media_tracks t
          JOIN course_media m ON m.id = t.media_id WHERE m.site_id = ?1`
@@ -154,6 +157,7 @@ export async function purgeDeletedSites(
         `DELETE FROM course_item_versions WHERE item_id IN
            (SELECT id FROM course_items WHERE course_id IN (${taught}))`,
         `DELETE FROM course_items WHERE course_id IN (${taught})`,
+        `DELETE FROM course_limits WHERE site_id = ?1`,
         `DELETE FROM courses WHERE site_id = ?1`,
       ].map((sql) =>
         sql.includes('?2')

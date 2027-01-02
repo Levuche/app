@@ -216,6 +216,7 @@ jobs:
         run: |
           python3 -m pip install --user -r fonts-checker/container/requirements.txt
           python3 -m unittest discover fonts-checker/container
+          python3 -m unittest discover courses-checker/container
 
   build:
     name: Build

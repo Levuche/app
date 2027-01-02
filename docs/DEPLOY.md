@@ -75,12 +75,12 @@ the `levuche.com` zone. A new domain's certificate can take a few minutes.
 Each workflow uses settings made for one job in one environment. They are
 secrets of the GitHub environment its job names, never of the repository:
 
-| Environment   | Secrets                                                         | Used by                                                                                     |
-| ------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `development` | `CLOUDFLARE_API_TOKEN`, `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET`    | deploy.yml on `dev`, data-script.yml for dev, font-checker.yml for dev                      |
-| `production`  | the same three names, with their own values                     | deploy.yml on `main`, data-script.yml and font-checker.yml for production, fonts.yml upload |
-| `preview`     | `CLOUDFLARE_API_TOKEN`                                          | preview.yml                                                                                 |
-| `backup`      | `CLOUDFLARE_BACKUP_TOKEN`, `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET` | backup.yml, both jobs                                                                       |
+| Environment   | Secrets                                                         | Used by                                                                                                         |
+| ------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `development` | `CLOUDFLARE_API_TOKEN`, `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET`    | deploy.yml on `dev`, data-script.yml for dev, font-checker.yml and course-checker.yml for dev                   |
+| `production`  | the same three names, with their own values                     | deploy.yml on `main`, data-script.yml, font-checker.yml and course-checker.yml for production, fonts.yml upload |
+| `preview`     | `CLOUDFLARE_API_TOKEN`                                          | preview.yml                                                                                                     |
+| `backup`      | `CLOUDFLARE_BACKUP_TOKEN`, `R2_ITEMS_KEY_ID`, `R2_ITEMS_SECRET` | backup.yml, both jobs                                                                                           |
 
 The scripts read and write private buckets with the `R2_ITEMS_*` pair, over
 R2's S3 API (`scripts/r2-items.mjs`). Buckets, their lock, lifecycle and CORS
@@ -660,8 +660,10 @@ of them shows anything by itself.
 5. `MEMBERSHIPS` on the app Worker, last.
 
 `COURSES` (a plain variable) offers creators the courses they write in Levuche
-([COURSES.md](COURSES.md)). Leave it off: the tables and the rules are there,
-no screen and no page yet. Off, no course is offered or sold, and people who
+([COURSES.md](COURSES.md)). Leave it off: the tables, the rules and files in
+lessons are there, no screen and no page yet. Files need two things set up
+first: [Videos in courses](#videos-in-courses) and
+[Checking files in courses](#checking-files-in-courses). Off, no course is offered or sold, and people who
 have one keep it. Before it goes on, `COURSE_SECRET_1` must be a secret on
 both Workers, with the same value: 32 characters or more, made for this and
 used for nothing else (`openssl rand -hex 32`). It hashes learners' emails and
@@ -1638,6 +1640,104 @@ binds the queue, the checker must already be running. After that, it
 follows the app: redeploy it after any app release that changes its code.
 A change that also needs a migration, or a new message on the queue, needs
 both sides in step: plan that in its pull request.
+
+## Videos in courses
+
+Videos of lessons live at Mux ([COURSES.md](COURSES.md#files)). Until its keys
+are there, video says it isn't set up yet and everything else works. The
+owner does this once for development and once for production:
+
+1. At [mux.com](https://www.mux.com) make an account for Levuche, with a plan
+   that takes a card: the free one keeps 10 videos only. Before creators use
+   it, have Mux say in writing that one account may hold many creators' videos.
+2. Make two **environments** there, one for development and one for
+   production. Never share one: each Worker only knows its own videos.
+3. In each environment, **Settings > Access Tokens > Generate new token**, for
+   that environment, with **Mux Video: Read and Write** and nothing else. It
+   gives `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET`.
+4. **Settings > Signing Keys > Generate new key**, for the same environment and
+   the product Video. It gives `MUX_SIGNING_KEY_ID` and `MUX_SIGNING_KEY`: the
+   private key in base64, copied whole.
+5. **Settings > Webhooks > Create new webhook**, for the same environment, to
+   `https://app.levuche.com/api/webhooks/video` (development:
+   `https://app-dev.levuche.com/api/webhooks/video`). Its signing secret is
+   `MUX_WEBHOOK_SECRET`. Without it videos are found by the nightly look, or
+   when somebody asks again.
+6. Set all five on the app, and the first four on the sites Worker too, which
+   looks after videos each night. Leave out `--env dev` for production:
+
+   ```sh
+   npx wrangler secret put MUX_TOKEN_ID --env dev
+   npx wrangler secret put MUX_TOKEN_SECRET --env dev
+   npx wrangler secret put MUX_SIGNING_KEY_ID --env dev
+   npx wrangler secret put MUX_SIGNING_KEY --env dev
+   npx wrangler secret put MUX_WEBHOOK_SECRET --env dev
+   cd sites   # and the first four again
+   ```
+
+7. Upload one short video on dev and look at **Settings > Webhooks** at Mux:
+   each message should be answered with 200.
+
+A signing key that got out: make a new one, set both settings on both Workers,
+then delete the old one at Mux. Every link made with it stops at once.
+
+**The bill.** The team hears when a month's video passes $100 and $500, at
+Mux's list prices, as an error that begins with `CourseVideoCost:` in the sites
+Worker's log. The "levuche-sites errors" alert (see
+[Error alerts](#error-alerts-cloudflare-issues)) emails it. For the team's
+Slack too, set `TEAM_SLACK_WEBHOOK_URL` on the sites Worker. The sums are
+`COST_ALARMS` in `src/lib/courses/media-limits.ts`. Set a spending notice at
+Mux as well: this one counts only what our player reports.
+
+## Checking files in courses
+
+PDFs, sound, pictures and other files in lessons go straight to the private
+files bucket and are looked at for malware by a Worker of their own,
+`levuche-course-checker` (`courses-checker/`): a queue, and ClamAV in a
+container with no internet. Until it's there and the app has its queue, the
+app takes no such file. The order matters, once for each environment:
+
+1. The bucket: the four `R2_*` secrets and the CORS rule are the same as for
+   fonts (above). Under **R2 > the bucket > Settings > Object lifecycle rules**
+   add one that deletes `course-files/incoming/` after 7 days, for uploads
+   nobody finished.
+2. Make the queue, `levuche-course-files-dev` or `levuche-course-files`:
+
+   ```sh
+   npx wrangler queues create levuche-course-files-dev
+   ```
+
+3. The environment's `CLOUDFLARE_API_TOKEN` in GitHub needs Queues: Edit and
+   Containers: Edit beside what it has, D1: Edit and Workers R2 Storage: Edit,
+   as for the font checker.
+4. Run the **Course file checker** workflow
+   (`.github/workflows/course-checker.yml`) from the Actions tab: dev from
+   `dev`, production from `main`.
+5. Only then bind the queue on the app, in `wrangler.jsonc`, and in `env.dev`
+   with `levuche-course-files-dev`. A deploy that binds a queue that isn't
+   there fails, so it isn't bound yet:
+
+   ```jsonc
+   "queues": {
+     "producers": [
+       { "binding": "FONT_QUEUE", "queue": "levuche-font-checks" },
+       { "binding": "COURSE_FILE_QUEUE", "queue": "levuche-course-files" },
+     ],
+   },
+   ```
+
+6. Set the repository's variable `COURSE_FILE_CHECKS` to `on`. From then the
+   workflow also runs every Monday for production, since the lists of known
+   malware are put in the image when it's built. Lists older than 14 days are
+   said in the log as an error that begins with `CourseFileLists:`.
+7. Add an alert for `levuche-course-checker` as the other Workers have
+   ([Error alerts](#error-alerts-cloudflare-issues)).
+
+The container needs 4 GB of memory (`standard-1`) and sleeps after 10 minutes
+with nothing to do. When it doesn't answer, files stay shut and are tried
+again, each hour for a day; then their creator is told to upload them again.
+The checker shares code with the app (`src/lib/courses/file-check.ts` and what
+it imports): run the workflow again after a release that changes it.
 
 ## Copy the pictures of pages published before copying
 

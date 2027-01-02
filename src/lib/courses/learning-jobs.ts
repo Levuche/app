@@ -252,21 +252,19 @@ export function learningJobs(
     ): Promise<{
       storedSeconds: number;
       playedSeconds: number;
-      warnedAt: string | null;
     }> {
       return (
         (await learning
           .prepare(
             `SELECT stored_seconds AS storedSeconds,
-               played_seconds AS playedSeconds, warned_at AS warnedAt
+               played_seconds AS playedSeconds
              FROM video_use_months WHERE site_id = ?1 AND month = ?2`
           )
           .bind(siteId, month)
           .first<{
             storedSeconds: number;
             playedSeconds: number;
-            warnedAt: string | null;
-          }>()) ?? { storedSeconds: 0, playedSeconds: 0, warnedAt: null }
+          }>()) ?? { storedSeconds: 0, playedSeconds: 0 }
       );
     },
 
@@ -285,16 +283,63 @@ export function learningJobs(
       return row ?? { storedSeconds: 0, playedSeconds: 0 };
     },
 
-    /** Takes the month's one warning: only the caller told true sends it. */
-    async claimWarning(siteId: string, month: string): Promise<boolean> {
+    /** Seconds a page's learners watched since a month, that one included. */
+    async playedSince(siteId: string, month: string): Promise<number> {
+      const row = await learning
+        .prepare(
+          `SELECT coalesce(sum(played_seconds), 0) AS seconds
+           FROM video_use_months WHERE site_id = ?1 AND month >= ?2`
+        )
+        .bind(siteId, month)
+        .first<{ seconds: number }>();
+      return row?.seconds ?? 0;
+    },
+
+    /** The same of every page where somebody watched. */
+    async playedSinceBySite(month: string): Promise<Map<string, number>> {
+      const { results } = await learning
+        .prepare(
+          `SELECT site_id AS siteId, sum(played_seconds) AS seconds
+           FROM video_use_months WHERE month >= ?1
+           GROUP BY site_id HAVING seconds > 0`
+        )
+        .bind(month)
+        .all<{ siteId: string; seconds: number }>();
+      return new Map(results.map((one) => [one.siteId, one.seconds]));
+    },
+
+    /**
+     * Takes one warning of a month, about a page or 'team': only the caller
+     * told true sends it.
+     */
+    async claimWarning(
+      about: string,
+      month: string,
+      level: string
+    ): Promise<boolean> {
       const { meta } = await learning
         .prepare(
-          `UPDATE video_use_months SET warned_at = ?3
-           WHERE site_id = ?1 AND month = ?2 AND warned_at IS NULL`
+          `INSERT OR IGNORE INTO video_use_warnings (about, month, level, at)
+           VALUES (?1, ?2, ?3, ?4)`
         )
-        .bind(siteId, month, now())
+        .bind(about, month, level, now())
         .run();
       return meta.changes > 0;
+    },
+
+    /** It couldn't be sent after all: the next night may. */
+    async giveBackWarning(
+      about: string,
+      month: string,
+      level: string
+    ): Promise<void> {
+      await learning
+        .prepare(
+          `DELETE FROM video_use_warnings
+           WHERE about = ?1 AND month = ?2 AND level = ?3`
+        )
+        .bind(about, month, level)
+        .run();
     },
   };
 }

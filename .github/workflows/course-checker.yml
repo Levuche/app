@@ -1,0 +1,63 @@
+name: Course file checker
+
+# Deploys levuche-course-checker (courses-checker/), the Worker that looks at
+# files in lessons for malware, for production or dev. Run it by hand after a
+# change under courses-checker/ or in what it shares with the app, and once
+# before COURSE_FILE_QUEUE is bound (docs/DEPLOY.md, "Checking files in
+# courses"). The runner has Docker, which builds the container image.
+#
+# It also runs every Monday, for new lists of known malware: they are put in
+# the image when it's built. That run does nothing until the repository's
+# variable COURSE_FILE_CHECKS is "on".
+#
+# Uses the environment's CLOUDFLARE_API_TOKEN and the CLOUDFLARE_ACCOUNT_ID
+# variable, like the deploy. The token also needs Queues: Edit and
+# Containers: Edit, or the deploy is refused.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which checker to deploy
+        type: choice
+        options: [dev, production]
+        default: dev
+  schedule:
+    - cron: '40 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: course-checker-${{ inputs.environment || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the course file checker (${{ inputs.environment || 'production' }})
+    if: github.event_name == 'workflow_dispatch' || vars.COURSE_FILE_CHECKS == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment == 'dev' && 'development' || 'production' }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy
+        working-directory: courses-checker
+        env:
+          TARGET: ${{ inputs.environment || 'production' }}
+        run: |
+          # A build of its own each time, so its lists are of today.
+          sed -i "s/^ARG LISTS_FROM=.*/ARG LISTS_FROM=$(date -u +%FT%TZ)/" container/Dockerfile
+          if [ "$TARGET" = production ]; then
+            npx wrangler deploy
+          else
+            npx wrangler deploy --env dev
+          fi
